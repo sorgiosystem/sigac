@@ -435,7 +435,7 @@ body {
 .form-group {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 5px;
 }
 
 .form-group label {
@@ -958,3 +958,4 @@ textarea.input-error {
     margin-bottom: 6px;
   }
 }
+
