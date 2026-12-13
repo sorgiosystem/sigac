@@ -1,97 +1,220 @@
 :root {
-  --fondo-crema: #fbf8f1;      /* Blanco crema suave */
-  --tarjeta-blanca: #ffffff;
-  --borde-suave: #ded8cb;
-  --texto-principal: #23272f;
+  --bg-page: #f1f5f9;
+  --bg-surface: #ffffff;
+  --bg-muted: #f8fafc;
+  --text-main: #0f172a;
+  --text-secondary: #475569;
+  --border-color: #cbd5e1;
+  --primary: #1e3a8a;
+  --primary-hover: #172554;
+  --accent: #0284c7;
+  --success: #15803d;
+  --danger: #b91c1c;
+  --shadow-sm: 0 1px 3px rgba(15, 23, 42, 0.08);
+  --shadow-md: 0 6px 18px rgba(15, 23, 42, 0.08);
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
 }
 
-*,
-*::before,
-*::after {
+* {
   box-sizing: border-box;
 }
 
-html,
 body {
   margin: 0;
-  padding: 0;
-  background-color: var(--fondo-crema) !important;
-  color: var(--texto-principal);
-  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  background-color: var(--bg-page);
+  color: var(--text-main);
   line-height: 1.5;
-  overflow-x: hidden;
 }
 
-/* Evita que contenedores o formularios se encimen entre sí */
-main,
+/* Encabezado superior estilo portal institucional */
+header,
+.top-header,
+.navbar {
+  background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 100%);
+  color: #ffffff;
+  padding: 1rem 1.5rem;
+  border-bottom: 3px solid var(--accent);
+  box-shadow: var(--shadow-sm);
+}
+
+.header-inner,
+.container {
+  max-width: 1200px;
+  margin: 0 auto;
+}
+
+/* Tarjetas de módulos / secciones 01 - 04 */
 section,
-.container,
-.contenedor,
-form,
-.formulario,
-fieldset,
-.card {
-  position: relative;
-  float: none;
-  clear: both;
-  max-width: 100%;
+.card,
+.section-card,
+.module-card {
+  background: var(--bg-surface);
+  border: 1px solid #e2e8f0;
+  border-radius: var(--radius-lg);
+  padding: 1.5rem;
+  margin-bottom: 1.25rem;
+  box-shadow: var(--shadow-sm);
+  transition: box-shadow 0.2s ease, border-color 0.2s ease;
 }
 
-form,
-.formulario,
-fieldset {
-  background-color: var(--tarjeta-blanca);
-  border: 1px solid var(--borde-suave);
-  border-radius: 10px;
-  padding: 20px;
-  margin-top: 20px;
-  margin-bottom: 24px;
-  display: block;
-  height: auto;
-  overflow: visible;
+section:hover,
+.card:hover,
+.section-card:hover {
+  border-color: #cbd5e1;
+  box-shadow: var(--shadow-md);
 }
 
-/* Espaciado limpio entre campos, etiquetas y botones */
-form > div,
-form > p,
-.form-group,
-.campo,
-.row {
-  position: static;
-  margin-bottom: 16px;
-  clear: both;
+/* Títulos y badges numerados */
+h1 {
+  margin: 0.25rem 0;
+  font-size: 1.5rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
 }
 
+h2,
+h3 {
+  margin-top: 0;
+  color: var(--text-main);
+  font-weight: 700;
+}
+
+.badge,
+.step-num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background-color: #eff6ff;
+  color: var(--primary);
+  border: 1px solid #bfdbfe;
+  font-weight: 700;
+  border-radius: 999px;
+  padding: 0.2rem 0.65rem;
+  font-size: 0.85rem;
+}
+
+/* Controles de formulario */
 label {
   display: block;
-  margin-bottom: 6px;
+  font-size: 0.875rem;
   font-weight: 600;
+  color: var(--text-secondary);
+  margin-bottom: 0.35rem;
 }
 
-input:not([type="checkbox"]):not([type="radio"]),
+input,
 select,
 textarea {
-  display: block;
   width: 100%;
-  max-width: 100%;
-  min-height: 40px;
-  padding: 8px 12px;
-  margin-top: 4px;
-  border: 1px solid #c9c3b6;
-  border-radius: 6px;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
   background-color: #ffffff;
+  color: var(--text-main);
+  font-size: 0.95rem;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
-textarea {
-  min-height: 90px;
-  resize: vertical;
+input:focus,
+select:focus,
+textarea:focus {
+  outline: none;
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px rgba(30, 58, 138, 0.15);
 }
 
+/* Botones */
 button,
-input[type="submit"],
-input[type="button"] {
-  display: inline-block;
-  margin-top: 8px;
-  margin-right: 8px;
+.btn,
+a.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  padding: 0.6rem 1rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid transparent;
+  font-weight: 600;
+  font-size: 0.9rem;
   cursor: pointer;
+  text-decoration: none;
+  transition: background-color 0.15s ease, transform 0.05s ease;
+}
+
+button:active,
+.btn:active {
+  transform: translateY(1px);
+}
+
+.btn-primary,
+button[type="submit"],
+.btn-save {
+  background-color: var(--primary);
+  color: #ffffff;
+}
+
+.btn-primary:hover,
+button[type="submit"]:hover,
+.btn-save:hover {
+  background-color: var(--primary-hover);
+}
+
+.btn-secondary,
+.btn-outline {
+  background-color: var(--bg-muted);
+  color: var(--text-main);
+  border-color: var(--border-color);
+}
+
+.btn-secondary:hover,
+.btn-outline:hover {
+  background-color: #e2e8f0;
+}
+
+/* Tabla de partidas presupuestarias */
+table {
+  width: 100%;
+  border-collapse: collapse;
+  background-color: var(--bg-surface);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  border: 1px solid #e2e8f0;
+}
+
+thead {
+  background-color: #f1f5f9;
+}
+
+th {
+  text-align: left;
+  padding: 0.75rem;
+  font-size: 0.8rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-secondary);
+  border-bottom: 1px solid #cbd5e1;
+}
+
+td {
+  padding: 0.65rem 0.75rem;
+  border-bottom: 1px solid #e2e8f0;
+  vertical-align: middle;
+}
+
+tbody tr:hover {
+  background-color: #f8fafc;
+}
+
+/* Pie de página institucional */
+footer {
+  margin-top: 2rem;
+  padding: 1.25rem 1.5rem;
+  background-color: #0f172a;
+  color: #cbd5e1;
+  font-size: 0.875rem;
+  text-align: center;
 }
