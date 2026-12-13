@@ -96,6 +96,12 @@ body {
   color: inherit;
   white-space: nowrap;
 }
+.topbar-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--slate-400);
+}
 /* Encabezado institucional */
 .portal-header {
   background: linear-gradient(135deg, var(--ivss-navy) 0%, var(--ivss-blue) 100%);
