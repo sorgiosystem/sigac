@@ -16,9 +16,15 @@
     <div class="container topbar-inner">
       <div class="topbar-status">
         <span class="status-dot" id="sheets-status-dot"></span>
-        <span id="sheets-status-text">Sistema en línea </span>
+        <span id="sheets-status-text">Sistema en línea • Google Sheets: Pendiente de configurar URL</span>
       </div>
-         </div>
+      <div class="topbar-meta">
+        <span id="current-date"></span>
+        <span>•</span>
+        <span>Sorgio Systems</span>
+      </div>
+    </div>
+  </div>
 
   <!-- Encabezado Institucional SIGAC -->
   <header class="app-header">
@@ -36,9 +42,23 @@
           </svg>
         </div>
         <div class="brand-text">
-        <h1>Sistema de Gestión y Administración de Contratos</h1>
-         </div>
-         <div class="nav-buttons">
+          <div class="brand-badge">SIGAC • SORGIO SYSTEMS</div>
+          <h1>Sistema de Gestión y Administración de Contratos</h1>
+          <p>Módulo Técnico de Carga, Valuación y Registro de Presupuesto de Obra</p>
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <div class="session-pill">
+          <div class="session-avatar">V</div>
+          <div class="session-info">
+            <span class="session-role">ROL: INGENIERO INSPECTOR</span>
+            <span class="session-id">Identificación: V-18.452.910</span>
+          </div>
+          <span class="session-verified" title="Sesión activa y verificada">Verificada</span>
+        </div>
+
+        <div class="nav-buttons">
           <button type="button" class="btn btn-outline-light" id="btn-config-sheets" title="Configurar URL de Google Apps Script">
             <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
               <ellipse cx="12" cy="5" rx="9" ry="3" />
@@ -54,7 +74,7 @@
             </svg>
             Historial (<span id="saved-count">0</span>)
           </button>
-          <a href="https://sorgiosystem.github.io/sigac/principal/" target="_blank" rel="noopener noreferrer" class="btn btn-outline-light">
+          <a href="https://sorgiosystem.github.io/sigac/inicio/" target="_blank" rel="noopener noreferrer" class="btn btn-outline-light">
             Portal Inicio ↗
           </a>
         </div>
@@ -111,7 +131,7 @@
           </div>
 
           <div class="form-group">
-            <label for="fecha-presupuesto">Fecha de Registro *</label>
+            <label for="fecha-presupuesto">Fecha de Formulación *</label>
             <input type="date" id="fecha-presupuesto" required />
           </div>
 
@@ -161,13 +181,13 @@
       </div>
     </section>
 
-    <!-- Tarjeta 2: Carga de Partidas  -->
+    <!-- Tarjeta 2: Carga de Partidas COVENIN -->
     <section class="card">
       <div class="card-header card-header-split">
         <div class="card-header-title">
           <span class="step-number">02</span>
           <div>
-            <h3>Relación de Partidas Presupuestarias </h3>
+            <h3>Relación de Partidas Presupuestarias (Normas COVENIN)</h3>
             <p>Agregue las partidas con su código, descripción técnica, unidad, cantidad y precio unitario</p>
           </div>
         </div>
@@ -187,7 +207,7 @@
           <thead>
             <tr>
               <th class="col-item">N°</th>
-              <th class="col-code">Código </th>
+              <th class="col-code">Código COVENIN</th>
               <th class="col-desc">Descripción de la Partida</th>
               <th class="col-unit">Unidad</th>
               <th class="col-qty text-right">Cantidad</th>
