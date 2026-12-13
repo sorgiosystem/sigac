@@ -12,7 +12,7 @@
   --slate-400: #94a3b8;
   --slate-300: #cbd5e1;
   --slate-200: #e2e8f0;
-  --slate-100: #eef2f6;
+  --slate-100: #f1f5f9;
   --slate-50: #f8fafc;
   --emerald-600: #059669;
   --emerald-100: #d1fae5;
@@ -30,7 +30,7 @@
   --font-mono: 'JetBrains Mono', monospace;
 }
 
-- {
+* {
   box-sizing: border-box;
   margin: 0;
   padding: 0;
@@ -414,14 +414,14 @@ body {
 }
 
 .card-body {
-  padding: 18px;
+  padding: 22px;
 }
 
 /* Formularios */
 .form-grid {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
-  gap: 12px;
+  gap: 16px;
 }
 
 .span-2 {
@@ -435,7 +435,7 @@ body {
 .form-group {
   display: flex;
   flex-direction: column;
-  gap: 5px;
+  gap: 6px;
 }
 
 .form-group label {
