@@ -5,7 +5,7 @@
   const SCRIPT_URL_KEY = 'sigac_apps_script_url_v1';
 
   // URL base opcional; si configuras una nueva desde la interfaz, se prioriza automáticamente
-  const DEFAULT_APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzOZAtibZuU1WVLK4IHsy4sVv3HNiQhe6o0rUHSCxvflGjOBtRLbWDWk9Zg0FwykZVb/exec';
+  const DEFAULT_APPS_SCRIPT_URL = 'PEGA_AQUI_TU_URL_DE_IMPLEMENTACION_EXEC';
 
   const UNIDADES_COVENIN = [
     'm²', 'm³', 'ml', 'kgf', 'ton', 'und', 'pza', 'pto', 'sg', 'gl', 'día', 'hr', 'ha'
@@ -115,29 +115,11 @@
     recalculateTotals();
   }
 
-  function formatLocalDateISO(date = new Date()) {
-    const year = date.getFullYear();
-    const month = String(date.getMonth() + 1).padStart(2, '0');
-    const day = String(date.getDate()).padStart(2, '0');
-    return `${year}-${month}-${day}`;
-  }
-
-  function formatShortDateVE(date = new Date()) {
-    return date.toLocaleDateString('es-VE', {
-      day: '2-digit',
-      month: '2-digit',
-      year: 'numeric'
-    });
-  }
-
   function setTodayDates() {
     const now = new Date();
-    if (els.currentDate) {
-      els.currentDate.textContent = formatShortDateVE(now);
-    }
-    if (els.fechaPresupuesto) {
-      els.fechaPresupuesto.value = formatLocalDateISO(now);
-    }
+    const options = { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' };
+    els.currentDate.textContent = now.toLocaleDateString('es-VE', options);
+    els.fechaPresupuesto.value = now.toISOString().split('T')[0];
   }
 
   // Formateo numérico estándar venezolano
@@ -427,11 +409,10 @@
     const subtotal = partidas.reduce((acc, p) => acc + (Number(p.cantidad) || 0) * (Number(p.precio) || 0), 0);
     const ivaRate = parseFloat(els.porcentajeIva.value) || 0;
     const grandTotal = subtotal * (1 + ivaRate / 100);
-    const fechaSoloFecha = formatLocalDateISO(new Date());
 
     const record = {
       id: els.codigoObra.value.trim(),
-      savedAt: fechaSoloFecha,
+      savedAt: new Date().toISOString(),
       meta: {
         codigoObra: els.codigoObra.value.trim(),
         fechaPresupuesto: els.fechaPresupuesto.value,
