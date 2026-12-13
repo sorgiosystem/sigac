@@ -3,10 +3,10 @@ const URL_LOGIN = "index.html";
 
 const ENLACES_MODULOS = Object.freeze({
   inspeccion: {
-    titulo: "Módulo de Inspección — Acceso Operativo",
+    titulo: "Módulo de Contrataciones — Acceso Operativo",
     descripcion:
       "Aquí puedes conectar el enlace directo a tu formulario o panel de inspecciones técnicas, registro de actas y reportes de supervisión.",
-    url: ""
+    url: "https://sorgiosystem.github.io/sigac/presupuesto/index.html"
   },
   presupuesto: {
     titulo: "Módulo de Presupuesto — Acceso Operativo",
