@@ -115,11 +115,29 @@
     recalculateTotals();
   }
 
+  function formatLocalDateISO(date = new Date()) {
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, '0');
+    const day = String(date.getDate()).padStart(2, '0');
+    return `${year}-${month}-${day}`;
+  }
+
+  function formatShortDateVE(date = new Date()) {
+    return date.toLocaleDateString('es-VE', {
+      day: '2-digit',
+      month: '2-digit',
+      year: 'numeric'
+    });
+  }
+
   function setTodayDates() {
     const now = new Date();
-    const options = { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' };
-    els.currentDate.textContent = now.toLocaleDateString('es-VE', options);
-    els.fechaPresupuesto.value = now.toISOString().split('T')[0];
+    if (els.currentDate) {
+      els.currentDate.textContent = formatShortDateVE(now);
+    }
+    if (els.fechaPresupuesto) {
+      els.fechaPresupuesto.value = formatLocalDateISO(now);
+    }
   }
 
   // Formateo numérico estándar venezolano
@@ -409,10 +427,11 @@
     const subtotal = partidas.reduce((acc, p) => acc + (Number(p.cantidad) || 0) * (Number(p.precio) || 0), 0);
     const ivaRate = parseFloat(els.porcentajeIva.value) || 0;
     const grandTotal = subtotal * (1 + ivaRate / 100);
+    const fechaSoloFecha = formatLocalDateISO(new Date());
 
     const record = {
       id: els.codigoObra.value.trim(),
-      savedAt: new Date().toISOString(),
+      savedAt: fechaSoloFecha,
       meta: {
         codigoObra: els.codigoObra.value.trim(),
         fechaPresupuesto: els.fechaPresupuesto.value,
