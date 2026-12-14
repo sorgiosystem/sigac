@@ -1,115 +1,123 @@
-const SHEET_NAME = 'Presupuestos_SIGAC';
-
-function getOrCreateSheet_() {
-  const ss = SpreadsheetApp.getActiveSpreadsheet();
-  let sheet = ss.getSheetByName(SHEET_NAME);
-  if (!sheet) {
-    sheet = ss.insertSheet(SHEET_NAME);
-    sheet.appendRow([
-      'Codigo_Obra',
-      'Fecha_Registro',
-      'Empresa_Contratista',
-      'Monto_Total',
-      'Payload_JSON'
-    ]);
-  }
-  return sheet;
-}
-
-function jsonResponse_(obj) {
-  return ContentService
-    .createTextOutput(JSON.stringify(obj))
-    .setMimeType(ContentService.MimeType.JSON);
-}
-
-function doGet(e) {
-  try {
-    const action = (e && e.parameter && e.parameter.action) || 'getHistory';
-    if (action === 'getHistory') {
-      const sheet = getOrCreateSheet_();
-      const lastRow = sheet.getLastRow();
-      if (lastRow < 2) {
-        return jsonResponse_({ ok: true, data: [] });
-      }
-
-      const values = sheet.getRange(2, 5, lastRow - 1, 1).getValues();
-      const records = [];
-
-      for (let i = 0; i < values.length; i++) {
-        const raw = values[i][0];
-        if (!raw) continue;
-        try {
-          records.push(JSON.parse(raw));
-        } catch (parseErr) {
-          // Ignora filas corruptas si las hubiera
-        }
-      }
-
-      return jsonResponse_({ ok: true, data: records.reverse() });
+// Guardado directo en Google Sheets
+  async function syncBudgetToGoogleSheets(record) {
+    const targetUrl = getActiveScriptUrl();
+    if (!targetUrl) {
+      showToast('https://script.google.com/macros/s/AKfycbxh-qaYv2yfCkfceJtlzzYLnBbtPU0Zpiju21pLosO3MosLvHXgdiBSGUr6ia5bBV8X/exec', 'error');
+      return false;
     }
 
-    return jsonResponse_({ ok: false, error: 'Acción GET no soportada' });
-  } catch (err) {
-    return jsonResponse_({ ok: false, error: err.message });
-  }
-}
+    const originalText = els.btnSaveBudget.textContent;
+    els.btnSaveBudget.disabled = true;
+    els.btnSaveBudget.textContent = 'GUARDANDO EN GOOGLE SHEETS...';
 
-function doPost(e) {
-  try {
-    const body = JSON.parse((e && e.postData && e.postData.contents) || '{}');
-    const action = body.action;
-    const sheet = getOrCreateSheet_();
+    try {
+      const response = await fetch(targetUrl, {
+        method: 'POST',
+        redirect: 'follow',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ action: 'save', record })
+      });
 
-    if (action === 'save' && body.record) {
-      const record = body.record;
-      const codigo = String(record.id || (record.meta && record.meta.codigoObra) || '').trim();
-      if (!codigo) {
-        return jsonResponse_({ ok: false, error: 'Falta el código de obra' });
+      if (!response.ok) {
+        throw new Error(`HTTP ${response.status}`);
       }
 
-      const lastRow = sheet.getLastRow();
-      let existingRow = -1;
+      const rawText = await response.text();
+      const data = JSON.parse(rawText);
 
-      if (lastRow >= 2) {
-        const codes = sheet.getRange(2, 1, lastRow - 1, 1).getValues();
-        for (let i = 0; i < codes.length; i++) {
-          if (String(codes[i][0]).trim() === codigo) {
-            existingRow = i + 2;
-            break;
-          }
-        }
-      }
-
-      const rowData = [
-        codigo,
-        record.savedAt || new Date().toISOString(),
-        (record.meta && record.meta.empresaContratista) || '',
-        Number(record.grandTotal || 0),
-        JSON.stringify(record)
-      ];
-
-      if (existingRow > 0) {
-        sheet.getRange(existingRow, 1, 1, 5).setValues([rowData]);
+      if (data && data.ok) {
+        refreshSheetsConnectionIndicator(true);
+        showToast(`Presupuesto ${record.id} guardado en Google Sheets.`, 'success');
+        return true;
       } else {
-        sheet.appendRow(rowData);
+        throw new Error((data && data.error) || 'Respuesta inválida de Google Sheets');
       }
+    } catch (error) {
+      console.error('Error al guardar en Google Sheets:', error);
+      refreshSheetsConnectionIndicator(false);
+      showToast(`Error al guardar en Sheets: ${error.message}`, 'error');
+      return false;
+    } finally {
+      els.btnSaveBudget.disabled = false;
+      els.btnSaveBudget.textContent = originalText;
+    }
+  }
 
-      return jsonResponse_({ ok: true, id: codigo });
+  // Consulta de Historial desde Google Sheets
+  async function fetchBudgetsFromGoogleSheets() {
+    const targetUrl = getActiveScriptUrl();
+    if (!targetUrl) {
+      refreshSheetsConnectionIndicator(false);
+      return [];
     }
 
-    if (action === 'delete' && body.codigoObra) {
-      const targetCode = String(body.codigoObra).trim();
-      const lastRow = sheet.getLastRow();
-      if (lastRow >= 2) {
-        const codes = sheet.getRange(2, 1, lastRow - 1, 1).getValues();
-        for (let i = codes.length - 1; i >= 0; i--) {
-          if (String(codes[i][0]).trim() === targetCode) {
-            sheet.deleteRow(i + 2);
-          }
-        }
+    try {
+      const url = new URL(targetUrl);
+      url.searchParams.set('action', 'getHistory');
+      url.searchParams.set('t', Date.now().toString());
+
+      const response = await fetch(url.toString(), {
+        method: 'GET',
+        redirect: 'follow'
+      });
+
+      if (!response.ok) {
+        throw new Error(`HTTP ${response.status}`);
       }
-      return jsonResponse_({ ok: true });
+
+      const rawText = await response.text();
+      const result = JSON.parse(rawText);
+
+      if (result && result.ok && Array.isArray(result.data)) {
+        remoteBudgetsCache = result.data;
+        updateSavedCounter();
+        refreshSheetsConnectionIndicator(true);
+        return remoteBudgetsCache;
+      } else {
+        throw new Error((result && result.error) || 'Estructura JSON inesperada');
+      }
+    } catch (error) {
+      console.error('Error al leer historial desde Google Sheets:', error);
+      refreshSheetsConnectionIndicator(false);
+      showToast(`No se pudo cargar el historial: ${error.message}`, 'error');
+      return [];
     }
+  }
+
+  async function deleteBudgetFromGoogleSheets(codigoObra) {
+    const targetUrl = getActiveScriptUrl();
+    if (!targetUrl || !codigoObra) return;
+
+    els.historyListContainer.innerHTML =
+      `<p style="color:#64748b; text-align:center; padding:24px 0;">Eliminando expediente ${escapeHtml(codigoObra)} de Google Sheets...</p>`;
+
+    try {
+      const response = await fetch(targetUrl, {
+        method: 'POST',
+        redirect: 'follow',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ action: 'delete', codigoObra })
+      });
+
+      if (!response.ok) {
+        throw new Error(`HTTP ${response.status}`);
+      }
+
+      const rawText = await response.text();
+      const data = JSON.parse(rawText);
+
+      if (data && data.ok) {
+        showToast(`Expediente ${codigoObra} eliminado de Google Sheets.`, 'success');
+      } else {
+        throw new Error((data && data.error) || 'No se pudo eliminar el registro');
+      }
+    } catch (error) {
+      console.error('Error al eliminar en Google Sheets:', error);
+      showToast(`Error al eliminar: ${error.message}`, 'error');
+    }
+
+    await renderHistoryModal();
+  }
 
     return jsonResponse_({ ok: false, error: 'Acción POST no soportada' });
   } catch (err) {
