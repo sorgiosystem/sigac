@@ -336,7 +336,7 @@
 
     const originalText = els.btnSaveBudget.textContent;
     els.btnSaveBudget.disabled = true;
-    els.btnSaveBudget.textContent = GUARDANDO';
+    els.btnSaveBudget.textContent = Guardando';
 
     try {
       const response = await fetch(targetUrl, {
@@ -347,9 +347,9 @@
 
       const data = await response.json();
       if (data && data.ok) {
-        showToast(`Registro Guardado (${data.codigoObra}).`, 'success');
+        showToast(`Sincronizado en Google Sheets (${data.codigoObra}).`, 'success');
       } else {
-        showToast(`Error al guardar: ${(data && data.error) || 'respuesta inválida'}`, 'error');
+        showToast(`Error al guardar en Sheets: ${(data && data.error) || 'respuesta inválida'}`, 'error');
       }
     } catch (error) {
       showToast('Guardado local OK, pero falló la conexión con Google Sheets.', 'error');
@@ -397,7 +397,7 @@
     localStorage.setItem(STORAGE_KEY, JSON.stringify(existing));
     updateSavedCounter();
     markAsSaved();
-    showToast(`Presupuesto ${record.id} guardado`, 'success');
+    showToast(`Presupuesto ${record.id} guardado localmente en SIGAC.`, 'success');
 
     await syncBudgetToGoogleSheets(record);
   }
