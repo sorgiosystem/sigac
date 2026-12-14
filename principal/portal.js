@@ -1,5 +1,5 @@
 const SESSION_KEY = "usuario_sesion";
-const URL_LOGIN = "index.html";
+const URL_LOGIN = "https://sorgiosystem.github.io/sigac/inicio";
 
 const ENLACES_MODULOS = Object.freeze({
   inspeccion: {
