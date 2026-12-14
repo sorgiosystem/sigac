@@ -4,7 +4,7 @@
   const STORAGE_KEY = 'sigac_presupuestos_guardados_v1';
 
   // Pega aquí directamente tu URL de implementación Web App (/exec) de Google Apps Script
-  const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbxQCAa2hVmzz5kNKC06re9Vv77Ym6UJHu3BH8beGAMb95fPzTMcH_IDkJUcvnFVPhtS/exec';
+  const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzOZAtibZuU1WVLK4IHsy4sVv3HNiQhe6o0rUHSCxvflGjOBtRLbWDWk9Zg0FwykZVb/exec';
 
   const UNIDADES_COVENIN = [
     'm²', 'm³', 'ml', 'kgf', 'ton', 'und', 'pza', 'pto', 'sg', 'gl', 'día', 'hr', 'ha'
@@ -336,7 +336,7 @@
 
     const originalText = els.btnSaveBudget.textContent;
     els.btnSaveBudget.disabled = true;
-    els.btnSaveBudget.textContent = Guardando';
+    els.btnSaveBudget.textContent = 'SINCRONIZANDO CON GOOGLE SHEETS...';
 
     try {
       const response = await fetch(targetUrl, {
@@ -689,9 +689,6 @@
       if (delBtn) deleteBudgetFromHistory(Number(delBtn.dataset.historyDelete));
     });
   }
-
-  document.addEventListener('DOMContentLoaded', init);
-})();
 
   document.addEventListener('DOMContentLoaded', init);
 })();
