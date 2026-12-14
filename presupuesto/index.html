@@ -47,14 +47,6 @@
 
       <div class="header-actions">
         <div class="nav-buttons">
-          <button type="button" class="btn btn-outline-light" id="btn-config-sheets" title="Configurar URL de Google Apps Script">
-            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
-              <ellipse cx="12" cy="5" rx="9" ry="3" />
-              <path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3" />
-              <path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5" />
-            </svg>
-            Conexión Sheets
-          </button>
           <button type="button" class="btn btn-outline-light" id="btn-open-history">
             <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
               <path d="M12 8v4l3 3" />
@@ -316,37 +308,6 @@
       <span>Sorgio Systems • Todos los derechos reservados • 2026</span>
     </div>
   </footer>
-
-  <!-- Modal de Configuración de Google Sheets / Apps Script -->
-  <div class="modal-backdrop" id="sheets-config-modal" aria-hidden="true">
-    <div class="modal-dialog">
-      <div class="modal-header">
-        <div>
-          <h3>Conexión con Google Sheets (Apps Script)</h3>
-          <p>Vincule la URL del Web App (/exec) de su base de datos SIGAC_Presupuestos_DB</p>
-        </div>
-        <button type="button" class="modal-close" id="btn-close-sheets-config" aria-label="Cerrar">&times;</button>
-      </div>
-      <div class="modal-body">
-        <div class="form-group">
-          <label for="input-apps-script-url">URL de Implementación Web App (/exec) *</label>
-          <input type="text" id="input-apps-script-url" placeholder="https://script.google.com/macros/s/AKfycb.../exec" />
-        </div>
-        <p class="hint-text">
-          Esta URL se actualiza en su navegador cada vez que realice una nueva implementación y permite enviar cada presupuesto a las pestañas
-          <strong>Presupuestos</strong> y <strong>Partidas</strong> de Google Sheets al presionar Guardar.
-        </p>
-        <div style="display:flex; gap:10px; justify-content:flex-end; margin-top:8px;">
-          <a href="https://docs.google.com/spreadsheets/d/1_IX-ejgE1DUhMRKQ0jNsc0uN7VGdqoi-FpCyVPmtn2U/edit" target="_blank" rel="noopener noreferrer" class="btn btn-secondary">
-            Abrir Google Sheets ↗
-          </a>
-          <button type="button" class="btn btn-primary" id="btn-save-sheets-url">
-            Guardar Conexión
-          </button>
-        </div>
-      </div>
-    </div>
-  </div>
 
   <!-- Modal de Historial de Presupuestos Guardados -->
   <div class="modal-backdrop" id="history-modal" aria-hidden="true">
