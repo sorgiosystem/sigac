@@ -336,7 +336,7 @@
 
     const originalText = els.btnSaveBudget.textContent;
     els.btnSaveBudget.disabled = true;
-    els.btnSaveBudget.textContent = 'SINCRONIZANDO CON GOOGLE SHEETS...';
+    els.btnSaveBudget.textContent = 'Guardando';
 
     try {
       const response = await fetch(targetUrl, {
