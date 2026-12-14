@@ -2,10 +2,9 @@
   'use strict';
 
   const STORAGE_KEY = 'sigac_presupuestos_guardados_v1';
-  const SCRIPT_URL_KEY = 'sigac_apps_script_url_v1';
 
-  // URL base opcional; si configuras una nueva desde la interfaz, se prioriza automáticamente
-  const DEFAULT_APPS_SCRIPT_URL = 'PEGA_AQUI_TU_URL_DE_IMPLEMENTACION_EXEC';
+  // Pega aquí directamente tu URL de implementación Web App (/exec) de Google Apps Script
+  const APPS_SCRIPT_URL = 'PEGA_AQUI_TU_URL_DE_IMPLEMENTACION_EXEC';
 
   const UNIDADES_COVENIN = [
     'm²', 'm³', 'ml', 'kgf', 'ton', 'und', 'pza', 'pto', 'sg', 'gl', 'día', 'hr', 'ha'
@@ -43,66 +42,23 @@
     summaryGrandTotal: document.getElementById('summary-grand-total'),
     historyModal: document.getElementById('history-modal'),
     historyListContainer: document.getElementById('history-list-container'),
-    sheetsConfigModal: document.getElementById('sheets-config-modal'),
-    inputAppsScriptUrl: document.getElementById('input-apps-script-url'),
     csvFileInput: document.getElementById('csv-file-input'),
     toastContainer: document.getElementById('toast-container'),
     btnSaveBudget: document.getElementById('btn-save-budget')
   };
 
-  // Obtiene siempre la URL activa más reciente (prioriza la guardada en el navegador)
   function getActiveScriptUrl() {
-    const savedUrl = (localStorage.getItem(SCRIPT_URL_KEY) || '').trim();
-    if (savedUrl) return savedUrl;
-
-    const fallbackUrl = (DEFAULT_APPS_SCRIPT_URL || '').trim();
-    if (fallbackUrl && !fallbackUrl.startsWith('PEGA_AQUI')) {
-      return fallbackUrl;
-    }
-    return '';
+    const url = (APPS_SCRIPT_URL || '').trim();
+    if (!url || url.startsWith('PEGA_AQUI')) return '';
+    return url;
   }
 
   function refreshSheetsConnectionIndicator() {
-    const activeUrl = getActiveScriptUrl();
     if (!els.sheetsStatusText) return;
-
-    if (activeUrl) {
-      els.sheetsStatusText.textContent = 'Sistema en línea • Google Sheets: Conectado';
-      if (els.sheetsStatusDot) els.sheetsStatusDot.style.backgroundColor = '#10b981';
-    } else {
-      els.sheetsStatusText.textContent = 'Sistema en línea • Google Sheets: Pendiente de configurar URL';
-      if (els.sheetsStatusDot) els.sheetsStatusDot.style.backgroundColor = '#f59e0b';
+    els.sheetsStatusText.textContent = 'Sistema en línea';
+    if (els.sheetsStatusDot) {
+      els.sheetsStatusDot.style.backgroundColor = '#10b981';
     }
-  }
-
-  function openSheetsConfigModal() {
-    if (!els.sheetsConfigModal || !els.inputAppsScriptUrl) return;
-    els.inputAppsScriptUrl.value = getActiveScriptUrl();
-    els.sheetsConfigModal.classList.add('open');
-    els.inputAppsScriptUrl.focus();
-  }
-
-  function saveSheetsUrlFromModal() {
-    if (!els.inputAppsScriptUrl) return;
-    const cleanUrl = els.inputAppsScriptUrl.value.trim();
-
-    if (!cleanUrl) {
-      localStorage.removeItem(SCRIPT_URL_KEY);
-      refreshSheetsConnectionIndicator();
-      els.sheetsConfigModal.classList.remove('open');
-      showToast('URL de Google Sheets limpiada.');
-      return;
-    }
-
-    if (!/^https:\/\/script\.google\.com\/macros\/s\/.+\/exec$/i.test(cleanUrl)) {
-      showToast('Verifique que la URL termine en /exec y provenga de Google Apps Script.', 'error');
-      return;
-    }
-
-    localStorage.setItem(SCRIPT_URL_KEY, cleanUrl);
-    refreshSheetsConnectionIndicator();
-    els.sheetsConfigModal.classList.remove('open');
-    showToast('Nueva implementación de Google Sheets vinculada correctamente.', 'success');
   }
 
   // Inicialización
@@ -374,7 +330,7 @@
   async function syncBudgetToGoogleSheets(record) {
     const targetUrl = getActiveScriptUrl();
     if (!targetUrl) {
-      showToast('Configure primero la URL de implementación (/exec) en "Conexión Sheets".', 'error');
+      showToast('Falta definir APPS_SCRIPT_URL en app.js.', 'error');
       return;
     }
 
@@ -671,21 +627,6 @@
     document.getElementById('btn-print').addEventListener('click', () => window.print());
     document.getElementById('btn-clear-form').addEventListener('click', clearAllForm);
     els.btnSaveBudget.addEventListener('click', saveBudgetToStorage);
-
-    const btnConfigSheets = document.getElementById('btn-config-sheets');
-    const btnCloseSheetsConfig = document.getElementById('btn-close-sheets-config');
-    const btnSaveSheetsUrl = document.getElementById('btn-save-sheets-url');
-
-    if (btnConfigSheets) btnConfigSheets.addEventListener('click', openSheetsConfigModal);
-    if (btnCloseSheetsConfig) {
-      btnCloseSheetsConfig.addEventListener('click', () => els.sheetsConfigModal.classList.remove('open'));
-    }
-    if (btnSaveSheetsUrl) btnSaveSheetsUrl.addEventListener('click', saveSheetsUrlFromModal);
-    if (els.sheetsConfigModal) {
-      els.sheetsConfigModal.addEventListener('click', (e) => {
-        if (e.target === els.sheetsConfigModal) els.sheetsConfigModal.classList.remove('open');
-      });
-    }
 
     els.rifContratista.addEventListener('input', handleRifMask);
     els.moneda.addEventListener('change', () => {
