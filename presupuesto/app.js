@@ -347,7 +347,7 @@
 
       const data = await response.json();
       if (data && data.ok) {
-        showToast(`Sincronizado en Google Sheets (${data.codigoObra}).`, 'success');
+        showToast(`Guardando (${data.codigoObra}).`, 'success');
       } else {
         showToast(`Error al guardar en Sheets: ${(data && data.error) || 'respuesta inválida'}`, 'error');
       }
