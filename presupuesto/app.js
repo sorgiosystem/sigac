@@ -480,7 +480,7 @@
 
   function renderHistoryLoading() {
     els.historyListContainer.innerHTML =
-      '<p style="color:#64748b; text-align:center; padding:24px 0;">Cargando presupuestos y partidas desde Google Sheets...</p>';
+      '<p style="color:#64748b; text-align:center; padding:24px 0;">Cargando presupuestos y partidas</p>';
   }
 
   function renderPartidasPreview(partidasList, currency) {
@@ -848,3 +848,4 @@
 
   document.addEventListener('DOMContentLoaded', init);
 })();
+
