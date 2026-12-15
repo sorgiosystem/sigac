@@ -1,9 +1,7 @@
 (() => {
   'use strict';
 
-  const STORAGE_KEY = 'sigac_presupuestos_guardados_v1';
-
-  // Pega aquí directamente tu URL de implementación Web App (/exec) de Google Apps Script
+  // URL de implementación Web App (/exec) de Google Apps Script
   const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzOZAtibZuU1WVLK4IHsy4sVv3HNiQhe6o0rUHSCxvflGjOBtRLbWDWk9Zg0FwykZVb/exec';
 
   const UNIDADES_COVENIN = [
@@ -12,6 +10,8 @@
 
   // Estado principal de la aplicación
   let partidas = [];
+  let historyRecords = [];
+  let isLoadingHistory = false;
 
   // Referencias del DOM
   const els = {
@@ -53,11 +53,11 @@
     return url;
   }
 
-  function refreshSheetsConnectionIndicator() {
+  function refreshSheetsConnectionIndicator(online = true, customText = '') {
     if (!els.sheetsStatusText) return;
-    els.sheetsStatusText.textContent = 'Sistema en línea';
+    els.sheetsStatusText.textContent = customText || (online ? 'Sistema en línea' : 'Sin conexión a Sheets');
     if (els.sheetsStatusDot) {
-      els.sheetsStatusDot.style.backgroundColor = '#10b981';
+      els.sheetsStatusDot.style.backgroundColor = online ? '#10b981' : '#ef4444';
     }
   }
 
@@ -69,6 +69,7 @@
     updateSavedCounter();
     refreshSheetsConnectionIndicator();
     recalculateTotals();
+    fetchBudgetsFromGoogleSheets({ silent: true });
   }
 
   function setTodayDates() {
@@ -287,7 +288,7 @@
     }
   }
 
-  // Validación y Guardado en LocalStorage + Google Sheets
+  // Validación y Guardado en Google Sheets
   function validateForm() {
     const requiredFields = [
       els.codigoObra,
@@ -331,28 +332,35 @@
     const targetUrl = getActiveScriptUrl();
     if (!targetUrl) {
       showToast('Falta definir APPS_SCRIPT_URL en app.js.', 'error');
-      return;
+      return false;
     }
 
     const originalText = els.btnSaveBudget.textContent;
     els.btnSaveBudget.disabled = true;
-    els.btnSaveBudget.textContent = 'Guardando';
+    els.btnSaveBudget.textContent = 'Guardando...';
 
     try {
       const response = await fetch(targetUrl, {
         method: 'POST',
         headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: JSON.stringify(record)
+        body: JSON.stringify({ action: 'save', record })
       });
 
       const data = await response.json();
       if (data && data.ok) {
-        showToast(`Presupuesto ${data.codigoObra} sincronizado con Google Sheets.`, 'success');
+        markAsSaved();
+        refreshSheetsConnectionIndicator(true);
+        showToast(`Presupuesto ${data.codigoObra || record.id} guardado en Google Sheets.`, 'success');
+        await fetchBudgetsFromGoogleSheets({ silent: true });
+        return true;
       } else {
         showToast(`Error al guardar en Sheets: ${(data && data.error) || 'respuesta inválida'}`, 'error');
+        return false;
       }
     } catch (error) {
-      showToast('Guardado local OK, pero falló la conexión con Google Sheets.', 'error');
+      refreshSheetsConnectionIndicator(false);
+      showToast('No se pudo guardar en Google Sheets. Verifique la conexión o el script.', 'error');
+      return false;
     } finally {
       els.btnSaveBudget.disabled = false;
       els.btnSaveBudget.textContent = originalText;
@@ -386,55 +394,95 @@
       grandTotal
     };
 
-    const existing = getSavedBudgets();
-    const idx = existing.findIndex((item) => item.id === record.id);
-    if (idx >= 0) {
-      existing[idx] = record;
-    } else {
-      existing.unshift(record);
-    }
-
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(existing));
-    updateSavedCounter();
-    markAsSaved();
-    showToast(`Presupuesto ${record.id} guardado localmente en SIGAC.`, 'success');
-
     await syncBudgetToGoogleSheets(record);
   }
 
-  function getSavedBudgets() {
-    try {
-      return JSON.parse(localStorage.getItem(STORAGE_KEY)) || [];
-    } catch {
-      return [];
+  function updateSavedCounter() {
+    if (els.savedCount) {
+      els.savedCount.textContent = historyRecords.length;
     }
   }
 
-  function updateSavedCounter() {
-    els.savedCount.textContent = getSavedBudgets().length;
+  // Carga del historial directamente desde Google Sheets
+  async function fetchBudgetsFromGoogleSheets({ silent = false } = {}) {
+    const targetUrl = getActiveScriptUrl();
+    if (!targetUrl) {
+      if (!silent) showToast('Falta definir APPS_SCRIPT_URL en app.js.', 'error');
+      return [];
+    }
+
+    isLoadingHistory = true;
+    try {
+      const response = await fetch(`${targetUrl}?action=history&_t=${Date.now()}`, {
+        method: 'GET'
+      });
+
+      if (!response.ok) {
+        throw new Error(`HTTP ${response.status}`);
+      }
+
+      const data = await response.json();
+      if (!data || !data.ok || !Array.isArray(data.records)) {
+        throw new Error((data && data.error) || 'Respuesta inválida de Google Sheets');
+      }
+
+      historyRecords = data.records;
+      updateSavedCounter();
+      refreshSheetsConnectionIndicator(true);
+      return historyRecords;
+    } catch (error) {
+      refreshSheetsConnectionIndicator(false);
+      if (!silent) {
+        showToast('No se pudo cargar el historial desde Google Sheets.', 'error');
+      }
+      return historyRecords;
+    } finally {
+      isLoadingHistory = false;
+    }
   }
 
-  function renderHistoryModal() {
-    const list = getSavedBudgets();
-    if (list.length === 0) {
-      els.historyListContainer.innerHTML =
-        '<p style="color:#64748b; text-align:center; padding:24px 0;">No existen presupuestos registrados en este navegador.</p>';
+  function renderHistoryLoading() {
+    els.historyListContainer.innerHTML =
+      '<p style="color:#64748b; text-align:center; padding:24px 0;">Cargando historial desde Google Sheets...</p>';
+  }
+
+  function renderHistoryModal(errorMessage = '') {
+    if (isLoadingHistory) {
+      renderHistoryLoading();
       return;
     }
 
-    els.historyListContainer.innerHTML = list
+    if (errorMessage) {
+      els.historyListContainer.innerHTML =
+        `<p style="color:#dc2626; text-align:center; padding:24px 0;">${escapeHtml(errorMessage)}</p>`;
+      return;
+    }
+
+    if (!historyRecords.length) {
+      els.historyListContainer.innerHTML =
+        '<p style="color:#64748b; text-align:center; padding:24px 0;">No existen presupuestos registrados en Google Sheets.</p>';
+      return;
+    }
+
+    els.historyListContainer.innerHTML = historyRecords
       .map((item, idx) => {
-        const currency = item.meta.moneda === 'USD' ? 'USD' : 'Bs.';
+        const meta = item.meta || {};
+        const codigo = meta.codigoObra || item.id || `Expediente #${idx + 1}`;
+        const empresa = meta.empresaContratista || 'Sin contratista';
+        const objeto = meta.objetoObra || 'Sin descripción';
+        const currency = meta.moneda === 'USD' ? 'USD' : 'Bs.';
+        const partidasCount = Array.isArray(item.partidas) ? item.partidas.length : 0;
         const formattedTotal = Number(item.grandTotal || 0).toLocaleString('es-VE', {
           minimumFractionDigits: 2,
           maximumFractionDigits: 2
         });
+
         return `
           <div class="history-item">
             <div class="history-meta">
-              <h4>${escapeHtml(item.meta.codigoObra)} — ${escapeHtml(item.meta.empresaContratista)}</h4>
-              <p>${escapeHtml(item.meta.objetoObra.slice(0, 95))}...</p>
-              <p><strong>Monto Total:</strong> ${currency} ${formattedTotal} • <strong>Partidas:</strong> ${item.partidas.length}</p>
+              <h4>${escapeHtml(codigo)} — ${escapeHtml(empresa)}</h4>
+              <p>${escapeHtml(String(objeto).slice(0, 95))}${String(objeto).length > 95 ? '...' : ''}</p>
+              <p><strong>Monto Total:</strong> ${currency} ${formattedTotal} • <strong>Partidas:</strong> ${partidasCount}</p>
             </div>
             <div class="history-actions">
               <button type="button" class="btn btn-primary" data-history-load="${idx}">Cargar</button>
@@ -447,37 +495,66 @@
   }
 
   function loadBudgetFromHistory(index) {
-    const list = getSavedBudgets();
-    const record = list[index];
+    const record = historyRecords[index];
     if (!record) return;
 
-    els.codigoObra.value = record.meta.codigoObra || '';
-    els.fechaPresupuesto.value = record.meta.fechaPresupuesto || '';
-    els.plazoEjecucion.value = record.meta.plazoEjecucion || '';
-    els.moneda.value = record.meta.moneda || 'Bs.';
-    els.enteContratante.value = record.meta.enteContratante || '';
-    els.ubicacionObra.value = record.meta.ubicacionObra || '';
-    els.objetoObra.value = record.meta.objetoObra || '';
-    els.empresaContratista.value = record.meta.empresaContratista || '';
-    els.rifContratista.value = record.meta.rifContratista || '';
-    els.porcentajeIva.value = record.meta.porcentajeIva ?? 16;
-    els.observaciones.value = record.meta.observaciones || '';
+    const meta = record.meta || {};
+    els.codigoObra.value = meta.codigoObra || record.id || '';
+    els.fechaPresupuesto.value = meta.fechaPresupuesto || '';
+    els.plazoEjecucion.value = meta.plazoEjecucion || '';
+    els.moneda.value = meta.moneda || 'Bs.';
+    els.enteContratante.value = meta.enteContratante || '';
+    els.ubicacionObra.value = meta.ubicacionObra || '';
+    els.objetoObra.value = meta.objetoObra || '';
+    els.empresaContratista.value = meta.empresaContratista || '';
+    els.rifContratista.value = meta.rifContratista || '';
+    els.porcentajeIva.value = meta.porcentajeIva ?? 16;
+    els.observaciones.value = meta.observaciones || '';
 
-    partidas = record.partidas.map((p) => createPartidaObject(p));
+    const loadedPartidas = Array.isArray(record.partidas) && record.partidas.length
+      ? record.partidas.map((p) => createPartidaObject(p))
+      : [createPartidaObject()];
+
+    partidas = loadedPartidas;
     renderTable();
     recalculateTotals();
     markAsSaved();
     els.historyModal.classList.remove('open');
-    showToast(`Expediente ${record.id} cargado en pantalla.`, 'success');
+    showToast(`Expediente ${els.codigoObra.value || record.id} cargado desde Google Sheets.`, 'success');
   }
 
-  function deleteBudgetFromHistory(index) {
-    const list = getSavedBudgets();
-    list.splice(index, 1);
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
-    updateSavedCounter();
-    renderHistoryModal();
-    showToast('Registro eliminado del historial.');
+  async function deleteBudgetFromHistory(index) {
+    const record = historyRecords[index];
+    if (!record) return;
+
+    const targetUrl = getActiveScriptUrl();
+    if (!targetUrl) {
+      showToast('Falta definir APPS_SCRIPT_URL en app.js.', 'error');
+      return;
+    }
+
+    const codigo = (record.meta && record.meta.codigoObra) || record.id;
+    renderHistoryLoading();
+
+    try {
+      const response = await fetch(targetUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ action: 'delete', id: codigo, codigoObra: codigo })
+      });
+
+      const data = await response.json();
+      if (!data || !data.ok) {
+        throw new Error((data && data.error) || 'No se pudo eliminar en Google Sheets');
+      }
+
+      await fetchBudgetsFromGoogleSheets({ silent: true });
+      renderHistoryModal();
+      showToast(`Registro ${codigo} eliminado de Google Sheets.`, 'success');
+    } catch (error) {
+      renderHistoryModal('No se pudo eliminar el registro en Google Sheets.');
+      showToast('Error al eliminar en Google Sheets.', 'error');
+    }
   }
 
   function loadSampleProject() {
@@ -667,9 +744,11 @@
       if (action === 'delete') removeRow(index);
     });
 
-    document.getElementById('btn-open-history').addEventListener('click', () => {
-      renderHistoryModal();
+    document.getElementById('btn-open-history').addEventListener('click', async () => {
       els.historyModal.classList.add('open');
+      renderHistoryLoading();
+      await fetchBudgetsFromGoogleSheets({ silent: false });
+      renderHistoryModal();
     });
 
     document.getElementById('btn-close-history').addEventListener('click', () => {
@@ -682,11 +761,11 @@
       }
     });
 
-    els.historyListContainer.addEventListener('click', (e) => {
+    els.historyListContainer.addEventListener('click', async (e) => {
       const loadBtn = e.target.closest('[data-history-load]');
       const delBtn = e.target.closest('[data-history-delete]');
       if (loadBtn) loadBudgetFromHistory(Number(loadBtn.dataset.historyLoad));
-      if (delBtn) deleteBudgetFromHistory(Number(delBtn.dataset.historyDelete));
+      if (delBtn) await deleteBudgetFromHistory(Number(delBtn.dataset.historyDelete));
     });
   }
 
