@@ -534,7 +534,7 @@ textarea.input-error {
 .col-freq { min-width: 60px; }
 .col-price { min-width: 130px; }
 .col-total { min-width: 150px; }
-.col-status { min-width: 80px; }
+.col-status { min-width: 125px; }
 .col-obs { min-width: 180px; }
 .col-actions { width: 92px; }
 
