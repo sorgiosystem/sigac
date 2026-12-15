@@ -496,7 +496,7 @@ textarea.input-error {
 .budget-table {
   width: 100%;
   border-collapse: collapse;
-  min-width: 920px;
+  min-width: 1260px;
 }
 
 .budget-table thead th {
@@ -526,12 +526,16 @@ textarea.input-error {
 }
 
 .col-item { width: 54px; text-align: center; }
-.col-code { width: 150px; }
-.col-desc { min-width: 300px; }
-.col-unit { width: 105px; }
-.col-qty { width: 120px; }
-.col-price { width: 145px; }
-.col-total { width: 155px; }
+.col-code { width: 140px; }
+.col-desc { min-width: 260px; }
+.col-type { width: 125px; }
+.col-unit { width: 100px; }
+.col-qty { width: 110px; }
+.col-freq { width: 125px; }
+.col-price { width: 140px; }
+.col-total { width: 150px; }
+.col-status { width: 135px; }
+.col-obs { min-width: 180px; }
 .col-actions { width: 92px; }
 
 .text-right { text-align: right !important; }
