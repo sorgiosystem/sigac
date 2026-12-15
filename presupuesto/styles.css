@@ -526,9 +526,9 @@ textarea.input-error {
 }
 
 .col-item { width: 54px; text-align: center; }
-.col-code { width: 200px; }
+.col-code { min-width: 200px; }
 .col-desc { min-width: 260px; }
-.col-type { width: 125px; }
+.col-type { min-width: 125px; }
 .col-unit { width: 100px; }
 .col-qty { width: 110px; }
 .col-freq { width: 80px; }
