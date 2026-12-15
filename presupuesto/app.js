@@ -2,7 +2,7 @@
   'use strict';
 
   // URL de implementación Web App (/exec) de Google Apps Script
-  const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbynwh9sXYWH37Q-Yi2m_6w8xsxIqM1DyWi1d9f7uVpQhquxdB2e5k-QgfWNsago2Nyo/exec';
+  const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbydRxGhY8_uq_3s1syHCl5i0MEog8Zw4upxsCYCYcrVhiRKsvd2JBvzDpIzmLcVjPg3/exec';
 
   const UNIDADES_COVENIN = [
     'm²', 'm³', 'ml', 'kgf', 'ton', 'und', 'pza', 'pto', 'sg', 'gl', 'día', 'hr', 'ha'
