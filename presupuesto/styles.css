@@ -532,7 +532,7 @@ textarea.input-error {
 .col-unit { min-width: 100px; }
 .col-qty { min-width: 60px; }
 .col-freq { min-width: 60px; }
-.col-price { min-width: 60px; }
+.col-price { min-width: 100px; }
 .col-total { min-width: 150px; }
 .col-status { min-width: 180px; }
 .col-obs { min-width: 180px; }
