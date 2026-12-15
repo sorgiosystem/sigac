@@ -488,15 +488,15 @@
       return '<p style="font-size:0.76rem; color:#b45309; margin-top:6px;">Sin partidas asociadas en la hoja de partidas.</p>';
     }
 
-    const previewItems = partidasList.slice(0, 5).map((p, i) => {
-      const cod = p.codigo || p.Codigo_COVENIN || '—';
-      const desc = p.descripcion || p.Descripcion || 'Sin descripción';
-      const unit = p.unidad || p.Unidad || '';
-      const cant = parseNumericValue(p.cantidad !== undefined ? p.cantidad : p.Cantidad, 0);
-      const prec = parseNumericValue(p.precio !== undefined ? p.precio : p.Precio_Unitario, 0);
-      const tot = cant * prec;
-      return `<li><strong>${i + 1}. [${escapeHtml(cod)}]</strong> ${escapeHtml(desc)} (${formatNumber(cant)} ${escapeHtml(unit)} × ${formatCurrency(prec, currency)} = <strong>${formatCurrency(tot, currency)}</strong>)</li>`;
-    });
+    //const previewItems = partidasList.slice(0, 5).map((p, i) => {
+      //const cod = p.codigo || p.Codigo_COVENIN || '—';
+      //const desc = p.descripcion || p.Descripcion || 'Sin descripción';
+      //const unit = p.unidad || p.Unidad || '';
+      //const cant = parseNumericValue(p.cantidad !== undefined ? p.cantidad : p.Cantidad, 0);
+      //const prec = parseNumericValue(p.precio !== undefined ? p.precio : p.Precio_Unitario, 0);
+      //const tot = cant * prec;
+      //return `<li><strong>${i + 1}. [${escapeHtml(cod)}]</strong> ${escapeHtml(desc)} (${formatNumber(cant)} ${escapeHtml(unit)} × ${formatCurrency(prec, currency)} = <strong>${formatCurrency(tot, currency)}</strong>)</li>`;
+   // });
 
     const extraCount = partidasList.length - 5;
     const moreHtml = extraCount > 0 ? `<li style="color:#64748b;">... y ${extraCount} partida(s) más.</li>` : '';
