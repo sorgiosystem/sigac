@@ -995,4 +995,3 @@ const total = calculatePartidaTotal(p);
       if (loadBtn) loadBudgetFromHistory(Number(loadBtn.dataset.historyLoad));
       if (delBtn) await deleteBudgetFromHistory(Number(delBtn.dataset.historyDelete));
     });
-  }
