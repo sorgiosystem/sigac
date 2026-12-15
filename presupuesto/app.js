@@ -502,12 +502,11 @@
 
     //const subtotal = partidas.reduce((acc, p) => acc + (Number(p.cantidad) || 0) * (Number(p.veces_periodo)|| 0) * (Number(p.precio) || 0), 0);
   //const subtotal = partidas.reduce((acc, p) => {
-    const subtotal = {
+    const subtotal = 
   const cantidad = Number(p.cantidad) || 0;
   const vecesPeriodo = Number(p.veces_periodo) || 0; 
   const precio = Number(p.precio) || 0;
-  return acc + cantidad * vecesPeriodo * precio;
-}, 0);
+  return cantidad * vecesPeriodo * precio;
     const ivaRate = parseFloat(els.porcentajeIva.value) || 0;
     const grandTotal = subtotal * (1 + ivaRate / 100);
     const normalizedFecha = normalizeDateInputValue(els.fechaPresupuesto.value);
