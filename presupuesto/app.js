@@ -13,7 +13,7 @@
   ];
 
   const ESTADOS_PARTIDA = [
-    'Cancelada','Confirmado', 'Por confirmar', 'Propuesta', 'Suspendida' 
+    'Cancelada', 'Confirmado', 'Por confirmar', 'Propuesta', 'Suspendida'
   ];
 
   // Estado principal de la aplicación
@@ -80,7 +80,7 @@
     return Number.isFinite(parsed) ? parsed : fallback;
   }
 
-   function normalizeDateInputValue(rawDate) {
+  function normalizeDateInputValue(rawDate) {
     if (!rawDate) return '';
 
     if (rawDate instanceof Date && !Number.isNaN(rawDate.getTime())) {
@@ -350,54 +350,57 @@
       .replace(/>/g, '&gt;')
       .replace(/"/g, '&quot;');
   }
-function calculatePartidaTotal(partida) {
-  const cantidad = Number(partida.cantidad) || 0;
-  const vecesPeriodo = Number(partida.veces_periodo) || 1;
-  const precio = Number(partida.precio) || 0;
 
-  return cantidad * vecesPeriodo * precio;
-}
+  function calculatePartidaTotal(partida) {
+    const cantidad = Number(partida.cantidad) || 0;
+    const vecesPeriodo = Number(partida.veces_periodo) || 1;
+    const precio = Number(partida.precio) || 0;
+
+    return cantidad * vecesPeriodo * precio;
+  }
+
   // Cálculo en tiempo real
-function recalculateTotals() {
-  let subtotal = 0;
-  let totalQty = 0;
-  let maxItemAmount = 0;
-  let maxItemLabel = '—';
+  function recalculateTotals() {
+    let subtotal = 0;
+    let totalQty = 0;
+    let maxItemAmount = 0;
+    let maxItemLabel = '—';
 
-  partidas.forEach((item, index) => {
-    const qty = Number(item.cantidad) || 0;
-    const vecesPeriodo = Number(item.veces_periodo) || 1;
-    const rowTotal = calculatePartidaTotal(item);
+    partidas.forEach((item, index) => {
+      const qty = Number(item.cantidad) || 0;
+      const vecesPeriodo = Number(item.veces_periodo) || 1;
+      const rowTotal = calculatePartidaTotal(item);
 
-    subtotal += rowTotal;
-    totalQty += qty * vecesPeriodo;
+      subtotal += rowTotal;
+      totalQty += qty * vecesPeriodo;
 
-    if (rowTotal > maxItemAmount) {
-      maxItemAmount = rowTotal;
-      maxItemLabel = item.codigo
-        ? `${item.codigo} (${formatCurrency(rowTotal)})`
-        : `Partida #${index + 1}`;
-    }
+      if (rowTotal > maxItemAmount) {
+        maxItemAmount = rowTotal;
+        maxItemLabel = item.codigo
+          ? `${item.codigo} (${formatCurrency(rowTotal)})`
+          : `Partida #${index + 1}`;
+      }
 
-    const rowTotalEl = document.getElementById(`row-total-${index}`);
-    if (rowTotalEl) {
-      rowTotalEl.textContent = formatCurrency(rowTotal);
-    }
-  });
+      const rowTotalEl = document.getElementById(`row-total-${index}`);
+      if (rowTotalEl) {
+        rowTotalEl.textContent = formatCurrency(rowTotal);
+      }
+    });
 
-  const ivaValue = parseFloat(els.porcentajeIva.value) || 0;
-  const ivaRate = Math.min(100, Math.max(0, ivaValue));
-  const ivaAmount = subtotal * (ivaRate / 100);
+    const ivaValue = parseFloat(els.porcentajeIva.value) || 0;
+    const ivaRate = Math.min(100, Math.max(0, ivaValue));
+    const ivaAmount = subtotal * (ivaRate / 100);
 
-  els.porcentajeIva.value = ivaRate;
-  els.statTotalItems.textContent = partidas.length;
-  els.statTotalQty.textContent = formatNumber(totalQty);
-  els.statTopItem.textContent = maxItemLabel;
-  els.summarySubtotal.textContent = formatCurrency(subtotal);
-  els.summaryIvaRate.textContent = ivaRate;
-  els.summaryIva.textContent = formatCurrency(ivaAmount);
-  els.summaryGrandTotal.textContent = formatCurrency(subtotal + ivaAmount);
-}
+    els.porcentajeIva.value = ivaRate;
+    els.statTotalItems.textContent = partidas.length;
+    els.statTotalQty.textContent = formatNumber(totalQty);
+    els.statTopItem.textContent = maxItemLabel;
+    els.summarySubtotal.textContent = formatCurrency(subtotal);
+    els.summaryIvaRate.textContent = ivaRate;
+    els.summaryIva.textContent = formatCurrency(ivaAmount);
+    els.summaryGrandTotal.textContent = formatCurrency(subtotal + ivaAmount);
+  }
+
   function markAsDraft() {
     els.statusBadge.textContent = 'Borrador Activo';
     els.statusBadge.classList.remove('saved');
@@ -449,11 +452,12 @@ function recalculateTotals() {
     });
 
     const hasValidPartida = partidas.some((p) =>
-  p.descripcion.trim() !== '' &&
-  Number(p.cantidad) > 0 &&
-  Number(p.veces_periodo) > 0 &&
-  Number(p.precio) > 0
-);
+      p.descripcion.trim() !== '' &&
+      Number(p.cantidad) > 0 &&
+      Number(p.veces_periodo) > 0 &&
+      Number(p.precio) > 0
+    );
+
     if (!hasValidPartida) {
       showToast('Debe registrar al menos una partida con descripción, cantidad y precio mayor a cero.', 'error');
       return false;
@@ -506,42 +510,43 @@ function recalculateTotals() {
     }
   }
 
-async function saveBudgetToStorage() {
-  if (!validateForm()) return;
+  async function saveBudgetToStorage() {
+    if (!validateForm()) return;
 
-  const subtotal = partidas.reduce(
-    (acc, partida) => acc + calculatePartidaTotal(partida),
-    0
-  );
+    const subtotal = partidas.reduce(
+      (acc, partida) => acc + calculatePartidaTotal(partida),
+      0
+    );
 
-  const ivaValue = parseFloat(els.porcentajeIva.value) || 0;
-  const ivaRate = Math.min(100, Math.max(0, ivaValue));
-  const grandTotal = subtotal * (1 + ivaRate / 100);
+    const ivaValue = parseFloat(els.porcentajeIva.value) || 0;
+    const ivaRate = Math.min(100, Math.max(0, ivaValue));
+    const grandTotal = subtotal * (1 + ivaRate / 100);
 
-  const normalizedFecha = normalizeDateInputValue(els.fechaPresupuesto.value);
+    const normalizedFecha = normalizeDateInputValue(els.fechaPresupuesto.value);
 
-  const record = {
-    id: els.codigoObra.value.trim(),
-    savedAt: new Date().toISOString(),
-    meta: {
-      codigoObra: els.codigoObra.value.trim(),
-      fechaPresupuesto: normalizedFecha,
-      plazoEjecucion: els.plazoEjecucion.value,
-      moneda: els.moneda.value,
-      enteContratante: els.enteContratante.value.trim(),
-      ubicacionObra: els.ubicacionObra.value.trim(),
-      objetoObra: els.objetoObra.value.trim(),
-      empresaContratista: els.empresaContratista.value.trim(),
-      rifContratista: els.rifContratista.value.trim(),
-      porcentajeIva: ivaRate,
-      observaciones: els.observaciones.value.trim()
-    },
-    partidas: JSON.parse(JSON.stringify(partidas)),
-    grandTotal
-  };
+    const record = {
+      id: els.codigoObra.value.trim(),
+      savedAt: new Date().toISOString(),
+      meta: {
+        codigoObra: els.codigoObra.value.trim(),
+        fechaPresupuesto: normalizedFecha,
+        plazoEjecucion: els.plazoEjecucion.value,
+        moneda: els.moneda.value,
+        enteContratante: els.enteContratante.value.trim(),
+        ubicacionObra: els.ubicacionObra.value.trim(),
+        objetoObra: els.objetoObra.value.trim(),
+        empresaContratista: els.empresaContratista.value.trim(),
+        rifContratista: els.rifContratista.value.trim(),
+        porcentajeIva: ivaRate,
+        observaciones: els.observaciones.value.trim()
+      },
+      partidas: JSON.parse(JSON.stringify(partidas)),
+      grandTotal
+    };
 
-  await syncBudgetToGoogleSheets(record);
-}
+    await syncBudgetToGoogleSheets(record);
+  }
+
   function updateSavedCounter() {
     if (els.savedCount) {
       els.savedCount.textContent = historyRecords.length;
@@ -687,7 +692,7 @@ async function saveBudgetToStorage() {
       showToast(`Expediente ${els.codigoObra.value || record.id} (${partidas.length} partidas) cargado desde Google Sheets.`, 'success');
     } else {
       partidas = [createPartidaObject()];
-      showToast(`Expediente cargado, pero no se encontraron partidas asociadas en Google Sheets.`, 'error');
+      showToast('Expediente cargado, pero no se encontraron partidas asociadas en Google Sheets.', 'error');
     }
 
     renderTable();
@@ -812,8 +817,8 @@ async function saveBudgetToStorage() {
       'observacion'
     ];
     const rows = partidas.map((p, i) => {
-const total = calculatePartidaTotal(p);    
-  return [
+      const total = calculatePartidaTotal(p);
+      return [
         i + 1,
         `"${(p.codigo || '').replace(/"/g, '""')}"`,
         `"${(p.descripcion || '').replace(/"/g, '""')}"`,
@@ -994,4 +999,8 @@ const total = calculatePartidaTotal(p);
       const delBtn = e.target.closest('[data-history-delete]');
       if (loadBtn) loadBudgetFromHistory(Number(loadBtn.dataset.historyLoad));
       if (delBtn) await deleteBudgetFromHistory(Number(delBtn.dataset.historyDelete));
-    })
+    });
+  }
+
+  init();
+})();
