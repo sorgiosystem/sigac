@@ -190,7 +190,7 @@
     const rawTipo = String(data.tipo || data.Tipo || '').trim();
     const matchedTipo = TIPOS_PARTIDA.find((t) => t.toLowerCase() === rawTipo.toLowerCase());
 
-    const rawEstado = String(data.estado || data.Estado || 'Pendiente').trim();
+    const rawEstado = String(data.estado || data.Estado || 'Confirmado').trim();
     const matchedEstado = ESTADOS_PARTIDA.find((e) => e.toLowerCase() === rawEstado.toLowerCase());
 
     const rawObs =
@@ -204,7 +204,7 @@
       id: crypto.randomUUID ? crypto.randomUUID() : `row_${Date.now()}_${Math.random()}`,
       codigo: String(data.codigo || data.Codigo_COVENIN || '').trim(),
       descripcion: String(data.descripcion || data.Descripcion || '').trim(),
-      tipo: matchedTipo || rawTipo || 'Ejecución',
+      tipo: matchedTipo || rawTipo || 'Arranque',
       unidad: matchedUnit || rawUnit || 'm²',
       cantidad: cantRaw !== undefined && cantRaw !== '' ? parseNumericValue(cantRaw, 0) : 1,
       veces_periodo: vecesRaw !== undefined && vecesRaw !== '' ? parseNumericValue(vecesRaw, 1) : 1,
