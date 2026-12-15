@@ -12,12 +12,14 @@
       <div class="brand">
         <span class="brand-code">SG</span>
         <div>
+          <span class="brand-eyebrow">Sistema de Gestión y Administración de Contratos</span>
           <h1>SIGAC · Estructura de Hoja</h1>
           <p id="sheet-meta-label">Pestaña: 02 - Parámetros · Rango A1:E34</p>
         </div>
       </div>
 
       <div class="topbar-actions">
+        <span class="status-pill"><span class="status-dot"></span>Sistema en línea</span>
         <span id="conn-badge" class="badge badge-idle">Sin conectar</span>
         <button type="button" id="btn-read-sheet" class="btn btn-secondary">Leer Estructura</button>
         <button type="button" id="btn-save-sheet" class="btn btn-primary">Guardar en Sheet</button>
@@ -26,9 +28,18 @@
   </header>
 
   <main class="container main-grid">
-    <!-- Configuración de conexión -->
+    <!-- Sección 01: Conexión a Google Sheets -->
     <section class="card">
-      <h2>Conexión a Google Sheets</h2>
+      <div class="card-head">
+        <div class="card-title-group">
+          <span class="step-badge">01</span>
+          <div>
+            <h2>Conexión a Google Sheets</h2>
+            <p class="card-subtitle">Configure el identificador de la hoja, la pestaña activa y el enlace de Apps Script</p>
+          </div>
+        </div>
+        <span class="range-tag">CONFIGURACIÓN</span>
+      </div>
       <div class="form-grid">
         <label class="field">
           <span>Spreadsheet ID o URL</span>
@@ -45,10 +56,16 @@
       </div>
     </section>
 
-    <!-- Bloque 1: Filas 1 a 14 (A1:D14) -->
+    <!-- Sección 02: Bloque 1 · Filas 1 a 14 (A1:D14) -->
     <section class="card">
       <div class="card-head">
-        <h2>Bloque 1 · Parámetros y Controles (Filas 1–14)</h2>
+        <div class="card-title-group">
+          <span class="step-badge">02</span>
+          <div>
+            <h2>Bloque 1 · Parámetros y Controles (Filas 1–14)</h2>
+            <p class="card-subtitle">Variables operativas, tarifas, fechas del período y controles de registro</p>
+          </div>
+        </div>
         <span class="range-tag">A1:D14</span>
       </div>
       <div class="table-wrap">
@@ -67,10 +84,16 @@
       </div>
     </section>
 
-    <!-- Bloque 2: Filas 15 a 28 (A15:E28) -->
+    <!-- Sección 03: Bloque 2 · Filas 15 a 28 (A15:E28) -->
     <section class="card">
       <div class="card-head">
-        <h2>Bloque 2 · Presupuesto por Rubros y Cuadres (Filas 15–28)</h2>
+        <div class="card-title-group">
+          <span class="step-badge">03</span>
+          <div>
+            <h2>Bloque 2 · Presupuesto por Rubros y Cuadres (Filas 15–28)</h2>
+            <p class="card-subtitle">Desglose presupuestario por rubro, montos del período, presupuesto diario y referencias</p>
+          </div>
+        </div>
         <span class="range-tag">A15:E28</span>
       </div>
       <div class="table-wrap">
@@ -90,10 +113,16 @@
       </div>
     </section>
 
-    <!-- Bloque 3: Filas 29 a 34 (A29:D34) -->
+    <!-- Sección 04: Bloque 3 · Filas 29 a 34 (A29:D34) -->
     <section class="card">
       <div class="card-head">
-        <h2>Bloque 3 · Distribución y Control % (Filas 29–34)</h2>
+        <div class="card-title-group">
+          <span class="step-badge">04</span>
+          <div>
+            <h2>Bloque 3 · Distribución y Control % (Filas 29–34)</h2>
+            <p class="card-subtitle">Asignación porcentual sobre facturación, utilidad meta y verificación de cuadre</p>
+          </div>
+        </div>
         <span class="range-tag">A29:D34</span>
       </div>
       <div class="table-wrap">
@@ -112,6 +141,13 @@
       </div>
     </section>
   </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <span><strong>SIGAC</strong> · Sistema de Gestión y Administración de Contratos</span>
+      <span>Sorgio Systems · Módulo de Estructura y Parámetros</span>
+    </div>
+  </footer>
 
   <div id="toast" class="toast"></div>
   <script src="app.js"></script>
