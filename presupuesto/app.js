@@ -80,31 +80,41 @@
     return Number.isFinite(parsed) ? parsed : fallback;
   }
 
-  // Normaliza cualquier fecha a formato 2001-MM-DD forzando siempre el año 2001
+  // Normaliza la fecha que viene de Google Sheets (YYYY-MM-DD, ISO o DD/MM/YYYY) respetando su año original
   function normalizeDateInputValue(rawDate) {
     if (!rawDate) return '';
-    const str = String(rawDate).trim();
 
-    // Si viene en formato YYYY-MM-DD (o empieza con él), reemplaza el año por 2001
-    const isoDateMatch = str.match(/^(\d{4})-(\d{2}-\d{2})/);
-    if (isoDateMatch) {
-      return `2001-${isoDateMatch[2]}`;
+    if (rawDate instanceof Date && !Number.isNaN(rawDate.getTime())) {
+      const year = rawDate.getFullYear();
+      const month = String(rawDate.getMonth() + 1).padStart(2, '0');
+      const day = String(rawDate.getDate()).padStart(2, '0');
+      return `${year}-${month}-${day}`;
     }
 
-    // Si viene en formato DD/MM/YYYY o DD-MM-YYYY
+    const str = String(rawDate).trim();
+
+    // Si viene en formato YYYY-MM-DD o ISO (ej. 2026-12-15T04:00:00.000Z)
+    const isoDateMatch = str.match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if (isoDateMatch) {
+      return `${isoDateMatch[1]}-${isoDateMatch[2]}-${isoDateMatch[3]}`;
+    }
+
+    // Si viene en formato DD/MM/YYYY o DD-MM-YYYY desde Google Sheets
     const dmyMatch = str.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})/);
     if (dmyMatch) {
       const day = dmyMatch[1].padStart(2, '0');
       const month = dmyMatch[2].padStart(2, '0');
-      return `2001-${month}-${day}`;
+      const year = dmyMatch[3];
+      return `${year}-${month}-${day}`;
     }
 
     const parsed = new Date(str);
     if (Number.isNaN(parsed.getTime())) return '';
 
+    const year = parsed.getFullYear();
     const month = String(parsed.getMonth() + 1).padStart(2, '0');
     const day = String(parsed.getDate()).padStart(2, '0');
-    return `2001-${month}-${day}`;
+    return `${year}-${month}-${day}`;
   }
 
   // Inicialización
@@ -120,7 +130,6 @@
 
   function setTodayDates() {
     const now = new Date();
-    now.setFullYear(2001);
     const options = { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' };
     els.currentDate.textContent = now.toLocaleDateString('es-VE', options);
     els.fechaPresupuesto.value = normalizeDateInputValue(now);
@@ -147,7 +156,6 @@
     if (!isoOrDate) return '';
     const d = new Date(isoOrDate);
     if (isNaN(d.getTime())) return String(isoOrDate);
-    d.setFullYear(2001);
     return d.toLocaleString('es-VE', {
       year: 'numeric',
       month: '2-digit',
@@ -642,6 +650,8 @@
       meta.fechaPresupuesto ||
       record.fecha_presupuesto ||
       meta.fecha_presupuesto ||
+      record.Fecha_Presupuesto ||
+      meta.Fecha_Presupuesto ||
       '';
 
     els.codigoObra.value = meta.codigoObra || record.id || '';
@@ -706,7 +716,7 @@
   }
 
   function loadSampleProject() {
-    els.codigoObra.value = 'OBR-2001-014';
+    els.codigoObra.value = 'OBR-2026-014';
     els.plazoEjecucion.value = '60';
     els.moneda.value = 'Bs.';
     els.enteContratante.value = 'Alcaldía Bolivariana • Dirección de Ingeniería y Obras Públicas';
