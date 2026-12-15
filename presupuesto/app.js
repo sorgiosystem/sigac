@@ -13,7 +13,7 @@
   ];
 
   const ESTADOS_PARTIDA = [
-    'Pendiente', 'En ejecución', 'Ejecutada', 'Suspendida', 'Cancelada'
+    'Cancelada','Confirmado', 'Por confirmar', 'Propuesta', 'Suspendida' 
   ];
 
   // Estado principal de la aplicación
@@ -80,8 +80,7 @@
     return Number.isFinite(parsed) ? parsed : fallback;
   }
 
-  // Normaliza la fecha que viene de Google Sheets a YYYY-MM-DD para <input type="date">
-  function normalizeDateInputValue(rawDate) {
+   function normalizeDateInputValue(rawDate) {
     if (!rawDate) return '';
 
     if (rawDate instanceof Date && !Number.isNaN(rawDate.getTime())) {
