@@ -500,7 +500,7 @@
   async function saveBudgetToStorage() {
     if (!validateForm()) return;
 
-    const subtotal = partidas.reduce((acc, p) => acc + (Number(p.cantidad) || 0) * (Number(p.precio) || 0), 0);
+    const subtotal = partidas.reduce((acc, p) => acc + (Number(p.cantidad) || 0) * (Number(p.veces_periodo)* (Number(p.precio) || 0), 0);
     const ivaRate = parseFloat(els.porcentajeIva.value) || 0;
     const grandTotal = subtotal * (1 + ivaRate / 100);
     const normalizedFecha = normalizeDateInputValue(els.fechaPresupuesto.value);
