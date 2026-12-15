@@ -9,7 +9,7 @@
   ];
 
   const TIPOS_PARTIDA = [
-    'Ejecución', 'Suministro', 'Servicio', 'Inspección', 'Otro'
+    'Arranque', 'Diario', 'Mensual', 'Otro'
   ];
 
   const ESTADOS_PARTIDA = [
