@@ -2,7 +2,7 @@
   'use strict';
 
   // URL de implementación Web App (/exec) de Google Apps Script
-  const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbwPLSS15Nb7b6Lp2IHU28Qd-0lG3sABAiDvc6s3PqiUtIgSIxdaZqd3x1HNYjIjsYXt/exec';
+  const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzjUCHqFCP7RqiNEm1rbfOXoaFjw1m-Ffg1eolTIl8TMC33H8Wmq6GY4pF8wFsvhqo/exec';
 
   const UNIDADES_COVENIN = [
     'm²', 'm³', 'ml', 'kgf', 'ton', 'und', 'pza', 'pto', 'sg', 'gl', 'día', 'hr', 'ha'
@@ -61,6 +61,17 @@
     }
   }
 
+  function parseNumericValue(val, fallback = 0) {
+    if (typeof val === 'number') return Number.isFinite(val) ? val : fallback;
+    if (val === '' || val === null || val === undefined) return fallback;
+    const cleaned = String(val).trim().replace(/\s+/g, '');
+    const normalized = cleaned.includes(',') && !cleaned.includes('.')
+      ? cleaned.replace(',', '.')
+      : cleaned.replace(/,/g, '');
+    const parsed = Number(normalized);
+    return Number.isFinite(parsed) ? parsed : fallback;
+  }
+
   // Inicialización
   function init() {
     setTodayDates();
@@ -80,8 +91,8 @@
   }
 
   // Formateo numérico estándar venezolano
-  function formatCurrency(amount) {
-    const currency = els.moneda.value === 'USD' ? 'USD' : 'Bs.';
+  function formatCurrency(amount, currencyOverride = null) {
+    const currency = currencyOverride || (els.moneda.value === 'USD' ? 'USD' : 'Bs.');
     const formatted = Number(amount || 0).toLocaleString('es-VE', {
       minimumFractionDigits: 2,
       maximumFractionDigits: 2
@@ -121,13 +132,18 @@
 
   // Gestión de filas de partidas
   function createPartidaObject(data = {}) {
+    const rawUnit = String(data.unidad || data.Unidad || 'm²').trim();
+    const matchedUnit = UNIDADES_COVENIN.find((u) => u.toLowerCase() === rawUnit.toLowerCase());
+    const cantRaw = data.cantidad !== undefined ? data.cantidad : data.Cantidad;
+    const precRaw = data.precio !== undefined ? data.precio : data.Precio_Unitario;
+
     return {
       id: crypto.randomUUID ? crypto.randomUUID() : `row_${Date.now()}_${Math.random()}`,
-      codigo: data.codigo || data.Codigo_COVENIN || '',
-      descripcion: data.descripcion || data.Descripcion || '',
-      unidad: data.unidad || data.Unidad || 'm²',
-      cantidad: data.cantidad !== undefined ? Number(data.cantidad) : (data.Cantidad !== undefined ? Number(data.Cantidad) : 1),
-      precio: data.precio !== undefined ? Number(data.precio) : (data.Precio_Unitario !== undefined ? Number(data.Precio_Unitario) : 0)
+      codigo: String(data.codigo || data.Codigo_COVENIN || '').trim(),
+      descripcion: String(data.descripcion || data.Descripcion || '').trim(),
+      unidad: matchedUnit || rawUnit || 'm²',
+      cantidad: cantRaw !== undefined && cantRaw !== '' ? parseNumericValue(cantRaw, 0) : 1,
+      precio: precRaw !== undefined && precRaw !== '' ? parseNumericValue(precRaw, 0) : 0
     };
   }
 
@@ -185,6 +201,10 @@
       const unitOptions = UNIDADES_COVENIN.map(
         (u) => `<option value="${u}" ${item.unidad === u ? 'selected' : ''}>${u}</option>`
       ).join('');
+      const hasCustomUnit = !UNIDADES_COVENIN.includes(item.unidad) && item.unidad;
+      const allUnitOptions = hasCustomUnit
+        ? `<option value="${escapeHtml(item.unidad)}" selected>${escapeHtml(item.unidad)}</option>${unitOptions}`
+        : unitOptions;
 
       tr.innerHTML = `
         <td class="text-center">
@@ -200,7 +220,7 @@
         </td>
         <td>
           <select class="cell-input" data-field="unidad" data-index="${index}">
-            ${unitOptions}
+            ${allUnitOptions}
           </select>
         </td>
         <td>
@@ -416,7 +436,7 @@
     }
   }
 
-  // Carga del historial directamente desde Google Sheets (SIGAC_Presupuestos_DB)
+  // Carga del historial y sus partidas directamente desde Google Sheets
   async function fetchBudgetsFromGoogleSheets({ silent = false } = {}) {
     const targetUrl = getActiveScriptUrl();
     if (!targetUrl) {
@@ -439,7 +459,11 @@
         throw new Error((data && data.error) || 'Respuesta inválida de Google Sheets');
       }
 
-      historyRecords = data.records;
+      historyRecords = data.records.map((rec) => ({
+        ...rec,
+        partidas: Array.isArray(rec.partidas) ? rec.partidas : []
+      }));
+
       updateSavedCounter();
       refreshSheetsConnectionIndicator(true);
       return historyRecords;
@@ -456,7 +480,33 @@
 
   function renderHistoryLoading() {
     els.historyListContainer.innerHTML =
-      '<p style="color:#64748b; text-align:center; padding:24px 0;">Cargando registros desde Google Sheets...</p>';
+      '<p style="color:#64748b; text-align:center; padding:24px 0;">Cargando presupuestos y partidas desde Google Sheets...</p>';
+  }
+
+  function renderPartidasPreview(partidasList, currency) {
+    if (!Array.isArray(partidasList) || partidasList.length === 0) {
+      return '<p style="font-size:0.76rem; color:#b45309; margin-top:6px;">Sin partidas asociadas en la hoja de partidas.</p>';
+    }
+
+    const previewItems = partidasList.slice(0, 5).map((p, i) => {
+      const cod = p.codigo || p.Codigo_COVENIN || '—';
+      const desc = p.descripcion || p.Descripcion || 'Sin descripción';
+      const unit = p.unidad || p.Unidad || '';
+      const cant = parseNumericValue(p.cantidad !== undefined ? p.cantidad : p.Cantidad, 0);
+      const prec = parseNumericValue(p.precio !== undefined ? p.precio : p.Precio_Unitario, 0);
+      const tot = cant * prec;
+      return `<li><strong>${i + 1}. [${escapeHtml(cod)}]</strong> ${escapeHtml(desc)} (${formatNumber(cant)} ${escapeHtml(unit)} × ${formatCurrency(prec, currency)} = <strong>${formatCurrency(tot, currency)}</strong>)</li>`;
+    });
+
+    const extraCount = partidasList.length - 5;
+    const moreHtml = extraCount > 0 ? `<li style="color:#64748b;">... y ${extraCount} partida(s) más.</li>` : '';
+
+    return `
+      <ul style="margin:8px 0 0 18px; font-size:0.76rem; color:#334155; display:flex; flex-direction:column; gap:2px;">
+        ${previewItems.join('')}
+        ${moreHtml}
+      </ul>
+    `;
   }
 
   function renderHistoryModal(errorMessage = '') {
@@ -485,7 +535,8 @@
         const ente = meta.enteContratante || '';
         const objeto = meta.objetoObra || 'Sin descripción';
         const currency = meta.moneda === 'USD' ? 'USD' : 'Bs.';
-        const partidasCount = Array.isArray(item.partidas) ? item.partidas.length : 0;
+        const partidasList = Array.isArray(item.partidas) ? item.partidas : [];
+        const partidasCount = partidasList.length;
         const fechaReg = formatDateLabel(item.savedAt || meta.fechaPresupuesto);
         const formattedTotal = Number(item.grandTotal || 0).toLocaleString('es-VE', {
           minimumFractionDigits: 2,
@@ -494,7 +545,7 @@
 
         return `
           <div class="history-item">
-            <div class="history-meta">
+            <div class="history-meta" style="flex:1; min-width:260px;">
               <h4>${escapeHtml(codigo)} — ${escapeHtml(empresa)}</h4>
               <p>${escapeHtml(String(objeto).slice(0, 110))}${String(objeto).length > 110 ? '...' : ''}</p>
               <p>
@@ -505,6 +556,7 @@
               <p style="font-size:0.75rem; color:#64748b;">
                 ${ente ? `${escapeHtml(ente)} • ` : ''}${fechaReg ? `Registrado: ${escapeHtml(fechaReg)}` : ''}
               </p>
+              ${renderPartidasPreview(partidasList, currency)}
             </div>
             <div class="history-actions">
               <button type="button" class="btn btn-primary" data-history-load="${idx}">Cargar</button>
@@ -533,16 +585,19 @@
     els.porcentajeIva.value = meta.porcentajeIva ?? 16;
     els.observaciones.value = meta.observaciones || '';
 
-    const loadedPartidas = Array.isArray(record.partidas) && record.partidas.length
-      ? record.partidas.map((p) => createPartidaObject(p))
-      : [createPartidaObject()];
+    const rawPartidas = Array.isArray(record.partidas) ? record.partidas : [];
+    if (rawPartidas.length > 0) {
+      partidas = rawPartidas.map((p) => createPartidaObject(p));
+      showToast(`Expediente ${els.codigoObra.value || record.id} (${partidas.length} partidas) cargado desde Google Sheets.`, 'success');
+    } else {
+      partidas = [createPartidaObject()];
+      showToast(`Expediente cargado, pero no se encontraron partidas asociadas en Google Sheets.`, 'error');
+    }
 
-    partidas = loadedPartidas;
     renderTable();
     recalculateTotals();
     markAsSaved();
     els.historyModal.classList.remove('open');
-    showToast(`Expediente ${els.codigoObra.value || record.id} cargado desde Google Sheets.`, 'success');
   }
 
   async function deleteBudgetFromHistory(index) {
@@ -682,8 +737,8 @@
         const codigo = cols[offset] || '';
         const descripcion = cols[offset + 1] || '';
         const unidad = UNIDADES_COVENIN.includes(cols[offset + 2]) ? cols[offset + 2] : 'und';
-        const cantidad = parseFloat((cols[offset + 3] || '0').replace(',', '.')) || 0;
-        const precio = parseFloat((cols[offset + 4] || '0').replace(',', '.')) || 0;
+        const cantidad = parseNumericValue(cols[offset + 3], 0);
+        const precio = parseNumericValue(cols[offset + 4], 0);
 
         if (codigo || descripcion) {
           imported.push(createPartidaObject({ codigo, descripcion, unidad, cantidad, precio }));
