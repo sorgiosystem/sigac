@@ -2,7 +2,7 @@
   'use strict';
 
   // URL de implementación Web App (/exec) de Google Apps Script
-  const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbytbFtacCKNic9Xwoirr-q10atu505Kt6FL30_GIBch51QMpbr51SF5ki0QhWwNSbKs/exec';
+  const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbwPLSS15Nb7b6Lp2IHU28Qd-0lG3sABAiDvc6s3PqiUtIgSIxdaZqd3x1HNYjIjsYXt/exec';
 
   const UNIDADES_COVENIN = [
     'm²', 'm³', 'ml', 'kgf', 'ton', 'und', 'pza', 'pto', 'sg', 'gl', 'día', 'hr', 'ha'
@@ -96,6 +96,19 @@
     });
   }
 
+  function formatDateLabel(isoOrDate) {
+    if (!isoOrDate) return '';
+    const d = new Date(isoOrDate);
+    if (isNaN(d.getTime())) return String(isoOrDate);
+    return d.toLocaleString('es-VE', {
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit'
+    });
+  }
+
   function showToast(message, type = 'info') {
     const toast = document.createElement('div');
     toast.className = `toast ${type}`;
@@ -110,11 +123,11 @@
   function createPartidaObject(data = {}) {
     return {
       id: crypto.randomUUID ? crypto.randomUUID() : `row_${Date.now()}_${Math.random()}`,
-      codigo: data.codigo || '',
-      descripcion: data.descripcion || '',
-      unidad: data.unidad || 'm²',
-      cantidad: data.cantidad !== undefined ? Number(data.cantidad) : 1,
-      precio: data.precio !== undefined ? Number(data.precio) : 0
+      codigo: data.codigo || data.Codigo_COVENIN || '',
+      descripcion: data.descripcion || data.Descripcion || '',
+      unidad: data.unidad || data.Unidad || 'm²',
+      cantidad: data.cantidad !== undefined ? Number(data.cantidad) : (data.Cantidad !== undefined ? Number(data.Cantidad) : 1),
+      precio: data.precio !== undefined ? Number(data.precio) : (data.Precio_Unitario !== undefined ? Number(data.Precio_Unitario) : 0)
     };
   }
 
@@ -403,7 +416,7 @@
     }
   }
 
-  // Carga del historial directamente desde Google Sheets
+  // Carga del historial directamente desde Google Sheets (SIGAC_Presupuestos_DB)
   async function fetchBudgetsFromGoogleSheets({ silent = false } = {}) {
     const targetUrl = getActiveScriptUrl();
     if (!targetUrl) {
@@ -443,7 +456,7 @@
 
   function renderHistoryLoading() {
     els.historyListContainer.innerHTML =
-      '<p style="color:#64748b; text-align:center; padding:24px 0;">Cargando historial desde Google Sheets...</p>';
+      '<p style="color:#64748b; text-align:center; padding:24px 0;">Cargando registros desde Google Sheets...</p>';
   }
 
   function renderHistoryModal(errorMessage = '') {
@@ -469,9 +482,11 @@
         const meta = item.meta || {};
         const codigo = meta.codigoObra || item.id || `Expediente #${idx + 1}`;
         const empresa = meta.empresaContratista || 'Sin contratista';
+        const ente = meta.enteContratante || '';
         const objeto = meta.objetoObra || 'Sin descripción';
         const currency = meta.moneda === 'USD' ? 'USD' : 'Bs.';
         const partidasCount = Array.isArray(item.partidas) ? item.partidas.length : 0;
+        const fechaReg = formatDateLabel(item.savedAt || meta.fechaPresupuesto);
         const formattedTotal = Number(item.grandTotal || 0).toLocaleString('es-VE', {
           minimumFractionDigits: 2,
           maximumFractionDigits: 2
@@ -481,8 +496,15 @@
           <div class="history-item">
             <div class="history-meta">
               <h4>${escapeHtml(codigo)} — ${escapeHtml(empresa)}</h4>
-              <p>${escapeHtml(String(objeto).slice(0, 95))}${String(objeto).length > 95 ? '...' : ''}</p>
-              <p><strong>Monto Total:</strong> ${currency} ${formattedTotal} • <strong>Partidas:</strong> ${partidasCount}</p>
+              <p>${escapeHtml(String(objeto).slice(0, 110))}${String(objeto).length > 110 ? '...' : ''}</p>
+              <p>
+                <strong>Monto Total:</strong> ${currency} ${formattedTotal} •
+                <strong>Partidas:</strong> ${partidasCount} •
+                <strong>Plazo:</strong> ${escapeHtml(String(meta.plazoEjecucion || '—'))} días
+              </p>
+              <p style="font-size:0.75rem; color:#64748b;">
+                ${ente ? `${escapeHtml(ente)} • ` : ''}${fechaReg ? `Registrado: ${escapeHtml(fechaReg)}` : ''}
+              </p>
             </div>
             <div class="history-actions">
               <button type="button" class="btn btn-primary" data-history-load="${idx}">Cargar</button>
