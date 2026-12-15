@@ -501,7 +501,8 @@
     if (!validateForm()) return;
 
     //const subtotal = partidas.reduce((acc, p) => acc + (Number(p.cantidad) || 0) * (Number(p.veces_periodo)|| 0) * (Number(p.precio) || 0), 0);
-  const subtotal = partidas.reduce((acc, p) => {
+  //const subtotal = partidas.reduce((acc, p) => {
+    const subtotal = {
   const cantidad = Number(p.cantidad) || 0;
   const vecesPeriodo = Number(p.veces_periodo) || 0; 
   const precio = Number(p.precio) || 0;
