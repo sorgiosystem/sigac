@@ -80,7 +80,7 @@
     return Number.isFinite(parsed) ? parsed : fallback;
   }
 
-  // Normaliza la fecha que viene de Google Sheets (YYYY-MM-DD, ISO o DD/MM/YYYY) respetando su año original
+  // Normaliza la fecha que viene de Google Sheets a YYYY-MM-DD para <input type="date">
   function normalizeDateInputValue(rawDate) {
     if (!rawDate) return '';
 
@@ -93,13 +93,13 @@
 
     const str = String(rawDate).trim();
 
-    // Si viene en formato YYYY-MM-DD o ISO (ej. 2026-12-15T04:00:00.000Z)
+    // Formato YYYY-MM-DD o ISO (ej. 2026-12-15T04:00:00.000Z)
     const isoDateMatch = str.match(/^(\d{4})-(\d{2})-(\d{2})/);
     if (isoDateMatch) {
       return `${isoDateMatch[1]}-${isoDateMatch[2]}-${isoDateMatch[3]}`;
     }
 
-    // Si viene en formato DD/MM/YYYY o DD-MM-YYYY desde Google Sheets
+    // Formato DD/MM/YYYY o DD-MM-YYYY
     const dmyMatch = str.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})/);
     if (dmyMatch) {
       const day = dmyMatch[1].padStart(2, '0');
@@ -643,6 +643,8 @@
   function loadBudgetFromHistory(index) {
     const record = historyRecords[index];
     if (!record) return;
+
+    console.log('Registro cargado desde historial:', record);
 
     const meta = record.meta || {};
     const fechaOrigen =
