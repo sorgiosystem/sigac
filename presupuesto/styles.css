@@ -529,12 +529,12 @@ textarea.input-error {
 .col-code { min-width: 200px; }
 .col-desc { min-width: 260px; }
 .col-type { min-width: 125px; }
-.col-unit { width: 100px; }
-.col-qty { width: 110px; }
-.col-freq { width: 80px; }
-.col-price { width: 140px; }
-.col-total { width: 150px; }
-.col-status { width: 180px; }
+.col-unit { min-width: 100px; }
+.col-qty { min-width: 110px; }
+.col-freq { min-width: 80px; }
+.col-price { min-width: 140px; }
+.col-total { min-width: 150px; }
+.col-status { min-width: 180px; }
 .col-obs { min-width: 180px; }
 .col-actions { width: 92px; }
 
