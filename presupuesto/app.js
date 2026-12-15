@@ -804,7 +804,7 @@
       'observacion'
     ];
     const rows = partidas.map((p, i) => {
-      const total = (Number(p.cantidad) || 0) * (Number(p.precio) || 0);
+      const total = (Number(p.cantidad) || 0) * (Number(p.veces_periodo)|| 0)  * (Number(p.precio) || 0);
       return [
         i + 1,
         `"${(p.codigo || '').replace(/"/g, '""')}"`,
