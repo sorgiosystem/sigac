@@ -994,4 +994,4 @@ const total = calculatePartidaTotal(p);
       const delBtn = e.target.closest('[data-history-delete]');
       if (loadBtn) loadBudgetFromHistory(Number(loadBtn.dataset.historyLoad));
       if (delBtn) await deleteBudgetFromHistory(Number(delBtn.dataset.historyDelete));
-    });
+    })
