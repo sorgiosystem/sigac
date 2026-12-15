@@ -3,18 +3,9 @@
 
   // URL de implementación Web App (/exec) de Google Apps Script
   const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbydRxGhY8_uq_3s1syHCl5i0MEog8Zw4upxsCYCYcrVhiRKsvd2JBvzDpIzmLcVjPg3/exec';
-
-  const UNIDADES_COVENIN = [
-    'm²', 'm³', 'ml', 'kgf', 'ton', 'und', 'pza', 'pto', 'sg', 'gl', 'día', 'hr', 'ha'
-  ];
-
-  const TIPOS_PARTIDA = [
-    'Arranque', 'Diario', 'Mensual', 'Otro'
-  ];
-
-  const ESTADOS_PARTIDA = [
-    'Cancelada', 'Confirmado', 'Por confirmar', 'Propuesta', 'Suspendida'
-  ];
+  const UNIDADES_COVENIN = ['m²', 'm³', 'ml', 'Litro', 'kgf', 'ton', 'und', 'pza', 'pto', 'Global', 'Día', 'Mes', 'hr', 'Persona', 'Global', 'Cama', 'Equipo', 'Par'];
+  const TIPOS_PARTIDA = ['Arranque', 'Diario', 'Mensual', 'Otro'];
+  const ESTADOS_PARTIDA = ['Cancelada', 'Confirmado', 'Por confirmar', 'Propuesta', 'Suspendida'];
 
   // Estado principal de la aplicación
   let partidas = [];
