@@ -168,13 +168,13 @@
           <span class="step-number">02</span>
           <div>
             <h3>Relación de Partidas Presupuestarias</h3>
-            <p>Agregue las partidas con su código, descripción técnica, unidad, cantidad y precio unitario</p>
+            <p>Agregue las partidas con su código, descripción técnica, tipo, unidad, cantidad, veces_periodo, precio unitario, estado y observación</p>
           </div>
         </div>
 
         <div class="table-controls">
           <div class="search-box">
-            <input type="text" id="search-partidas" placeholder="Filtrar código o descripción..." />
+            <input type="text" id="search-partidas" placeholder="Filtrar código, descripción, tipo, estado..." />
           </div>
           <button type="button" class="btn btn-primary" id="btn-add-row">
             + Agregar Partida
@@ -189,10 +189,14 @@
               <th class="col-item">N°</th>
               <th class="col-code">Código </th>
               <th class="col-desc">Descripción de la Partida</th>
+              <th class="col-type">Tipo</th>
               <th class="col-unit">Unidad</th>
               <th class="col-qty text-right">Cantidad</th>
+              <th class="col-freq text-right">veces_periodo</th>
               <th class="col-price text-right">Precio Unitario</th>
               <th class="col-total text-right">Total Parcial</th>
+              <th class="col-status">estado</th>
+              <th class="col-obs">observacion</th>
               <th class="col-actions text-center no-print">Acciones</th>
             </tr>
           </thead>
@@ -206,7 +210,7 @@
         <button type="button" class="btn btn-outline-primary" id="btn-add-row-bottom">
           + Añadir nueva línea de partida
         </button>
-        <span class="hint-text">Tip: Use Tab para desplazarse entre celdas o importe un archivo CSV con columnas: Código, Descripción, Unidad, Cantidad, Precio.</span>
+        <span class="hint-text">Tip: Use Tab para desplazarse entre celdas o importe un archivo CSV con encabezados o columnas de partida.</span>
       </div>
     </section>
 
