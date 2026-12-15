@@ -80,6 +80,25 @@
     return Number.isFinite(parsed) ? parsed : fallback;
   }
 
+  // Normaliza cualquier fecha (YYYY-MM-DD, ISO o Date) a YYYY-MM-DD para <input type="date">
+  function normalizeDateInputValue(rawDate) {
+    if (!rawDate) return '';
+    const str = String(rawDate).trim();
+
+    const isoDateMatch = str.match(/^(\d{4}-\d{2}-\d{2})/);
+    if (isoDateMatch) {
+      return isoDateMatch[1];
+    }
+
+    const parsed = new Date(str);
+    if (Number.isNaN(parsed.getTime())) return '';
+
+    const year = parsed.getFullYear();
+    const month = String(parsed.getMonth() + 1).padStart(2, '0');
+    const day = String(parsed.getDate()).padStart(2, '0');
+    return `${year}-${month}-${day}`;
+  }
+
   // Inicialización
   function init() {
     setTodayDates();
@@ -95,7 +114,7 @@
     const now = new Date();
     const options = { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' };
     els.currentDate.textContent = now.toLocaleDateString('es-VE', options);
-    els.fechaPresupuesto.value = now.toISOString().split('T')[0];
+    els.fechaPresupuesto.value = normalizeDateInputValue(now);
   }
 
   // Formateo numérico estándar venezolano
@@ -467,13 +486,14 @@
     const subtotal = partidas.reduce((acc, p) => acc + (Number(p.cantidad) || 0) * (Number(p.precio) || 0), 0);
     const ivaRate = parseFloat(els.porcentajeIva.value) || 0;
     const grandTotal = subtotal * (1 + ivaRate / 100);
+    const normalizedFecha = normalizeDateInputValue(els.fechaPresupuesto.value);
 
     const record = {
       id: els.codigoObra.value.trim(),
       savedAt: new Date().toISOString(),
       meta: {
         codigoObra: els.codigoObra.value.trim(),
-        fechaPresupuesto: els.fechaPresupuesto.value,
+        fechaPresupuesto: normalizedFecha,
         plazoEjecucion: els.plazoEjecucion.value,
         moneda: els.moneda.value,
         enteContratante: els.enteContratante.value.trim(),
@@ -607,8 +627,15 @@
     if (!record) return;
 
     const meta = record.meta || {};
+    const fechaOrigen =
+      record.fechaPresupuesto ||
+      meta.fechaPresupuesto ||
+      record.fecha_presupuesto ||
+      meta.fecha_presupuesto ||
+      '';
+
     els.codigoObra.value = meta.codigoObra || record.id || '';
-    els.fechaPresupuesto.value = meta.fechaPresupuesto || '';
+    els.fechaPresupuesto.value = normalizeDateInputValue(fechaOrigen);
     els.plazoEjecucion.value = meta.plazoEjecucion || '';
     els.moneda.value = meta.moneda || 'Bs.';
     els.enteContratante.value = meta.enteContratante || '';
@@ -937,4 +964,3 @@
 
   document.addEventListener('DOMContentLoaded', init);
 })();
-
