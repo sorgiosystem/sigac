@@ -572,7 +572,7 @@
         const currency = meta.moneda === 'USD' ? 'USD' : 'Bs.';
         const partidasList = Array.isArray(item.partidas) ? item.partidas : [];
         const partidasCount = partidasList.length;
-        const fechaReg = formatDateLabel(item.savedAt || meta.fechaPresupuesto);
+        const fechaReg = formatDateLabel(item.fechaPresupuesto || meta.fechaPresupuesto);
         const formattedTotal = Number(item.grandTotal || 0).toLocaleString('es-VE', {
           minimumFractionDigits: 2,
           maximumFractionDigits: 2
@@ -937,3 +937,4 @@
 
   document.addEventListener('DOMContentLoaded', init);
 })();
+
