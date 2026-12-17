@@ -6,7 +6,7 @@ const ENLACES_MODULOS = Object.freeze({
     titulo: "Módulo de Contrataciones — Acceso Operativo",
     descripcion:
       "Aquí puedes conectar el enlace directo a tu formulario o panel de inspecciones técnicas, registro de actas y reportes de supervisión.",
-    url: "https://sorgiosystem.github.io/sigac/presupuesto/index.html"
+    url: "https://sorgiosystem.github.io/sigac/g_personal/index.html"
   },
   presupuesto: {
     titulo: "Módulo de Presupuesto — Acceso Operativo",
