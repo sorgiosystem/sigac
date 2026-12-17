@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SIGAC — Registro de Gasto de Personal</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+
+  <!-- Encabezado Institucional -->
+  <header class="app-header">
+    <div class="header-container">
+      <div class="brand-group">
+        <div class="brand-logo" aria-hidden="true">
+          <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path>
+            <circle cx="9" cy="7" r="4"></circle>
+            <path d="M22 21v-2a4 4 0 0 0-3-3.87"></path>
+            <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
+          </svg>
+        </div>
+        <div>
+          <div class="status-badge">
+            <span class="pulse-dot"></span>
+            Sistema en línea
+          </div>
+          <h1 class="app-title">Sistema de Gestión y Administración de Contratos</h1>
+          <p class="app-subtitle">Módulo Técnico de Registro, Control y Valuación de Gasto de Personal</p>
+        </div>
+      </div>
+
+      <nav class="header-actions">
+        <button type="button" class="btn-header" id="btnOpenHistory">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+          Historial (<span id="historyCount">0</span>)
+        </button>
+        <a href="../inicio/" class="btn-header btn-header-primary">
+          Portal Inicio ↗
+        </a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="main-container">
+    <!-- Barra de Acciones -->
+    <section class="toolbar-card">
+      <div class="toolbar-info">
+        <h2 class="toolbar-title">Carga de Gasto y Nómina de Personal</h2>
+        <span class="badge-draft" id="statusLabel">Borrador Activo</span>
+      </div>
+      <div class="toolbar-buttons">
+        <button type="button" class="btn btn-outline" id="btnLoadSample">Cargar Ejemplo</button>
+        <label class="btn btn-outline file-label">
+          Importar CSV
+          <input type="file" id="csvFileInput" accept=".csv" hidden />
+        </label>
+        <button type="button" class="btn btn-outline" id="btnExportCSV">Exportar CSV</button>
+        <button type="button" class="btn btn-outline" id="btnPrint">Imprimir / PDF</button>
+        <button type="button" class="btn btn-danger-outline" id="btnClearAll">Limpiar Todo</button>
+      </div>
+    </section>
+
+    <!-- Sección 01: Datos Generales -->
+    <section class="section-card">
+      <div class="section-header">
+        <span class="step-badge">01</span>
+        <div>
+          <h3 class="section-title">Identificación del Expediente y Datos Generales</h3>
+          <p class="section-desc">Complete las especificaciones administrativas del período antes de cargar los trabajadores</p>
+        </div>
+      </div>
+
+      <div class="form-grid">
+        <div class="form-group">
+          <label for="codigoExpediente">Código de Nómina / Expediente *</label>
+          <input type="text" id="codigoExpediente" placeholder="Ej. NOM-2026-012" />
+        </div>
+        <div class="form-group">
+          <label for="fechaRegistro">Fecha de Emisión</label>
+          <input type="date" id="fechaRegistro" />
+        </div>
+        <div class="form-group">
+          <label for="periodoDias">Período Evaluado (Días) *</label>
+          <input type="number" id="periodoDias" value="15" min="1" />
+        </div>
+        <div class="form-group">
+          <label for="monedaSelect">Moneda de Cálculo</label>
+          <select id="monedaSelect">
+            <option value="Bs.">Bolívares (Bs.)</option>
+            <option value="USD">Dólares Referenciales (USD)</option>
+          </select>
+        </div>
+        <div class="form-group span-2">
+          <label for="enteContratante">Ente / Dirección Adscrita</label>
+          <input type="text" id="enteContratante" placeholder="Ej. Dirección de Gestión de Personal" />
+        </div>
+        <div class="form-group span-2">
+          <label for="ubicacion">Ubicación / Frente de Trabajo</label>
+          <input type="text" id="ubicacion" placeholder="Ej. Sede Administrativa Principal" />
+        </div>
+        <div class="form-group span-2">
+          <label for="denominacion">Denominación del Período / Obra</label>
+          <input type="text" id="denominacion" placeholder="Ej. Nómina Quincenal de Personal Contratado" />
+        </div>
+        <div class="form-group">
+          <label for="contratista">Responsable / Unidad Ejecutora</label>
+          <input type="text" id="contratista" placeholder="Nombre o dependencia" />
+        </div>
+        <div class="form-group">
+          <label for="porcentajeCargas">Cargas Sociales / Imprevistos (%)</label>
+          <input type="number" id="porcentajeCargas" value="16" min="0" max="100" step="0.5" />
+        </div>
+      </div>
+    </section>
+
+    <!-- Sección 02: Relación de Trabajadores y Conceptos -->
+    <section class="section-card">
+      <div class="section-header section-header-split">
+        <div class="section-header-left">
+          <span class="step-badge">02</span>
+          <div>
+            <h3 class="section-title">Relación de Trabajadores, Conceptos y Horas</h3>
+            <p class="section-desc">Registre cada trabajador con su cédula, cargo, concepto salarial, horas o unidades y tarifa</p>
+          </div>
+        </div>
+        <div class="table-controls">
+          <input type="search" id="searchInput" class="search-input" placeholder="Buscar por cédula, nombre o cargo..." />
+          <button type="button" class="btn btn-primary" id="btnAddRowTop">+ Agregar Trabajador</button>
+        </div>
+      </div>
+
+      <div class="table-responsive">
+        <table class="data-table" id="payrollTable">
+          <thead>
+            <tr>
+              <th style="width: 44px;">N°</th>
+              <th style="width: 120px;">Cédula / ID</th>
+              <th style="min-width: 180px;">Nombre y Apellido</th>
+              <th style="min-width: 140px;">Cargo / Categoría</th>
+              <th style="min-width: 170px;">Concepto</th>
+              <th style="width: 90px;">Unidad</th>
+              <th style="width: 90px;">Cantidad</th>
+              <th style="width: 120px;">Tarifa / Unitario</th>
+              <th style="width: 130px;" class="text-right">Total Parcial</th>
+              <th style="min-width: 140px;">Observación</th>
+              <th style="width: 60px;" class="no-print">Acción</th>
+            </tr>
+          </thead>
+          <tbody id="tableBody">
+            <!-- Filas generadas por JavaScript -->
+          </tbody>
+        </table>
+      </div>
+
+      <div class="table-footer-actions no-print">
+        <button type="button" class="btn btn-ghost" id="btnAddRowBottom">+ Añadir nueva línea de trabajador / concepto</button>
+        <span class="tip-text">Tip: Use Tab para desplazarse entre celdas o importe un archivo CSV.</span>
+      </div>
+    </section>
+
+    <!-- Sección 03: KPIs y Observaciones -->
+    <section class="section-card">
+      <div class="section-header">
+        <span class="step-badge">03</span>
+        <div>
+          <h3 class="section-title">Resumen Operativo y Observaciones Técnicas</h3>
+          <p class="section-desc">Indicadores consolidados de personal y validaciones de supervisión</p>
+        </div>
+      </div>
+
+      <div class="kpi-grid">
+        <div class="kpi-card">
+          <span class="kpi-label">Total Trabajadores Únicos</span>
+          <strong class="kpi-value" id="kpiUniqueWorkers">0</strong>
+        </div>
+        <div class="kpi-card">
+          <span class="kpi-label">Total Registros / Conceptos</span>
+          <strong class="kpi-value" id="kpiTotalRows">0</strong>
+        </div>
+        <div class="kpi-card">
+          <span class="kpi-label">Volumen Total Horas / Unid.</span>
+          <strong class="kpi-value" id="kpiTotalUnits">0,00</strong>
+        </div>
+        <div class="kpi-card">
+          <span class="kpi-label">Concepto de Mayor Incidencia</span>
+          <strong class="kpi-value kpi-value-sm" id="kpiTopConcept">—</strong>
+        </div>
+      </div>
+
+      <div class="form-group mt-20">
+        <label for="observacionesGenerales">Observaciones / Condiciones del Período</label>
+        <textarea id="observacionesGenerales" rows="3" placeholder="Ingrese notas sobre turnos, horas extras autorizadas o incidencias de nómina..."></textarea>
+      </div>
+
+      <div class="signatures-grid">
+        <div class="signature-box">
+          <div class="signature-line"></div>
+          <strong>Elaborado por</strong>
+          <span>Analista de Personal / Inspector</span>
+        </div>
+        <div class="signature-box">
+          <div class="signature-line"></div>
+          <strong>Revisado por</strong>
+          <span>Dirección de Gestión de Personal</span>
+        </div>
+        <div class="signature-box">
+          <div class="signature-line"></div>
+          <strong>Aprobado por</strong>
+          <span>Administración / Contratación</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Sección 04: Resumen Financiero -->
+    <section class="section-card">
+      <div class="section-header">
+        <span class="step-badge">04</span>
+        <div>
+          <h3 class="section-title">Resumen Financiero del Gasto de Personal</h3>
+          <p class="section-desc">Cálculo consolidado y guardado en el historial del sistema</p>
+        </div>
+      </div>
+
+      <div class="financial-summary">
+        <div class="summary-details">
+          <div class="summary-row">
+            <span>Subtotal Asignaciones / Horas</span>
+            <strong id="subtotalValue">Bs. 0,00</strong>
+          </div>
+          <div class="summary-row">
+            <span>Cargas / Imprevistos (<span id="percentLabel">16</span>%)</span>
+            <strong id="cargasValue">Bs. 0,00</strong>
+          </div>
+        </div>
+
+        <div class="summary-total-box">
+          <div>
+            <span class="total-label">MONTO TOTAL DEL GASTO</span>
+            <small class="total-sub">Incluye cargas e imprevistos configurados</small>
+          </div>
+          <div class="total-amount" id="grandTotalValue">Bs. 0,00</div>
+        </div>
+      </div>
+
+      <div class="save-actions no-print">
+        <button type="button" class="btn btn-save" id="btnSaveRecord">GUARDAR EXPEDIENTE</button>
+      </div>
+    </section>
+  </main>
+
+  <footer class="app-footer">
+    <p><strong>SIGAC</strong> • Sistema de Gestión y Administración de Contratos</p>
+    <p>Sorgio Systems • Todos los derechos reservados • 2026</p>
+  </footer>
+
+  <!-- Modal Historial -->
+  <div class="modal-overlay" id="historyModal" aria-hidden="true">
+    <div class="modal-content">
+      <div class="modal-header">
+        <div>
+          <h3>Registros Guardados en el Sistema</h3>
+          <p>Seleccione un expediente guardado para cargarlo o eliminarlo</p>
+        </div>
+        <button type="button" class="btn-close" id="btnCloseHistory" aria-label="Cerrar">&times;</button>
+      </div>
+      <div class="modal-body" id="historyList">
+        <!-- Lista de historial -->
+      </div>
+    </div>
+  </div>
+
+  <!-- Contenedor de notificaciones Toast -->
+  <div class="toast-container" id="toastContainer"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>
