@@ -67,7 +67,11 @@ body {
   letter-spacing: 0.8px;
   text-transform: uppercase;
 }
-
+.btn-outline-light {
+  background-color: rgba(255, 255, 255, 0.08);
+  color: var(--white);
+  border-color: rgba(255, 255, 255, 0.22);
+}
 .btn-topbar-logout {
   background-color: rgba(255, 255, 255, 0.12);
   color: #ffffff;
