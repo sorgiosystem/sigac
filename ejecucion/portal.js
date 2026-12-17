@@ -20,6 +20,22 @@ const ENLACES_MODULOS = Object.freeze({
       "Aquí puedes conectar el enlace directo al expediente de contratos, control de valuaciones, fianzas y vencimientos.",
     url: ""
   }
+
+
+contratos: {
+    titulo: "Módulo de Administración de Contratos — Acceso Operativo",
+    descripcion:
+      "Aquí puedes conectar el enlace directo al expediente de contratos, control de valuaciones, fianzas y vencimientos.",
+    url: ""
+  }
+
+contratos: {
+    titulo: "Módulo de Administración de Contratos — Acceso Operativo",
+    descripcion:
+      "Aquí puedes conectar el enlace directo al expediente de contratos, control de valuaciones, fianzas y vencimientos.",
+    url: ""
+  }
+
 });
 
 function leerSessionStorage() {
