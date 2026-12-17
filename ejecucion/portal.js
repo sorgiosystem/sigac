@@ -2,14 +2,14 @@ const SESSION_KEY = "usuario_sesion";
 const URL_LOGIN = "https://sorgiosystem.github.io/sigac/inicio";
 
 const ENLACES_MODULOS = Object.freeze({
-  inspeccion: {
-    titulo: "Módulo de Contrataciones — Acceso Operativo",
+  personal: {
+    titulo: "Módulo de Gastos de Personal",
     descripcion:
-      "Aquí puedes conectar el enlace directo a tu formulario o panel de inspecciones técnicas, registro de actas y reportes de supervisión.",
+      "Aquí puedes conectar el enlace directo a tu formulario o panel de Gasto de Personal.",
     url: "https://sorgiosystem.github.io/sigac/ejecucion/personal/index.html"
   },
-  presupuesto: {
-    titulo: "Módulo de Presupuesto — Acceso Operativo",
+  alojamiento: {
+    titulo: "Módulo de Gasto de Alojamiento",
     descripcion:
       "Aquí puedes conectar el enlace directo a tu control de partidas presupuestarias, disponibilidad financiera y reportes de ejecución.",
     url: "https://sorgiosystem.github.io/sigac/presupuesto/index.html"
