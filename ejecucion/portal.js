@@ -14,7 +14,7 @@ const ENLACES_MODULOS = Object.freeze({
       "Aquí puedes conectar el enlace directo a tu control de partidas presupuestarias, disponibilidad financiera y reportes de ejecución.",
     url: "https://sorgiosystem.github.io/sigac/presupuesto/index.html"
   },
-  contratos: {
+  maquinaria: {
     titulo: "Módulo de Administración de Contratos — Acceso Operativo",
     descripcion:
       "Aquí puedes conectar el enlace directo al expediente de contratos, control de valuaciones, fianzas y vencimientos.",
