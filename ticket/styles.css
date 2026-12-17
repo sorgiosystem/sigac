@@ -1,0 +1,56 @@
+{ box-sizing: border-box; }
+body { font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; background-color: #f8fafc; color: #0f172a; -webkit-font-smoothing: antialiased; }
+
+/* Superficie institucional del documento */ .ticket-paper { background: #ffffff; border: 1px solid #cbd5e1; border-radius: 10px; box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04), 0 1px 2px rgba(15, 23, 42, 0.02); }
+
+/* Etiquetas de campo */ .field-label { display: block; font-size: 11px; font-weight: 700; color: #334155; margin-bottom: 4px; letter-spacing: 0.015em; }
+
+/* Inputs con bordes de 6px y focus ring azul */ .form-box-input { width: 100%; border: 1px solid #cbd5e1; border-radius: 6px; padding: 7px 10px; font-size: 13px; color: #0f172a; background-color: #ffffff; transition: border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease; }
+
+.form-box-input::placeholder { color: #94a3b8; }
+
+.form-box-input:hover:not(:disabled) { border-color: #94a3b8; }
+
+.form-box-input:focus { outline: none; border-color: #2563eb; box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.14); }
+
+.form-box-input:disabled { background-color: #f1f5f9; color: #94a3b8; cursor: not-allowed; }
+
+/* Encabezados de sección */ .section-header { background-color: #f1f5f9; color: #1e3a8a; border: 1px solid #e2e8f0; border-left: 3px solid #1e3a8a; border-radius: 6px; padding: 6px 12px; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; }
+
+/* Pills seleccionables para fluido transportado */ .fluid-pill { display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; border: 1px solid #cbd5e1; border-radius: 9999px; background-color: #f8fafc; font-size: 12px; font-weight: 600; color: #334155; cursor: pointer; transition: all 0.15s ease; user-select: none; }
+
+.fluid-pill:hover { border-color: #94a3b8; background-color: #f1f5f9; }
+
+.fluid-pill:has(input:checked) { border-color: #2563eb; background-color: #eff6ff; color: #1e3a8a; }
+
+/* Animación de Toast */ @keyframes slideInUp { from { transform: translateY(16px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+
+.toast-animate { animation: slideInUp 0.22s ease-out forwards; }
+
+/* Estilos optimizados para impresión en una sola página Carta (Letter) */ @media print { @page { size: letter portrait; margin: 0.28in; }
+
+html, body { background: #ffffff !important; color: #0f172a !important; font-size: 10px !important; margin: 0 !important; padding: 0 !important; }
+
+.no-print { display: none !important; }
+
+.print-container { max-width: 100% !important; width: 100% !important; margin: 0 !important; padding: 0 !important; }
+
+.ticket-paper { box-shadow: none !important; border: 1.5px solid #0f172a !important; border-radius: 0 !important; padding: 12px 14px !important; width: 100% !important; }
+
+.print-space > * + * { margin-top: 8px !important; }
+
+.field-label { font-size: 9px !important; margin-bottom: 2px !important; }
+
+.form-box-input { border: 1px solid #94a3b8 !important; border-radius: 3px !important; padding: 3px 6px !important; font-size: 10px !important; background: #ffffff !important; box-shadow: none !important; }
+
+textarea.form-box-input { min-height: 46px !important; height: 46px !important; resize: none !important; }
+
+.section-header { background-color: #f1f5f9 !important; color: #1e3a8a !important; border: 1px solid #cbd5e1 !important; border-left: 3px solid #1e3a8a !important; border-radius: 2px !important; padding: 3px 8px !important; font-size: 9.5px !important; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+
+.fluid-pill { border: 1px solid #cbd5e1 !important; background: #ffffff !important; padding: 2px 8px !important; font-size: 9.5px !important; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+
+.print-grid-gap { gap: 6px !important; }
+
+.print-header-pb { padding-bottom: 8px !important; }
+
+.print-card-pad { padding: 8px 10px !important; } }
