@@ -18,7 +18,7 @@ const ENLACES_MODULOS = Object.freeze({
     titulo: "Módulo de Administración de Contratos — Acceso Operativo",
     descripcion:
       "Aquí puedes conectar el enlace directo al expediente de contratos, control de valuaciones, fianzas y vencimientos.",
-    url: "https://github.com/sorgiosystem/sigac/tree/main/ticket"
+    url: "https://sorgiosystem.github.io/sigac/ticket/"
   },
 logistica: {
     titulo: "Módulo de Administración de Contratos — Acceso Operativo",
