@@ -1,0 +1,360 @@
+```html
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SIGAC · Ticket de Servicio / Descarga (FO-MAZ-3-001)</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Fuente Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <!-- Estilos propios -->
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Barra Superior Fija Minimalista (SIGAC Style) -->
+  <header class="no-print sticky top-0 z-40 bg-white/95 backdrop-blur border-b border-slate-200">
+    <div class="max-w-5xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="w-8 h-8 rounded-md bg-blue-900 text-white flex items-center justify-center font-extrabold text-sm shrink-0">
+          S
+        </div>
+        <div class="min-w-0">
+          <h1 class="text-sm font-bold text-slate-900 tracking-tight truncate">
+            SIGAC &middot; Ticket de Servicio / Descarga
+          </h1>
+          <p class="text-[11px] font-medium text-slate-500">Formato FO-MAZ-3-001</p>
+        </div>
+      </div>
+
+      <nav class="flex items-center gap-2 shrink-0">
+        <button type="button" id="btnNuevo" title="Limpiar formulario"
+          class="px-2.5 sm:px-3 py-1.5 text-xs font-semibold text-slate-700 bg-white border border-slate-300 rounded-md hover:bg-slate-50 transition flex items-center gap-1.5">
+          <svg class="w-3.5 h-3.5 text-slate-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
+          </svg>
+          <span class="hidden sm:inline">Nuevo</span>
+        </button>
+
+        <button type="button" id="btnGuardar" title="Guardar borrador en el navegador"
+          class="px-2.5 sm:px-3 py-1.5 text-xs font-semibold text-blue-900 bg-blue-50 border border-blue-200 rounded-md hover:bg-blue-100 transition flex items-center gap-1.5">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M8 7H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-3m-1 4l-3 3m0 0l-3-3m3 3V4"/>
+          </svg>
+          <span class="hidden sm:inline">Guardar</span>
+        </button>
+
+        <button type="button" id="btnHistorial"
+          class="px-2.5 sm:px-3 py-1.5 text-xs font-semibold text-slate-700 bg-white border border-slate-300 rounded-md hover:bg-slate-50 transition flex items-center gap-1.5">
+          <svg class="w-3.5 h-3.5 text-slate-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/>
+          </svg>
+          <span class="hidden sm:inline">Historial</span>
+          <span id="badgeHistorial" class="px-1.5 py-0.2 bg-blue-900 text-white text-[10px] font-bold rounded-full leading-4">0</span>
+        </button>
+
+        <button type="button" id="btnImprimir"
+          class="px-3 sm:px-3.5 py-1.5 text-xs font-semibold text-white bg-blue-900 rounded-md hover:bg-blue-800 transition flex items-center gap-1.5 shadow-sm">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/>
+          </svg>
+          <span class="hidden sm:inline">Imprimir / PDF</span>
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <!-- Contenedor Principal Imprimible -->
+  <main class="print-container flex-1 w-full max-w-5xl mx-auto px-4 sm:px-6 py-6 sm:py-8">
+    <form id="ticketForm" class="ticket-paper p-5 sm:p-8 print-space space-y-5" autocomplete="off">
+
+      <!-- 1. ENCABEZADO OFICIAL DEL FORMATO -->
+      <header class="print-header-pb grid grid-cols-1 md:grid-cols-12 gap-4 items-center pb-5 border-b border-slate-200">
+        <!-- Bloque Empresa -->
+        <div class="md:col-span-4 flex items-center gap-3">
+          <div class="w-11 h-11 rounded-lg bg-slate-50 border border-slate-200 flex items-center justify-center shrink-0">
+            <svg class="w-6 h-6 text-blue-900" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 2.69l5.66 5.66a8 8 0 11-11.31 0z"/>
+            </svg>
+          </div>
+          <div>
+            <p class="text-[10px] font-bold tracking-widest text-blue-900 uppercase">INVERSIONES</p>
+            <h2 class="text-sm font-extrabold text-slate-900 leading-tight">INVERSIONES AZUL, C.A.</h2>
+            <p class="text-[11px] font-semibold text-slate-500">(INVERAZULCA)</p>
+            <p class="text-[11px] font-medium text-slate-600 mt-0.5">RIF J-30670005-6</p>
+          </div>
+        </div>
+
+        <!-- Bloque Título -->
+        <div class="md:col-span-4 text-center md:border-x md:border-slate-200 md:px-3 py-1">
+          <span class="inline-block px-2 py-0.5 mb-1 text-[10px] font-bold tracking-wider uppercase text-blue-900 bg-blue-50 border border-blue-200 rounded-full">
+            Formato: FO-MAZ-3-001
+          </span>
+          <h3 class="text-base sm:text-lg font-extrabold text-slate-900 tracking-tight uppercase leading-snug">
+            TICKET DE SERVICIO / DESCARGA
+          </h3>
+        </div>
+
+        <!-- Bloque Control y Fecha -->
+        <div class="md:col-span-4 bg-slate-50 border border-slate-200 rounded-lg p-3 space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <label for="numeroControl" class="text-[11px] font-bold text-slate-700 whitespace-nowrap">N° de control:</label>
+            <div class="flex items-center gap-1 flex-1 max-w-[150px]">
+              <input type="text" id="numeroControl" name="numeroControl" value="N° 201"
+                class="form-box-input py-1 px-2 text-right font-bold text-blue-900">
+              <button type="button" id="btnIncrementarControl" title="Incrementar N° de control"
+                class="no-print px-2 py-1 text-xs font-bold bg-white border border-slate-300 rounded-md text-slate-600 hover:bg-slate-100 hover:text-blue-900 transition">
+                +
+              </button>
+            </div>
+          </div>
+          <div class="flex items-center justify-between gap-2">
+            <label for="fecha" class="text-[11px] font-bold text-slate-700 whitespace-nowrap">FECHA:</label>
+            <input type="date" id="fecha" name="fecha"
+              class="form-box-input py-1 px-2 max-w-[150px]">
+          </div>
+        </div>
+      </header>
+
+      <!-- 2. DATOS DEL CONTRATO -->
+      <section class="bg-slate-50 border border-slate-200 rounded-lg p-3">
+        <div class="print-grid-gap grid grid-cols-1 md:grid-cols-3 gap-3">
+          <div>
+            <label for="ods" class="field-label">N° ODS</label>
+            <input type="text" id="ods" name="ods" value="HAXCON-MSA-3/MO-EQ-26/1"
+              class="form-box-input font-semibold text-slate-800">
+          </div>
+          <div>
+            <label for="contrato" class="field-label">Contrato</label>
+            <input type="text" id="contrato" name="contrato" value="HAXCON-MSA-3/MO-EQ-26"
+              class="form-box-input font-semibold text-slate-800">
+          </div>
+          <div>
+            <label for="contratante" class="field-label">Contratante</label>
+            <input type="text" id="contratante" name="contratante" value="HAXCON INTERNACIONAL, C.A."
+              class="form-box-input font-semibold text-slate-800">
+          </div>
+        </div>
+      </section>
+
+      <!-- 3. EQUIPO Y CARGA -->
+      <section class="space-y-3">
+        <h4 class="section-header">Equipo y Carga</h4>
+
+        <!-- Datos de la unidad -->
+        <div class="print-grid-gap grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3">
+          <div>
+            <label for="placaChuto" class="field-label">Placa del Chuto</label>
+            <input type="text" id="placaChuto" name="placaChuto" placeholder="Ej: A12BC3D" class="form-box-input uppercase">
+          </div>
+          <div>
+            <label for="numeroUnidad" class="field-label">N° de unidad</label>
+            <input type="text" id="numeroUnidad" name="numeroUnidad" placeholder="Ej: 04" class="form-box-input">
+          </div>
+          <div>
+            <label for="placaVacuum" class="field-label">Placa Vacuum</label>
+            <input type="text" id="placaVacuum" name="placaVacuum" placeholder="Ej: X98YZ7W" class="form-box-input uppercase">
+          </div>
+          <div>
+            <label for="codigoEquipo" class="field-label">Código</label>
+            <input type="text" id="codigoEquipo" name="codigoEquipo" placeholder="Ej: VAC-04" class="form-box-input uppercase">
+          </div>
+          <div class="col-span-2 sm:col-span-1">
+            <label for="capacidadBbl" class="field-label">Capacidad (bbl)</label>
+            <input type="number" step="any" min="0" id="capacidadBbl" name="capacidadBbl" placeholder="Ej: 180" class="form-box-input">
+          </div>
+        </div>
+
+        <!-- Selector de Fluido Transportado -->
+        <div class="pt-2 border-t border-slate-100 flex flex-wrap items-center gap-2">
+          <span class="text-[11px] font-bold text-slate-700 uppercase tracking-wide mr-1">Fluido transportado:</span>
+          <label class="fluid-pill">
+            <input type="checkbox" name="fluido" value="Crudo" class="w-3.5 h-3.5 rounded text-blue-700 border-slate-300 focus:ring-blue-500">
+            <span>Crudo</span>
+          </label>
+          <label class="fluid-pill">
+            <input type="checkbox" name="fluido" value="Diluente" class="w-3.5 h-3.5 rounded text-blue-700 border-slate-300 focus:ring-blue-500">
+            <span>Diluente</span>
+          </label>
+          <label class="fluid-pill">
+            <input type="checkbox" name="fluido" value="Agua" class="w-3.5 h-3.5 rounded text-blue-700 border-slate-300 focus:ring-blue-500">
+            <span>Agua</span>
+          </label>
+          <div class="inline-flex items-center gap-2 flex-wrap sm:flex-nowrap">
+            <label class="fluid-pill">
+              <input type="checkbox" id="fluidoOtroCheck" name="fluido" value="Otro" class="w-3.5 h-3.5 rounded text-blue-700 border-slate-300 focus:ring-blue-500">
+              <span>Otro:</span>
+            </label>
+            <input type="text" id="fluidoOtroTexto" name="fluidoOtroTexto" placeholder="Especifique fluido" disabled
+              class="form-box-input py-1 w-44">
+          </div>
+        </div>
+
+        <!-- Locaciones -->
+        <div class="print-grid-gap grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3 pt-2 border-t border-slate-100">
+          <div>
+            <label for="origenLocacion" class="field-label">Origen (locación)</label>
+            <input type="text" id="origenLocacion" name="origenLocacion" placeholder="Indique locación de origen" class="form-box-input">
+          </div>
+          <div>
+            <label for="tanqueFosa" class="field-label">Tanque / fosa N°</label>
+            <input type="text" id="tanqueFosa" name="tanqueFosa" placeholder="Ej: TK-102 / Fosa 3" class="form-box-input">
+          </div>
+          <div>
+            <label for="destinoDescarga" class="field-label">Destino (descarga)</label>
+            <input type="text" id="destinoDescarga" name="destinoDescarga" placeholder="Indique locación de descarga" class="form-box-input">
+          </div>
+        </div>
+
+        <!-- Niveles, viajes y total de horas -->
+        <div class="print-grid-gap grid grid-cols-2 md:grid-cols-4 gap-3">
+          <div>
+            <label for="nivelInicial" class="field-label">Nivel inicial</label>
+            <input type="text" id="nivelInicial" name="nivelInicial" placeholder="Ej: 12 pies / bbl" class="form-box-input">
+          </div>
+          <div>
+            <label for="nivelFinal" class="field-label">Nivel final</label>
+            <input type="text" id="nivelFinal" name="nivelFinal" placeholder="Ej: 4 pies / bbl" class="form-box-input">
+          </div>
+          <div>
+            <label for="cantViajes" class="field-label">Cant. de viajes</label>
+            <input type="number" min="0" step="1" id="cantViajes" name="cantViajes" placeholder="1" class="form-box-input">
+          </div>
+          <div>
+            <label for="totalHoras" class="field-label flex items-center justify-between">
+              <span>Total de horas</span>
+              <span class="no-print text-[10px] font-semibold text-blue-700 bg-blue-50 border border-blue-200 px-1.5 rounded">Auto</span>
+            </label>
+            <input type="text" id="totalHoras" name="totalHoras" placeholder="Ej: 3.5 hrs" class="form-box-input font-semibold text-blue-900">
+          </div>
+        </div>
+
+        <!-- Personal -->
+        <div class="print-grid-gap grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3 pt-2 border-t border-slate-100">
+          <div>
+            <label for="conductor" class="field-label">Conductor</label>
+            <input type="text" id="conductor" name="conductor" placeholder="Nombre y apellido" class="form-box-input">
+          </div>
+          <div>
+            <label for="conductorCI" class="field-label">C.I. (Conductor)</label>
+            <input type="text" id="conductorCI" name="conductorCI" placeholder="V-00.000.000" class="form-box-input">
+          </div>
+          <div>
+            <label for="ayudante" class="field-label">Ayudante</label>
+            <input type="text" id="ayudante" name="ayudante" placeholder="Nombre y apellido" class="form-box-input">
+          </div>
+          <div>
+            <label for="ayudanteCI" class="field-label">C.I. (Ayudante)</label>
+            <input type="text" id="ayudanteCI" name="ayudanteCI" placeholder="V-00.000.000" class="form-box-input">
+          </div>
+        </div>
+
+        <!-- Observaciones -->
+        <div class="pt-1">
+          <label for="observaciones" class="field-label">Observaciones</label>
+          <textarea id="observaciones" name="observaciones" rows="3"
+            placeholder="Registre novedades, condiciones operativas o comentarios adicionales..."
+            class="form-box-input resize-y"></textarea>
+        </div>
+      </section>
+
+      <!-- 4. DESPACHADO POR / RECIBIDO POR -->
+      <section class="print-grid-gap grid grid-cols-1 md:grid-cols-2 gap-4">
+        <!-- Tarjeta Izquierda: Despachado por (origen) -->
+        <div class="border border-slate-200 rounded-lg overflow-hidden bg-white">
+          <div class="bg-slate-50 border-b border-slate-200 px-3.5 py-2">
+            <h5 class="text-[11px] font-bold uppercase tracking-wider text-blue-900">Despachado por (origen)</h5>
+          </div>
+          <div class="print-card-pad p-3.5 space-y-2.5">
+            <div>
+              <label for="despachadoNombre" class="field-label">Nombre y apellido</label>
+              <input type="text" id="despachadoNombre" name="despachadoNombre" placeholder="Nombre completo" class="form-box-input">
+            </div>
+            <div>
+              <label for="despachadoCI" class="field-label">C.I.</label>
+              <input type="text" id="despachadoCI" name="despachadoCI" placeholder="V-00.000.000" class="form-box-input">
+            </div>
+            <div class="grid grid-cols-2 gap-2.5">
+              <div>
+                <label for="origenLlegada" class="field-label">Hora de llegada</label>
+                <input type="time" id="origenLlegada" name="origenLlegada" class="form-box-input">
+              </div>
+              <div>
+                <label for="origenSalida" class="field-label">Hora de salida</label>
+                <input type="time" id="origenSalida" name="origenSalida" class="form-box-input">
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Tarjeta Derecha: Recibido por (destino) -->
+        <div class="border border-slate-200 rounded-lg overflow-hidden bg-white">
+          <div class="bg-slate-50 border-b border-slate-200 px-3.5 py-2">
+            <h5 class="text-[11px] font-bold uppercase tracking-wider text-blue-900">Recibido por (destino)</h5>
+          </div>
+          <div class="print-card-pad p-3.5 space-y-2.5">
+            <div>
+              <label for="recibidoNombre" class="field-label">Nombre y apellido</label>
+              <input type="text" id="recibidoNombre" name="recibidoNombre" placeholder="Nombre completo" class="form-box-input">
+            </div>
+            <div>
+              <label for="recibidoCI" class="field-label">C.I.</label>
+              <input type="text" id="recibidoCI" name="recibidoCI" placeholder="V-00.000.000" class="form-box-input">
+            </div>
+            <div class="grid grid-cols-2 gap-2.5">
+              <div>
+                <label for="destinoLlegada" class="field-label">Hora de llegada</label>
+                <input type="time" id="destinoLlegada" name="destinoLlegada" class="form-box-input">
+              </div>
+              <div>
+                <label for="destinoSalida" class="field-label">Hora de salida</label>
+                <input type="time" id="destinoSalida" name="destinoSalida" class="form-box-input">
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 5. PIE DE FORMATO -->
+      <footer class="pt-3 border-t border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-2 text-[11px] text-slate-600">
+        <p class="font-medium text-slate-500">Sin tachaduras ni enmiendas.</p>
+        <p class="font-semibold text-slate-700">Original: unidad contratante | Copia: INVERAZULCA</p>
+        <p class="font-medium text-slate-500">Anexar al reporte diario del día</p>
+      </footer>
+
+    </form>
+  </main>
+
+  <!-- Modal de Historial de Borradores -->
+  <div id="modalHistorial" class="no-print fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
+    <div class="bg-white border border-slate-200 rounded-xl shadow-xl w-full max-w-2xl overflow-hidden flex flex-col max-h-[85vh]">
+      <div class="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between bg-slate-50">
+        <div>
+          <h3 class="text-sm font-bold text-slate-900">Historial de Tickets Guardados</h3>
+          <p class="text-[11px] text-slate-500">Borradores almacenados localmente en este navegador</p>
+        </div>
+        <button type="button" id="btnCerrarHistorial"
+          class="p-1.5 rounded-md text-slate-500 hover:text-slate-800 hover:bg-slate-200/70 transition">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+          </svg>
+        </button>
+      </div>
+      <div id="listaHistorial" class="p-4 overflow-y-auto space-y-2.5 flex-1">
+        <!-- Se llena dinámicamente con JS -->
+      </div>
+    </div>
+  </div>
+
+  <!-- Contenedor de Notificaciones Toast -->
+  <div id="toastContainer" class="no-print fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- Lógica de la aplicación -->
+  <script src="app.js"></script>
+</body>
+</html>
+```
