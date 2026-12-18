@@ -4,8 +4,40 @@
   const STORAGE_KEY = 'sigac_inverazulca_fo_maz_3_001';
   const PENDING_KEY = 'sigac_inverazulca_pending_sync_v1';
   // PEGA AQUÍ LA URL DE TU APLICACIÓN WEB DE GOOGLE APPS SCRIPT
-  const GOOGLE_SHEET_URL = 'https://script.google.com/macros/s/AKfycbxtE__xLoSjfD1OCV9gwDKU130me4VSTTo7bUlaIayB82BC_J6V0T_Rp1ReX2VpH4QZ/exec';
+ const GOOGLE_SHEET_URL = "https://script.google.com/macros/s/AKfycbwm1WOUHZIIw2L9oc6vR92hy5lfSB9Qm-J7s6287fgu1QhvfNKCw5aysKU9PlvManBSkA/exec";
+async function cargarSiguienteControl(numeroContrato) {
+  const inputControl = document.getElementById("numeroControl");
+  const lockLabel = document.getElementById("lockStatusLabel");
 
+  if (!numeroContrato) {
+    inputControl.value = "001";
+    return;
+  }
+
+  try {
+    if (lockLabel) lockLabel.textContent = "(Consultando...)";
+
+    const url = `${SCRIPT_URL}?action=getUltimoControl&contrato=${encodeURIComponent(numeroContrato)}`;
+    const response = await fetch(url);
+    const data = await response.json();
+
+    if (data.ok) {
+      inputControl.value = data.siguiente; // Ya viene sumado +1 y con ceros ("002")
+    } else {
+      inputControl.value = "001";
+      console.error("Error desde Sheet:", data.mensaje);
+    }
+  } catch (error) {
+    console.error("Error de conexión con Google Sheets:", error);
+  } finally {
+    if (lockLabel) lockLabel.textContent = "(Bloqueado)";
+  }
+}
+
+// Ejemplo: Si tienes un <select> o <input> con id="contrato"
+document.getElementById("contrato")?.addEventListener("change", (e) => {
+  cargarSiguienteControl(e.target.value);
+});
   const form = document.getElementById('ticketForm');
   const currentDateEl = document.getElementById('current-date');
   const fechaInput = document.getElementById('fecha');
