@@ -12,6 +12,7 @@
   const contratoInput = document.getElementById('contrato');
   const numeroControlInput = document.getElementById('numeroControl');
   const lockStatusLabel = document.getElementById('lockStatusLabel');
+  const btnIncrementarControl = document.getElementById('btnIncrementarControl');
 
   const printControlText = document.getElementById('printControlText');
   const printFechaText = document.getElementById('printFechaText');
@@ -36,6 +37,7 @@
   // Caché en memoria sincronizada con Google Sheets
   let historialCache = [];
   let isSaving = false;
+  let isIncrementandoControl = false;
 
   function escapeHtml(text) {
     return String(text || '')
@@ -160,28 +162,99 @@
     }
   }
 
-  function calcularSiguienteDesdeCache(numeroContrato) {
-    const normalizado = String(numeroContrato || '').trim().toLowerCase();
-    const registros = historialCache.filter((item) => {
-      if (!normalizado) return true;
-      return String(item.contrato || '').trim().toLowerCase() === normalizado;
-    });
+  function extraerNumeroYAncho(valor, anchoMinimo = 3) {
+    const match = String(valor || '').trim().match(/(\d+)$/);
+    if (!match) return null;
+    return {
+      num: parseInt(match[1], 10),
+      ancho: Math.max(anchoMinimo, match[1].length)
+    };
+  }
 
-    let maxNum = 0;
-    let ancho = 3;
+  function formatearSiguienteControl(ultimoValor, anchoMinimo = 3) {
+    const texto = String(ultimoValor || '').trim();
+    const parsed = extraerNumeroYAncho(texto, anchoMinimo);
+    if (!parsed) {
+      return texto ? `${texto} 1` : String(1).padStart(anchoMinimo, '0');
+    }
+    const siguienteNum = parsed.num + 1;
+    return texto.replace(/\d+$/, String(siguienteNum).padStart(parsed.ancho, '0'));
+  }
 
-    registros.forEach((item) => {
-      const match = String(item.numeroControl || '').match(/(\d+)$/);
-      if (match) {
-        const num = parseInt(match[1], 10);
-        if (num > maxNum) {
-          maxNum = num;
-          ancho = Math.max(3, match[1].length);
-        }
+  function obtenerUltimoControlDesdeLista(lista, numeroContrato) {
+    const normalizado = String(numeroContrato || '').replace(/\s+/g, ' ').trim().toLowerCase();
+    const candidatos = Array.isArray(lista) ? lista : [];
+
+    const filtrados = normalizado
+      ? candidatos.filter(
+          (item) => String(item.contrato || '').replace(/\s+/g, ' ').trim().toLowerCase() === normalizado
+        )
+      : candidatos;
+
+    const fuente = filtrados.length > 0 ? filtrados : candidatos;
+    let mejorValor = '';
+    let maxNum = -1;
+
+    fuente.forEach((item) => {
+      const candidato = String(item?.numeroControl ?? item?.numero_control ?? '').trim();
+      const parsed = extraerNumeroYAncho(candidato);
+      if (parsed && parsed.num > maxNum) {
+        maxNum = parsed.num;
+        mejorValor = candidato;
       }
     });
 
-    return String(maxNum + 1).padStart(ancho, '0');
+    return mejorValor;
+  }
+
+  function calcularSiguienteDesdeCache(numeroContrato) {
+    const ultimo = obtenerUltimoControlDesdeLista(historialCache, numeroContrato);
+    if (!ultimo) return '001';
+    return formatearSiguienteControl(ultimo);
+  }
+
+  async function consultarUltimoControlEnSheets(numeroContrato) {
+    const contratoLimpio = String(numeroContrato || '').trim();
+    const sep = GOOGLE_SHEET_URL.includes('?') ? '&' : '?';
+
+    // 1. Consulta directa por acción dedicada en Apps Script
+    try {
+      const url = `${GOOGLE_SHEET_URL}${sep}action=getUltimoControl&contrato=${encodeURIComponent(contratoLimpio)}&t=${Date.now()}`;
+      const response = await fetch(url, {
+        method: 'GET',
+        cache: 'no-store',
+        redirect: 'follow'
+      });
+      const data = await parseJsonResponse(response);
+      const esOk = data?.ok === true || data?.status === 'ok';
+
+      if (esOk) {
+        const siguienteDirecto = data?.siguiente ?? data?.data?.siguiente;
+        if (siguienteDirecto) {
+          return { siguiente: String(siguienteDirecto).trim(), origen: 'Google Sheets' };
+        }
+
+        const ultimoDirecto =
+          data?.ultimo ??
+          data?.ultimoControl ??
+          data?.data?.ultimo ??
+          data?.data?.ultimoControl;
+        if (ultimoDirecto !== undefined && ultimoDirecto !== null && String(ultimoDirecto).trim() !== '') {
+          return { siguiente: formatearSiguienteControl(ultimoDirecto), origen: 'Google Sheets' };
+        }
+      }
+    } catch (err) {
+      console.warn('getUltimoControl falló, se intentará leer desde historial:', err);
+    }
+
+    // 2. Respaldo: recargar historial completo desde Sheets y buscar el mayor numeroControl
+    const lista = await cargarHistorialDesdeSheets();
+    const ultimoEnHistorial = obtenerUltimoControlDesdeLista(lista, contratoLimpio);
+    if (ultimoEnHistorial) {
+      return { siguiente: formatearSiguienteControl(ultimoEnHistorial), origen: 'Sheets (historial)' };
+    }
+
+    return { siguiente: '001', origen: 'por defecto' };
   }
 
   async function cargarSiguienteControl(numeroContrato) {
@@ -197,24 +270,8 @@
 
     try {
       if (lockStatusLabel) lockStatusLabel.textContent = '(Consultando...)';
-
-      const sep = GOOGLE_SHEET_URL.includes('?') ? '&' : '?';
-      const url = `${GOOGLE_SHEET_URL}${sep}action=getUltimoControl&contrato=${encodeURIComponent(contratoLimpio)}&t=${Date.now()}`;
-      const response = await fetch(url, {
-        method: 'GET',
-        cache: 'no-store',
-        redirect: 'follow'
-      });
-      const data = await parseJsonResponse(response);
-
-      const esOk = data?.ok === true || data?.status === 'ok';
-      const siguiente = data?.siguiente ?? data?.data?.siguiente;
-
-      if (esOk && siguiente) {
-        numeroControlInput.value = String(siguiente);
-      } else {
-        numeroControlInput.value = calcularSiguienteDesdeCache(contratoLimpio);
-      }
+      const { siguiente } = await consultarUltimoControlEnSheets(contratoLimpio);
+      numeroControlInput.value = siguiente;
     } catch (error) {
       console.warn('Error consultando siguiente N° de control en Sheets, usando caché:', error);
       numeroControlInput.value = calcularSiguienteDesdeCache(contratoLimpio);
@@ -228,40 +285,55 @@
     cargarSiguienteControl(e.target.value);
   });
 
-  // Botón "+"
-  document.getElementById('btnIncrementarControl')?.addEventListener('click', () => {
+  // Botón "+": lee el último valor guardado en Google Sheets y prepara el siguiente control
+  btnIncrementarControl?.addEventListener('click', async () => {
+    if (isIncrementandoControl) return;
+    isIncrementandoControl = true;
+
+    const textoOriginalBtn = btnIncrementarControl.textContent;
+    btnIncrementarControl.disabled = true;
+    btnIncrementarControl.textContent = '…';
+    if (lockStatusLabel) lockStatusLabel.textContent = '(Consultando Sheet...)';
+
     const datosContrato = {};
     CONTRACT_FIELD_IDS.forEach((id) => {
       const el = document.getElementById(id);
       if (el) datosContrato[id] = el.value;
     });
 
-    const valActual = (numeroControlInput?.value || '').trim();
-    const match = valActual.match(/(\d+)$/);
-    let nuevoControl = valActual;
-    if (match) {
-      const nextNum = parseInt(match[1], 10) + 1;
-      nuevoControl = valActual.replace(/\d+$/, String(nextNum).padStart(match[1].length, '0'));
-    } else {
-      nuevoControl = valActual ? `${valActual} 1` : '001';
+    try {
+      const contratoActual = datosContrato.contrato ?? contratoInput?.value ?? '';
+      const { siguiente, origen } = await consultarUltimoControlEnSheets(contratoActual);
+
+      form?.reset();
+
+      CONTRACT_FIELD_IDS.forEach((id) => {
+        const el = document.getElementById(id);
+        if (el && datosContrato[id] !== undefined) {
+          el.value = datosContrato[id];
+        }
+      });
+
+      if (numeroControlInput) numeroControlInput.value = siguiente;
+      syncFluidoOtroState();
+      setFechaHoy();
+      setControlLocked(false);
+      syncPrintHeader();
+
+      numeroControlInput?.focus();
+      showToast(`Último control leído (${origen}). Nuevo N°: ${siguiente}.`, 'info');
+    } catch (err) {
+      console.error('Error al consultar último control:', err);
+      const fallback = calcularSiguienteDesdeCache(datosContrato.contrato);
+      if (numeroControlInput) numeroControlInput.value = fallback;
+      setControlLocked(false);
+      syncPrintHeader();
+      showToast(`Sin conexión con Sheets; usando respaldo local: ${fallback}.`, 'error');
+    } finally {
+      isIncrementandoControl = false;
+      btnIncrementarControl.disabled = false;
+      btnIncrementarControl.textContent = textoOriginalBtn;
     }
-
-    form?.reset();
-
-    CONTRACT_FIELD_IDS.forEach((id) => {
-      const el = document.getElementById(id);
-      if (el && datosContrato[id] !== undefined) {
-        el.value = datosContrato[id];
-      }
-    });
-
-    if (numeroControlInput) numeroControlInput.value = nuevoControl;
-    syncFluidoOtroState();
-    setControlLocked(false);
-    setFechaHoy();
-
-    numeroControlInput?.focus();
-    showToast(`Ticket limpiado. N° de control desbloqueado y actualizado a ${nuevoControl}.`, 'info');
   });
 
   function obtenerDatosFormulario() {
