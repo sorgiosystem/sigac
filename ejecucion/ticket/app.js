@@ -3,7 +3,7 @@
 
   const STORAGE_KEY = 'sigac_inverazulca_fo_maz_3_001';
   // PEGA AQUÍ LA URL DE TU APLICACIÓN WEB DE GOOGLE APPS SCRIPT
-  const GOOGLE_SHEET_URL = 'https://script.google.com/macros/s/TU_ID_DE_IMPLEMENTACION/exec';
+  const GOOGLE_SHEET_URL = 'https://script.google.com/macros/s/AKfycbxtE__xLoSjfD1OCV9gwDKU130me4VSTTo7bUlaIayB82BC_J6V0T_Rp1ReX2VpH4QZ/exec';
 
   const form = document.getElementById('ticketForm');
   const currentDateEl = document.getElementById('current-date');
