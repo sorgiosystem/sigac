@@ -1,0 +1,423 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Ticket de Servicio</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+
+  <!-- Barra Superior de Estado -->
+<div class="topbar no-print">
+    <div class="container topbar-inner">
+      <div class="topbar-status">
+        <span class="status-dot"></span>
+        <span>Sistema en línea</span>
+      </div>
+      <div class="topbar-meta">
+        <span id="current-date"></span>
+      </div>
+    </div>
+  </div>
+
+<div class="user-topbar" id="user-topbar">
+   <div class="user-topbar-inner">
+    <div class="user-session-info">
+     <span class="user-welcome">Bienvenido -</span>
+      <strong id="topbar-nombre">Usuario Invitado</strong>
+      <span class="user-welcome" id="topbar-rol">SIN ROL</span>
+      </div>
+     
+      <button type="button" class="btn-topbar-logout" id="btn-topbar-action">
+      Cerrar Sesión
+    </button>
+  </div>
+
+<header class="portal-header">
+  <div class="header-inner">
+    <div>
+      <div class="inst-tag">Servicio en Línea &bull; Sistema Integrado</div>
+      <h1>GESTION Y ADMINISTRACIÓN DE CONTRATOS - TICKET DE SERVICIO</h1>
+      </div>
+      <a href="https://sorgiosystem.github.io/sigac/principal/" target="_self" rel="noopener noreferrer" class="btn btn-outline-light">
+            Portal Inicio ↗
+      </a>
+     </div>
+</header>
+
+  
+  
+
+  <!-- Encabezado Institucional SIGAC -->
+  <header class="app-header no-print">
+    <div class="container header-inner">
+      <div class="brand-group">
+        <div class="brand-logo" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 2.69l5.66 5.66a8 8 0 11-11.31 0z" />
+          </svg>
+        </div>
+        <div class="brand-text">
+          <p>Módulo Operativo de Emisión y Control de Tickets de Servicio</p>
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <div class="nav-buttons">
+          <button type="button" class="btn btn-outline-light" id="btnHistorial">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M12 8v4l3 3" />
+              <circle cx="12" cy="12" r="9" />
+            </svg>
+            Historial (<span id="badgeHistorial">0</span>)
+          </button>
+          <a href="https://sorgiosystem.github.io/sigac/ejecucion/" class="btn btn-outline-light">
+            Portal Inicio ↗
+          </a>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Contenido Principal -->
+  <main class="container main-content print-container">
+
+    <!-- Barra de Herramientas Rápidas -->
+    <section class="toolbar-card no-print">
+      <div class="toolbar-title">
+        <h2>Ticket de Servicio</h2>
+      </div>
+      <div class="toolbar-buttons">
+        <button type="button" class="btn btn-secondary" id="btnNuevo">
+          Limpiar Todo
+        </button>
+        <button type="button" class="btn btn-outline-primary" id="btnGuardar">
+          Guardar
+        </button>
+        <button type="button" class="btn btn-primary" id="btnImprimir">
+          Imprimir / PDF
+        </button>
+      </div>
+    </section>
+
+    <form id="ticketForm" class="ticket-paper" autocomplete="off">
+
+      <!-- Encabezado solo visible en Impresión -->
+      <div class="print-doc-header print-only">
+        <div>
+          <strong class="print-company">INVERSIONES MARA (INVERMARACA)</strong>
+          <div class="print-rif">RIF J-48428847-8</div>
+        </div>
+        <div class="print-title-center">
+          <h2>TICKET DE SERVICIO</h2>
+        </div>
+        <div class="print-control-meta">
+          <div>Control: <strong id="printControlText">N° 201</strong></div>
+          <div>Fecha: <strong id="printFechaText">—</strong></div>
+        </div>
+      </div>
+
+      <!-- Tarjeta 01: Datos del Contrato y Control -->
+      <section class="card">
+        <div class="card-header">
+          <div class="card-header-title">
+            <span class="step-number">01</span>
+            <div>
+              <h3>Identificación del Contrato y Control del Ticket</h3>
+              <p>INVERSIONES MARA (INVERMARACA) • RIF J-48428847-8</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="card-body">
+          <div class="form-grid">
+            <div class="form-group">
+              <label for="numeroControl">N° de Control <span class="lock-hint no-print" id="lockStatusLabel">(Bloqueado)</span></label>
+              <div class="control-input-group">
+                <input
+                  type="text"
+                  id="numeroControl"
+                  name="numeroControl"
+                  value="N° 201"
+                  readonly
+                  aria-readonly="true"
+                  class="cell-mono control-locked"
+                />
+                <button
+                  type="button"
+                  id="btnIncrementarControl"
+                  title="Desbloquear, incrementar N° de control y limpiar datos del ticket conservando el contrato"
+                  class="btn btn-primary btn-increment-control no-print"
+                >
+                  +
+                </button>
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label for="fecha">Fecha</label>
+              <input type="date" id="fecha" name="fecha" />
+            </div>
+
+            <div class="form-group span-2">
+              <label for="contratante">Contratante</label>
+              <input type="text" id="contratante" name="contratante" value="HAXCON INTERNACIONAL, C.A." />
+            </div>
+
+            <div class="form-group span-2">
+              <label for="ods">N° ODS</label>
+              <input type="text" id="ods" name="ods" value="HAXCON-MSA-3/MO-EQ-26/1" />
+            </div>
+
+            <div class="form-group span-2">
+              <label for="contrato">Contrato</label>
+              <input type="text" id="contrato" name="contrato" value="HAXCON-MSA-3/MO-EQ-26" />
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Tarjeta 02: Equipo y Carga -->
+      <section class="card">
+        <div class="card-header">
+          <div class="card-header-title">
+            <span class="step-number">02</span>
+            <div>
+              <h3>Equipo y Carga</h3>
+              <p>Datos de la unidad, fluido transportado, locaciones y niveles de operación</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="card-body form-sections">
+          <!-- Datos de la unidad -->
+          <div class="form-grid-5">
+            <div class="form-group">
+              <label for="placaChuto">Placa del Chuto</label>
+              <input type="text" id="placaChuto" name="placaChuto" placeholder="Ej: A12BC3D" class="uppercase" />
+            </div>
+            <div class="form-group">
+              <label for="numeroUnidad">N° de Unidad</label>
+              <input type="text" id="numeroUnidad" name="numeroUnidad" placeholder="Ej: 04" />
+            </div>
+            <div class="form-group">
+              <label for="placaVacuum">Placa Vacuum</label>
+              <input type="text" id="placaVacuum" name="placaVacuum" placeholder="Ej: X98YZ7W" class="uppercase" />
+            </div>
+            <div class="form-group">
+              <label for="codigoEquipo">Código</label>
+              <input type="text" id="codigoEquipo" name="codigoEquipo" placeholder="Ej: VAC-04" class="uppercase" />
+            </div>
+            <div class="form-group">
+              <label for="capacidadBbl">Capacidad (bbl)</label>
+              <input type="number" step="any" min="0" id="capacidadBbl" name="capacidadBbl" placeholder="Ej: 180" />
+            </div>
+          </div>
+
+          <div class="section-divider"></div>
+
+          <!-- Fluido transportado -->
+          <div class="fluid-row">
+            <span class="fluid-row-label">Fluido transportado:</span>
+            <label class="fluid-pill">
+              <input type="checkbox" name="fluido" value="Crudo" />
+              <span>Crudo</span>
+            </label>
+            <label class="fluid-pill">
+              <input type="checkbox" name="fluido" value="Diluente" />
+              <span>Diluente</span>
+            </label>
+            <label class="fluid-pill">
+              <input type="checkbox" name="fluido" value="Agua" />
+              <span>Agua</span>
+            </label>
+            <div class="fluid-other-group">
+              <label class="fluid-pill">
+                <input type="checkbox" id="fluidoOtroCheck" name="fluido" value="Otro" />
+                <span>Otro:</span>
+              </label>
+              <input type="text" id="fluidoOtroTexto" name="fluidoOtroTexto" placeholder="Especifique fluido" disabled class="fluid-other-input" />
+            </div>
+          </div>
+
+          <div class="section-divider"></div>
+
+          <!-- Locaciones -->
+          <div class="form-grid-3">
+            <div class="form-group">
+              <label for="origenLocacion">Origen (locación)</label>
+              <input type="text" id="origenLocacion" name="origenLocacion" placeholder="Indique locación de origen" />
+            </div>
+            <div class="form-group">
+              <label for="tanqueFosa">Tanque / Fosa N°</label>
+              <input type="text" id="tanqueFosa" name="tanqueFosa" placeholder="Ej: TK-102 / Fosa 3" />
+            </div>
+            <div class="form-group">
+              <label for="destinoDescarga">Destino (descarga)</label>
+              <input type="text" id="destinoDescarga" name="destinoDescarga" placeholder="Indique locación de descarga" />
+            </div>
+          </div>
+
+          <!-- Niveles, viajes y horas -->
+          <div class="form-grid">
+            <div class="form-group">
+              <label for="nivelInicial">Nivel inicial</label>
+              <input type="text" id="nivelInicial" name="nivelInicial" placeholder="Ej: 12 pies / bbl" />
+            </div>
+            <div class="form-group">
+              <label for="nivelFinal">Nivel final</label>
+              <input type="text" id="nivelFinal" name="nivelFinal" placeholder="Ej: 4 pies / bbl" />
+            </div>
+            <div class="form-group">
+              <label for="cantViajes">Cant. de viajes</label>
+              <input type="number" min="0" step="1" id="cantViajes" name="cantViajes" placeholder="1" />
+            </div>
+            <div class="form-group">
+              <label for="totalHoras" class="label-with-badge">
+                <span>Total de horas</span>
+                <span class="auto-badge no-print">Auto</span>
+              </label>
+              <input type="text" id="totalHoras" name="totalHoras" placeholder="Ej: 3.5 hrs" class="cell-mono text-blue-bold" />
+            </div>
+          </div>
+
+          <div class="section-divider"></div>
+
+          <!-- Personal -->
+          <div class="form-grid">
+            <div class="form-group">
+              <label for="conductor">Conductor</label>
+              <input type="text" id="conductor" name="conductor" placeholder="Nombre y apellido" />
+            </div>
+            <div class="form-group">
+              <label for="conductorCI">C.I. (Conductor)</label>
+              <input type="text" id="conductorCI" name="conductorCI" placeholder="V-00.000.000" />
+            </div>
+            <div class="form-group">
+              <label for="ayudante">Ayudante</label>
+              <input type="text" id="ayudante" name="ayudante" placeholder="Nombre y apellido" />
+            </div>
+            <div class="form-group">
+              <label for="ayudanteCI">C.I. (Ayudante)</label>
+              <input type="text" id="ayudanteCI" name="ayudanteCI" placeholder="V-00.000.000" />
+            </div>
+          </div>
+
+          <!-- Observaciones -->
+          <div class="form-group">
+            <label for="observaciones">Observaciones</label>
+            <textarea id="observaciones" name="observaciones" rows="3" placeholder="Registre novedades, condiciones operativas o comentarios adicionales..."></textarea>
+          </div>
+        </div>
+      </section>
+
+      <!-- Tarjeta 03 y 04: Despachado / Recibido -->
+      <section class="summary-grid-equal">
+        <div class="card">
+          <div class="card-header">
+            <div class="card-header-title">
+              <span class="step-number">03</span>
+              <div>
+                <h3>Despachado por (Origen)</h3>
+                <p>Datos de entrega y registro de horas en locación de origen</p>
+              </div>
+            </div>
+          </div>
+          <div class="card-body form-sections">
+            <div class="form-group">
+              <label for="despachadoNombre">Nombre y apellido</label>
+              <input type="text" id="despachadoNombre" name="despachadoNombre" placeholder="Nombre completo" />
+            </div>
+            <div class="form-group">
+              <label for="despachadoCI">C.I.</label>
+              <input type="text" id="despachadoCI" name="despachadoCI" placeholder="V-00.000.000" />
+            </div>
+            <div class="form-grid-2">
+              <div class="form-group">
+                <label for="origenLlegada">Hora de llegada</label>
+                <input type="time" id="origenLlegada" name="origenLlegada" />
+              </div>
+              <div class="form-group">
+                <label for="origenSalida">Hora de salida</label>
+                <input type="time" id="origenSalida" name="origenSalida" />
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div class="card-header-title">
+              <span class="step-number">04</span>
+              <div>
+                <h3>Recibido por (Destino)</h3>
+                <p>Datos de recepción y registro de horas en punto de descarga</p>
+              </div>
+            </div>
+          </div>
+          <div class="card-body form-sections">
+            <div class="form-group">
+              <label for="recibidoNombre">Nombre y apellido</label>
+              <input type="text" id="recibidoNombre" name="recibidoNombre" placeholder="Nombre completo" />
+            </div>
+            <div class="form-group">
+              <label for="recibidoCI">C.I.</label>
+              <input type="text" id="recibidoCI" name="recibidoCI" placeholder="V-00.000.000" />
+            </div>
+            <div class="form-grid-2">
+              <div class="form-group">
+                <label for="destinoLlegada">Hora de llegada</label>
+                <input type="time" id="destinoLlegada" name="destinoLlegada" />
+              </div>
+              <div class="form-group">
+                <label for="destinoSalida">Hora de salida</label>
+                <input type="time" id="destinoSalida" name="destinoSalida" />
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Pie de Formato -->
+      <div class="format-footer-strip">
+        <span>Sin tachaduras ni enmiendas.</span>
+        <strong>Original: unidad contratante | Copia: INVERAZULCA</strong>
+        <span>Anexar al reporte diario del día</span>
+      </div>
+    </form>
+  </main>
+
+  <!-- Pie de Página Institucional -->
+  <footer class="app-footer no-print">
+    <div class="container footer-inner">
+      <span><strong>SIGAC</strong> • Sistema de Gestión y Administración de Contratos</span>
+      <span>Sorgio Systems • Todos los derechos reservados • 2027</span>
+    </div>
+  </footer>
+
+  <!-- Modal de Historial de Tickets Guardados -->
+  <div class="modal-backdrop no-print" id="modalHistorial" aria-hidden="true">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <div>
+          <h3>Historial de Tickets Guardados</h3>
+          <p>Borradores almacenados localmente en este navegador</p>
+        </div>
+        <button type="button" class="modal-close" id="btnCerrarHistorial" aria-label="Cerrar">&times;</button>
+      </div>
+      <div class="modal-body" id="listaHistorial">
+        <!-- Generado dinámicamente por app.js -->
+      </div>
+    </div>
+  </div>
+
+  <!-- Contenedor de Notificaciones Toast -->
+  <div class="toast-container no-print" id="toastContainer"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>
