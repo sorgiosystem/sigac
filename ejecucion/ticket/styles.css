@@ -60,6 +60,24 @@ body {
   font-size: 0.78rem;
   border-bottom: 1px solid rgba(255, 255, 255, 0.08);
 }
+.user-topbar {
+  background-color: #082944;
+  color: #ffffff;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+  padding: 8px 24px;
+  font-size: 0.82rem;
+}
+
+.user-topbar-inner,
+.header-inner {
+  max-width: 1120px;
+  margin: 0 auto;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
 
 .topbar-inner {
   display: flex;
