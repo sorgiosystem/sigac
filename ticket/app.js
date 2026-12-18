@@ -1,10 +1,17 @@
-```javascript
 (function () {
+  'use strict';
+
   const STORAGE_KEY = 'sigac_inverazulca_fo_maz_3_001';
 
   const form = document.getElementById('ticketForm');
+  const currentDateEl = document.getElementById('current-date');
   const fechaInput = document.getElementById('fecha');
   const numeroControlInput = document.getElementById('numeroControl');
+  const lockStatusLabel = document.getElementById('lockStatusLabel');
+
+  const printControlText = document.getElementById('printControlText');
+  const printFechaText = document.getElementById('printFechaText');
+
   const fluidoOtroCheck = document.getElementById('fluidoOtroCheck');
   const fluidoOtroTexto = document.getElementById('fluidoOtroTexto');
   const totalHorasInput = document.getElementById('totalHoras');
@@ -18,44 +25,78 @@
   const listaHistorial = document.getElementById('listaHistorial');
   const toastContainer = document.getElementById('toastContainer');
 
-  // Establecer fecha actual por defecto
+  // Campos del contrato que SE CONSERVAN al presionar "+"
+  const CONTRACT_FIELD_IDS = ['ods', 'contrato', 'contratante'];
+
+  function escapeHtml(text) {
+    return String(text || '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
   function setFechaHoy() {
     const hoy = new Date();
     const yyyy = hoy.getFullYear();
     const mm = String(hoy.getMonth() + 1).padStart(2, '0');
     const dd = String(hoy.getDate()).padStart(2, '0');
     fechaInput.value = `${yyyy}-${mm}-${dd}`;
+
+    if (currentDateEl) {
+      const options = { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' };
+      currentDateEl.textContent = hoy.toLocaleDateString('es-VE', options);
+    }
+    syncPrintHeader();
   }
 
-  // Notificaciones toast discretas
-  function showToast(mensaje, tipo = 'success') {
-    const estilos = {
-      success: 'bg-slate-900 text-white border-slate-700',
-      info: 'bg-blue-900 text-white border-blue-800',
-      danger: 'bg-red-700 text-white border-red-800'
-    };
+  function syncPrintHeader() {
+    if (printControlText) printControlText.textContent = numeroControlInput.value.trim() || '—';
+    if (printFechaText) printFechaText.textContent = fechaInput.value || '—';
+  }
+
+  function setControlLocked(locked) {
+    numeroControlInput.readOnly = locked;
+    numeroControlInput.setAttribute('aria-readonly', String(locked));
+    if (locked) {
+      numeroControlInput.classList.add('control-locked');
+      if (lockStatusLabel) {
+        lockStatusLabel.textContent = '(Bloqueado)';
+        lockStatusLabel.classList.remove('unlocked');
+      }
+    } else {
+      numeroControlInput.classList.remove('control-locked');
+      if (lockStatusLabel) {
+        lockStatusLabel.textContent = '(Editable)';
+        lockStatusLabel.classList.add('unlocked');
+      }
+    }
+  }
+
+  function showToast(mensaje, tipo = 'info') {
     const toast = document.createElement('div');
-    toast.className = `toast-animate pointer-events-auto px-4 py-2.5 rounded-lg border shadow-lg text-xs font-semibold flex items-center gap-2 ${estilos[tipo] || estilos.success}`;
+    toast.className = `toast ${tipo}`;
     toast.textContent = mensaje;
     toastContainer.appendChild(toast);
     setTimeout(() => {
-      toast.style.opacity = '0';
-      toast.style.transition = 'opacity 0.25s ease';
-      setTimeout(() => toast.remove(), 250);
-    }, 2600);
+      toast.remove();
+    }, 3200);
   }
 
-  // Habilitar/deshabilitar campo "Otro" fluido
-  fluidoOtroCheck.addEventListener('change', () => {
+  function syncFluidoOtroState() {
     fluidoOtroTexto.disabled = !fluidoOtroCheck.checked;
     if (!fluidoOtroCheck.checked) {
       fluidoOtroTexto.value = '';
-    } else {
+    }
+  }
+
+  fluidoOtroCheck.addEventListener('change', () => {
+    syncFluidoOtroState();
+    if (fluidoOtroCheck.checked) {
       fluidoOtroTexto.focus();
     }
   });
 
-  // Cálculo automático de Total de Horas
   function parseMinutos(horaStr) {
     if (!horaStr) return null;
     const [hh, mm] = horaStr.split(':').map(Number);
@@ -64,18 +105,18 @@
   }
 
   function calcularTotalHoras() {
-    var oLleg = parseMinutos(origenLlegadaInput.value);
-    var dLleg = parseMinutos(destinoLlegadaInput.value);
-    var dSal = parseMinutos(destinoSalidaInput.value);
-    var oSal = parseMinutos(origenSalidaInput.value);
+    const oLleg = parseMinutos(origenLlegadaInput.value);
+    const dLleg = parseMinutos(destinoLlegadaInput.value);
+    const dSal = parseMinutos(destinoSalidaInput.value);
+    const oSal = parseMinutos(origenSalidaInput.value);
 
-    var inicio = oLleg !== null ? oLleg : dLleg;
-    var fin = dSal !== null ? dSal : oSal;
+    const inicio = oLleg !== null ? oLleg : dLleg;
+    const fin = dSal !== null ? dSal : oSal;
 
     if (inicio === null || fin === null) return;
 
     let diff = fin - inicio;
-    if (diff < 0) diff += 24 * 60; // Cruce de medianoche
+    if (diff < 0) diff += 24 * 60;
 
     const horasDecimales = (diff / 60).toFixed(2).replace(/\.00$/, '');
     totalHorasInput.value = `${horasDecimales} hrs`;
@@ -85,24 +126,51 @@
     input.addEventListener('change', calcularTotalHoras);
   });
 
-  // Incrementar N° de control
+  numeroControlInput.addEventListener('input', syncPrintHeader);
+  fechaInput.addEventListener('change', syncPrintHeader);
+
+  // Botón "+": Desbloquea N° de control, lo incrementa y limpia todo conservando solo los datos del contrato
   document.getElementById('btnIncrementarControl').addEventListener('click', () => {
-    const val = numeroControlInput.value.trim();
-    const match = val.match(/(\d+)$/);
+    const datosContrato = {};
+    CONTRACT_FIELD_IDS.forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) datosContrato[id] = el.value;
+    });
+
+    const valActual = numeroControlInput.value.trim();
+    const match = valActual.match(/(\d+)$/);
+    let nuevoControl = valActual;
     if (match) {
       const nextNum = parseInt(match[1], 10) + 1;
-      numeroControlInput.value = val.replace(/\d+$/, String(nextNum));
-      showToast(`N° de control actualizado a ${numeroControlInput.value}`, 'info');
+      nuevoControl = valActual.replace(/\d+$/, String(nextNum).padStart(match[1].length, '0'));
+    } else {
+      nuevoControl = valActual ? `${valActual} 1` : 'N° 201';
     }
+
+    form.reset();
+
+    CONTRACT_FIELD_IDS.forEach((id) => {
+      const el = document.getElementById(id);
+      if (el && datosContrato[id] !== undefined) {
+        el.value = datosContrato[id];
+      }
+    });
+
+    numeroControlInput.value = nuevoControl;
+    syncFluidoOtroState();
+    setControlLocked(false);
+    setFechaHoy();
+
+    numeroControlInput.focus();
+    showToast(`Ticket limpiado. N° de control desbloqueado y actualizado a ${nuevoControl}.`, 'info');
   });
 
-  // Serializar formulario
   function obtenerDatosFormulario() {
     const fluidos = Array.from(document.querySelectorAll('input[name="fluido"]:checked')).map((el) => el.value);
     return {
       id: Date.now().toString(),
       guardadoEn: new Date().toLocaleString('es-VE'),
-      numeroControl: numeroControlInput.value.trim(),
+      numeroControl: numeroControlInput.value.trim() || 'N° 201',
       fecha: fechaInput.value,
       ods: document.getElementById('ods').value,
       contrato: document.getElementById('contrato').value,
@@ -137,7 +205,6 @@
     };
   }
 
-  // Cargar datos en formulario
   function cargarDatosFormulario(data) {
     numeroControlInput.value = data.numeroControl || 'N° 201';
     fechaInput.value = data.fecha || '';
@@ -154,8 +221,8 @@
     document.querySelectorAll('input[name="fluido"]').forEach((el) => {
       el.checked = fluidosGuardados.includes(el.value);
     });
-    fluidoOtroTexto.disabled = !fluidoOtroCheck.checked;
-    fluidoOtroTexto.value = data.fluidoOtroTexto || '';
+    syncFluidoOtroState();
+    fluidoOtroTexto.value = fluidoOtroCheck.checked ? (data.fluidoOtroTexto || '') : '';
 
     document.getElementById('origenLocacion').value = data.origenLocacion || '';
     document.getElementById('tanqueFosa').value = data.tanqueFosa || '';
@@ -177,9 +244,11 @@
     document.getElementById('recibidoCI').value = data.recibidoCI || '';
     destinoLlegadaInput.value = data.destinoLlegada || '';
     destinoSalidaInput.value = data.destinoSalida || '';
+
+    setControlLocked(true);
+    syncPrintHeader();
   }
 
-  // Manejo de localStorage
   function obtenerHistorial() {
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
@@ -193,13 +262,12 @@
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(lista));
     } catch (e) {
-      showToast('No se pudo guardar en localStorage.', 'danger');
+      showToast('No se pudo guardar en localStorage.', 'error');
     }
   }
 
   function actualizarBadge() {
-    const total = obtenerHistorial().length;
-    badgeHistorial.textContent = String(total);
+    badgeHistorial.textContent = String(obtenerHistorial().length);
   }
 
   function renderizarHistorial() {
@@ -207,47 +275,34 @@
     listaHistorial.innerHTML = '';
 
     if (lista.length === 0) {
-      listaHistorial.innerHTML = `
-        <div class="text-center py-8 text-slate-500 text-xs">
-          No hay borradores guardados todavía.<br>
-          Presione <strong class="text-slate-700">Guardar</strong> para almacenar el ticket actual.
-        </div>
-      `;
+      listaHistorial.innerHTML =
+        '<p style="color:#64748b; text-align:center; padding:24px 0;">No hay borradores guardados todavía.</p>';
       return;
     }
 
     lista.forEach((item) => {
-      const card = document.createElement('div');
-      card.className = 'border border-slate-200 rounded-lg p-3 bg-white hover:border-slate-300 transition flex flex-col sm:flex-row sm:items-center justify-between gap-3';
+      const div = document.createElement('div');
+      div.className = 'history-item';
+      const ruta = [
+        item.origenLocacion || 'Sin origen',
+        item.destinoDescarga || 'Sin destino'
+      ].join(' → ');
 
-      const ruta = [item.origenLocacion || 'Sin origen', item.destinoDescarga || 'Sin destino'].join(' → ');
-
-      card.innerHTML = `
-        <div class="min-w-0">
-          <div class="flex items-center gap-2 flex-wrap">
-            <span class="text-xs font-bold text-blue-900 bg-blue-50 border border-blue-200 rounded px-2 py-0.5">${item.numeroControl || 'Sin N°'}</span>
-            <span class="text-xs font-semibold text-slate-700">${item.fecha || 'Sin fecha'}</span>
-            <span class="text-[11px] text-slate-400">${item.guardadoEn || ''}</span>
-          </div>
-          <p class="text-xs text-slate-600 mt-1 truncate">${ruta}</p>
+      div.innerHTML = `
+        <div class="history-meta" style="flex:1; min-width:220px;">
+          <h4>${escapeHtml(item.numeroControl || 'Sin N°')} — ${escapeHtml(item.fecha || 'Sin fecha')}</h4>
+          <p>${escapeHtml(ruta)}</p>
+          <p style="font-size:0.75rem; color:#64748b;">Guardado: ${escapeHtml(item.guardadoEn || '')}</p>
         </div>
-        <div class="flex items-center gap-2 shrink-0">
-          <button type="button" data-action="cargar" data-id="${item.id}"
-            class="px-3 py-1 text-xs font-semibold text-blue-900 bg-blue-50 border border-blue-200 rounded-md hover:bg-blue-100 transition">
-            Cargar
-          </button>
-          <button type="button" data-action="eliminar" data-id="${item.id}"
-            class="px-3 py-1 text-xs font-semibold text-red-700 bg-red-50 border border-red-200 rounded-md hover:bg-red-100 transition">
-            Eliminar
-          </button>
+        <div class="history-actions">
+          <button type="button" class="btn btn-primary" data-action="cargar" data-id="${escapeHtml(item.id)}">Cargar</button>
+          <button type="button" class="btn btn-danger-ghost" data-action="eliminar" data-id="${escapeHtml(item.id)}">Eliminar</button>
         </div>
       `;
-
-      listaHistorial.appendChild(card);
+      listaHistorial.appendChild(div);
     });
   }
 
-  // Acciones dentro del modal de historial
   listaHistorial.addEventListener('click', (e) => {
     const btn = e.target.closest('button[data-action]');
     if (!btn) return;
@@ -259,8 +314,7 @@
       const encontrado = lista.find((i) => i.id === id);
       if (encontrado) {
         cargarDatosFormulario(encontrado);
-        modalHistorial.classList.add('hidden');
-        modalHistorial.classList.remove('flex');
+        modalHistorial.classList.remove('open');
         showToast(`Ticket ${encontrado.numeroControl || ''} cargado.`, 'info');
       }
     } else if (action === 'eliminar') {
@@ -268,16 +322,17 @@
       guardarHistorial(nuevaLista);
       actualizarBadge();
       renderizarHistorial();
-      showToast('Borrador eliminado del historial.', 'danger');
+      showToast('Borrador eliminado del historial.', 'error');
     }
   });
 
-  // Botones principales de la barra superior
   document.getElementById('btnNuevo').addEventListener('click', () => {
     form.reset();
     setFechaHoy();
-    fluidoOtroTexto.disabled = true;
-    showToast('Formulario limpiado para un nuevo ticket.', 'info');
+    syncFluidoOtroState();
+    setControlLocked(true);
+    syncPrintHeader();
+    showToast('Formulario reiniciado.', 'info');
   });
 
   document.getElementById('btnGuardar').addEventListener('click', () => {
@@ -286,33 +341,34 @@
     lista.unshift(datos);
     guardarHistorial(lista);
     actualizarBadge();
+    setControlLocked(true);
+    syncPrintHeader();
     showToast(`Borrador ${datos.numeroControl || ''} guardado localmente.`, 'success');
   });
 
   document.getElementById('btnHistorial').addEventListener('click', () => {
     renderizarHistorial();
-    modalHistorial.classList.remove('hidden');
-    modalHistorial.classList.add('flex');
+    modalHistorial.classList.add('open');
   });
 
   document.getElementById('btnCerrarHistorial').addEventListener('click', () => {
-    modalHistorial.classList.add('hidden');
-    modalHistorial.classList.remove('flex');
+    modalHistorial.classList.remove('open');
   });
 
   modalHistorial.addEventListener('click', (e) => {
     if (e.target === modalHistorial) {
-      modalHistorial.classList.add('hidden');
-      modalHistorial.classList.remove('flex');
+      modalHistorial.classList.remove('open');
     }
   });
 
   document.getElementById('btnImprimir').addEventListener('click', () => {
+    syncPrintHeader();
     window.print();
   });
 
   // Inicialización
   setFechaHoy();
+  syncFluidoOtroState();
+  setControlLocked(true);
   actualizarBadge();
 })();
-```
