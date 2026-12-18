@@ -87,56 +87,64 @@
 
       <!-- Tarjeta 01: Datos del Contrato y Control -->
       <section class="card">
-        <div class="card-header">
-          <div class="card-header-title">
-             <div>
-              <h3>Identificación del Contrato y Control del Ticket</h3>
-             </div>
-          </div>
-        </div>
-
-        <div class="card-body">
-          <div class="form-grid">
-            <div class="form-group">
-              <label for="numeroControl">N° de Control <span class="lock-hint no-print" id="lockStatusLabel">(Bloqueado)</span></label>
-              <div class="control-input-group">
-              <input
-                type="text"
-                id="numeroControl"
-                name="numeroControl"
-                value="001"
-                readonly
-                aria-readonly="true"
-               class="cell-mono control-locked">
-        <button type="button" id="btnIncrementarControl" title="Desbloquear, incrementar N° de control y limpiar datos del ticket conservando el contrato" class="btn btn-primary btn-increment-control no-print">
-          +
-        </button>
+  <div class="card-header">
+    <div class="card-header-title">
+      <div>
+        <h3>Identificación del Contrato y Control del Ticket</h3>
       </div>
     </div>
   </div>
-</div>
-            <div class="form-group">
-              <label for="fecha">Fecha</label>
-              <input type="date" id="fecha" name="fecha" />
-            </div>
 
-            <div class="form-group span-2">
-              <label for="contratante">Contratante</label>
-              <input type="text" id="contratante" name="contratante" value="HAXCON INTERNACIONAL, C.A." />
-            </div>
-
-            <div class="form-group span-2">
-              <label for="ods">N° ODS</label>
-              <input type="text" id="ods" name="ods" value="HAXCON-MSA-3/MO-EQ-26/1" />
-            </div>
-
-            <div class="form-group span-2">
-              <label for="contrato">Contrato</label>
-              <input type="text" id="contrato" name="contrato" value="HAXCON-MSA-3/MO-EQ-26" />
-            </div>
-          </div>
+  <div class="card-body">
+    <div class="form-grid">
+      <div class="form-group">
+        <label for="numeroControl">
+          N° de Control <span class="lock-hint no-print" id="lockStatusLabel">(Bloqueado)</span>
+        </label>
+        <div class="control-input-group">
+          <input
+            type="text"
+            id="numeroControl"
+            name="numeroControl"
+            value="001"
+            readonly
+            aria-readonly="true"
+            class="cell-mono control-locked"
+          />
+          <button
+            type="button"
+            id="btnIncrementarControl"
+            title="Desbloquear, incrementar N° de control y limpiar datos del ticket conservando el contrato"
+            aria-label="Incrementar número de control"
+            class="btn btn-primary btn-increment-control no-print"
+          >
+            +
+          </button>
         </div>
-      </section>
+      </div>
+
+      <div class="form-group">
+        <label for="fecha">Fecha</label>
+        <input type="date" id="fecha" name="fecha" />
+      </div>
+
+      <div class="form-group span-2">
+        <label for="contratante">Contratante</label>
+        <input type="text" id="contratante" name="contratante" value="HAXCON INTERNACIONAL, C.A." />
+      </div>
+
+      <div class="form-group span-2">
+        <label for="ods">N° ODS</label>
+        <input type="text" id="ods" name="ods" value="HAXCON-MSA-3/MO-EQ-26/1" />
+      </div>
+
+      <div class="form-group span-2">
+        <label for="contrato">Contrato</label>
+        <input type="text" id="contrato" name="contrato" value="HAXCON-MSA-3/MO-EQ-26" />
+      </div>
+    </div>
+  </div>
+</section>
 
       <!-- Tarjeta 02: Equipo y Carga -->
       <section class="card">
