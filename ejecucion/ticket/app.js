@@ -3,44 +3,13 @@
 
   const STORAGE_KEY = 'sigac_inverazulca_fo_maz_3_001';
   const PENDING_KEY = 'sigac_inverazulca_pending_sync_v1';
-  // PEGA AQUÍ LA URL DE TU APLICACIÓN WEB DE GOOGLE APPS SCRIPT
- const GOOGLE_SHEET_URL = "https://script.google.com/macros/s/AKfycbwm1WOUHZIIw2L9oc6vR92hy5lfSB9Qm-J7s6287fgu1QhvfNKCw5aysKU9PlvManBSkA/exec";
-async function cargarSiguienteControl(numeroContrato) {
-  const inputControl = document.getElementById("numeroControl");
-  const lockLabel = document.getElementById("lockStatusLabel");
+  // URL de tu aplicación web de Google Apps Script
+  const GOOGLE_SHEET_URL = 'https://script.google.com/macros/s/AKfycbwm1WOUHZIIw2L9oc6vR92hy5lfSB9Qm-J7s6287fgu1QhvfNKCw5aysKU9PlvManBSkA/exec';
 
-  if (!numeroContrato) {
-    inputControl.value = "001";
-    return;
-  }
-
-  try {
-    if (lockLabel) lockLabel.textContent = "(Consultando...)";
-
-    const url = `${SCRIPT_URL}?action=getUltimoControl&contrato=${encodeURIComponent(numeroContrato)}`;
-    const response = await fetch(url);
-    const data = await response.json();
-
-    if (data.ok) {
-      inputControl.value = data.siguiente; // Ya viene sumado +1 y con ceros ("002")
-    } else {
-      inputControl.value = "001";
-      console.error("Error desde Sheet:", data.mensaje);
-    }
-  } catch (error) {
-    console.error("Error de conexión con Google Sheets:", error);
-  } finally {
-    if (lockLabel) lockLabel.textContent = "(Bloqueado)";
-  }
-}
-
-// Ejemplo: Si tienes un <select> o <input> con id="contrato"
-document.getElementById("contrato")?.addEventListener("change", (e) => {
-  cargarSiguienteControl(e.target.value);
-});
   const form = document.getElementById('ticketForm');
   const currentDateEl = document.getElementById('current-date');
   const fechaInput = document.getElementById('fecha');
+  const contratoInput = document.getElementById('contrato');
   const numeroControlInput = document.getElementById('numeroControl');
   const lockStatusLabel = document.getElementById('lockStatusLabel');
 
@@ -81,7 +50,7 @@ document.getElementById("contrato")?.addEventListener("change", (e) => {
     const yyyy = hoy.getFullYear();
     const mm = String(hoy.getMonth() + 1).padStart(2, '0');
     const dd = String(hoy.getDate()).padStart(2, '0');
-    fechaInput.value = `${yyyy}-${mm}-${dd}`;
+    if (fechaInput) fechaInput.value = `${yyyy}-${mm}-${dd}`;
 
     if (currentDateEl) {
       const options = { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' };
@@ -91,11 +60,16 @@ document.getElementById("contrato")?.addEventListener("change", (e) => {
   }
 
   function syncPrintHeader() {
-    if (printControlText) printControlText.textContent = numeroControlInput.value.trim() || '—';
-    if (printFechaText) printFechaText.textContent = fechaInput.value || '—';
+    if (printControlText && numeroControlInput) {
+      printControlText.textContent = numeroControlInput.value.trim() || '—';
+    }
+    if (printFechaText && fechaInput) {
+      printFechaText.textContent = fechaInput.value || '—';
+    }
   }
 
   function setControlLocked(locked) {
+    if (!numeroControlInput) return;
     numeroControlInput.readOnly = locked;
     numeroControlInput.setAttribute('aria-readonly', String(locked));
     if (locked) {
@@ -114,6 +88,7 @@ document.getElementById("contrato")?.addEventListener("change", (e) => {
   }
 
   function showToast(mensaje, tipo = 'info') {
+    if (!toastContainer) return;
     const toast = document.createElement('div');
     toast.className = `toast ${tipo}`;
     toast.textContent = mensaje;
@@ -124,16 +99,17 @@ document.getElementById("contrato")?.addEventListener("change", (e) => {
   }
 
   function syncFluidoOtroState() {
+    if (!fluidoOtroCheck || !fluidoOtroTexto) return;
     fluidoOtroTexto.disabled = !fluidoOtroCheck.checked;
     if (!fluidoOtroCheck.checked) {
       fluidoOtroTexto.value = '';
     }
   }
 
-  fluidoOtroCheck.addEventListener('change', () => {
+  fluidoOtroCheck?.addEventListener('change', () => {
     syncFluidoOtroState();
     if (fluidoOtroCheck.checked) {
-      fluidoOtroTexto.focus();
+      fluidoOtroTexto?.focus();
     }
   });
 
@@ -145,6 +121,9 @@ document.getElementById("contrato")?.addEventListener("change", (e) => {
   }
 
   function calcularTotalHoras() {
+    if (!origenLlegadaInput || !destinoLlegadaInput || !destinoSalidaInput || !origenSalidaInput || !totalHorasInput) {
+      return;
+    }
     const oLleg = parseMinutos(origenLlegadaInput.value);
     const dLleg = parseMinutos(destinoLlegadaInput.value);
     const dSal = parseMinutos(destinoSalidaInput.value);
@@ -163,31 +142,111 @@ document.getElementById("contrato")?.addEventListener("change", (e) => {
   }
 
   [origenLlegadaInput, origenSalidaInput, destinoLlegadaInput, destinoSalidaInput].forEach((input) => {
-    input.addEventListener('change', calcularTotalHoras);
+    input?.addEventListener('change', calcularTotalHoras);
   });
 
-  numeroControlInput.addEventListener('input', syncPrintHeader);
-  fechaInput.addEventListener('change', syncPrintHeader);
+  numeroControlInput?.addEventListener('input', syncPrintHeader);
+  fechaInput?.addEventListener('change', syncPrintHeader);
+
+  async function parseJsonResponse(res) {
+    if (!res.ok) {
+      throw new Error(`HTTP ${res.status}`);
+    }
+    const text = await res.text();
+    try {
+      return JSON.parse(text);
+    } catch (err) {
+      throw new Error('Respuesta no JSON de Apps Script (revisa permisos o URL de despliegue).');
+    }
+  }
+
+  function calcularSiguienteDesdeCache(numeroContrato) {
+    const normalizado = String(numeroContrato || '').trim().toLowerCase();
+    const registros = historialCache.filter((item) => {
+      if (!normalizado) return true;
+      return String(item.contrato || '').trim().toLowerCase() === normalizado;
+    });
+
+    let maxNum = 0;
+    let ancho = 3;
+
+    registros.forEach((item) => {
+      const match = String(item.numeroControl || '').match(/(\d+)$/);
+      if (match) {
+        const num = parseInt(match[1], 10);
+        if (num > maxNum) {
+          maxNum = num;
+          ancho = Math.max(3, match[1].length);
+        }
+      }
+    });
+
+    return String(maxNum + 1).padStart(ancho, '0');
+  }
+
+  async function cargarSiguienteControl(numeroContrato) {
+    if (!numeroControlInput) return;
+
+    const contratoLimpio = String(numeroContrato || '').trim();
+    if (!contratoLimpio) {
+      numeroControlInput.value = '001';
+      syncPrintHeader();
+      setControlLocked(true);
+      return;
+    }
+
+    try {
+      if (lockStatusLabel) lockStatusLabel.textContent = '(Consultando...)';
+
+      const sep = GOOGLE_SHEET_URL.includes('?') ? '&' : '?';
+      const url = `${GOOGLE_SHEET_URL}${sep}action=getUltimoControl&contrato=${encodeURIComponent(contratoLimpio)}&t=${Date.now()}`;
+      const response = await fetch(url, {
+        method: 'GET',
+        cache: 'no-store',
+        redirect: 'follow'
+      });
+      const data = await parseJsonResponse(response);
+
+      const esOk = data?.ok === true || data?.status === 'ok';
+      const siguiente = data?.siguiente ?? data?.data?.siguiente;
+
+      if (esOk && siguiente) {
+        numeroControlInput.value = String(siguiente);
+      } else {
+        numeroControlInput.value = calcularSiguienteDesdeCache(contratoLimpio);
+      }
+    } catch (error) {
+      console.warn('Error consultando siguiente N° de control en Sheets, usando caché:', error);
+      numeroControlInput.value = calcularSiguienteDesdeCache(contratoLimpio);
+    } finally {
+      syncPrintHeader();
+      setControlLocked(true);
+    }
+  }
+
+  contratoInput?.addEventListener('change', (e) => {
+    cargarSiguienteControl(e.target.value);
+  });
 
   // Botón "+"
-  document.getElementById('btnIncrementarControl').addEventListener('click', () => {
+  document.getElementById('btnIncrementarControl')?.addEventListener('click', () => {
     const datosContrato = {};
     CONTRACT_FIELD_IDS.forEach((id) => {
       const el = document.getElementById(id);
       if (el) datosContrato[id] = el.value;
     });
 
-    const valActual = numeroControlInput.value.trim();
+    const valActual = (numeroControlInput?.value || '').trim();
     const match = valActual.match(/(\d+)$/);
     let nuevoControl = valActual;
     if (match) {
       const nextNum = parseInt(match[1], 10) + 1;
       nuevoControl = valActual.replace(/\d+$/, String(nextNum).padStart(match[1].length, '0'));
     } else {
-      nuevoControl = valActual ? `${valActual} 1` : 'N° 201';
+      nuevoControl = valActual ? `${valActual} 1` : '001';
     }
 
-    form.reset();
+    form?.reset();
 
     CONTRACT_FIELD_IDS.forEach((id) => {
       const el = document.getElementById(id);
@@ -196,12 +255,12 @@ document.getElementById("contrato")?.addEventListener("change", (e) => {
       }
     });
 
-    numeroControlInput.value = nuevoControl;
+    if (numeroControlInput) numeroControlInput.value = nuevoControl;
     syncFluidoOtroState();
     setControlLocked(false);
     setFechaHoy();
 
-    numeroControlInput.focus();
+    numeroControlInput?.focus();
     showToast(`Ticket limpiado. N° de control desbloqueado y actualizado a ${nuevoControl}.`, 'info');
   });
 
@@ -211,52 +270,57 @@ document.getElementById("contrato")?.addEventListener("change", (e) => {
     return {
       id: idUnico,
       guardadoEn: new Date().toLocaleString('es-VE'),
-      numeroControl: numeroControlInput.value.trim() || 'N° 201',
-      fecha: fechaInput.value,
-      ods: document.getElementById('ods').value,
-      contrato: document.getElementById('contrato').value,
-      contratante: document.getElementById('contratante').value,
-      placaChuto: document.getElementById('placaChuto').value,
-      numeroUnidad: document.getElementById('numeroUnidad').value,
-      placaVacuum: document.getElementById('placaVacuum').value,
-      codigoEquipo: document.getElementById('codigoEquipo').value,
-      capacidadBbl: document.getElementById('capacidadBbl').value,
+      numeroControl: (numeroControlInput?.value || '').trim() || '001',
+      fecha: fechaInput?.value || '',
+      ods: document.getElementById('ods')?.value || '',
+      contrato: document.getElementById('contrato')?.value || '',
+      contratante: document.getElementById('contratante')?.value || '',
+      placaChuto: document.getElementById('placaChuto')?.value || '',
+      numeroUnidad: document.getElementById('numeroUnidad')?.value || '',
+      placaVacuum: document.getElementById('placaVacuum')?.value || '',
+      codigoEquipo: document.getElementById('codigoEquipo')?.value || '',
+      capacidadBbl: document.getElementById('capacidadBbl')?.value || '',
       fluidos,
-      fluidoOtroTexto: fluidoOtroTexto.value,
-      origenLocacion: document.getElementById('origenLocacion').value,
-      tanqueFosa: document.getElementById('tanqueFosa').value,
-      destinoDescarga: document.getElementById('destinoDescarga').value,
-      nivelInicial: document.getElementById('nivelInicial').value,
-      nivelFinal: document.getElementById('nivelFinal').value,
-      cantViajes: document.getElementById('cantViajes').value,
-      totalHoras: totalHorasInput.value,
-      conductor: document.getElementById('conductor').value,
-      conductorCI: document.getElementById('conductorCI').value,
-      ayudante: document.getElementById('ayudante').value,
-      ayudanteCI: document.getElementById('ayudanteCI').value,
-      observaciones: document.getElementById('observaciones').value,
-      despachadoNombre: document.getElementById('despachadoNombre').value,
-      despachadoCI: document.getElementById('despachadoCI').value,
-      origenLlegada: origenLlegadaInput.value,
-      origenSalida: origenSalidaInput.value,
-      recibidoNombre: document.getElementById('recibidoNombre').value,
-      recibidoCI: document.getElementById('recibidoCI').value,
-      destinoLlegada: destinoLlegadaInput.value,
-      destinoSalida: destinoSalidaInput.value
+      fluidoOtroTexto: fluidoOtroTexto?.value || '',
+      origenLocacion: document.getElementById('origenLocacion')?.value || '',
+      tanqueFosa: document.getElementById('tanqueFosa')?.value || '',
+      destinoDescarga: document.getElementById('destinoDescarga')?.value || '',
+      nivelInicial: document.getElementById('nivelInicial')?.value || '',
+      nivelFinal: document.getElementById('nivelFinal')?.value || '',
+      cantViajes: document.getElementById('cantViajes')?.value || '',
+      totalHoras: totalHorasInput?.value || '',
+      conductor: document.getElementById('conductor')?.value || '',
+      conductorCI: document.getElementById('conductorCI')?.value || '',
+      ayudante: document.getElementById('ayudante')?.value || '',
+      ayudanteCI: document.getElementById('ayudanteCI')?.value || '',
+      observaciones: document.getElementById('observaciones')?.value || '',
+      despachadoNombre: document.getElementById('despachadoNombre')?.value || '',
+      despachadoCI: document.getElementById('despachadoCI')?.value || '',
+      origenLlegada: origenLlegadaInput?.value || '',
+      origenSalida: origenSalidaInput?.value || '',
+      recibidoNombre: document.getElementById('recibidoNombre')?.value || '',
+      recibidoCI: document.getElementById('recibidoCI')?.value || '',
+      destinoLlegada: destinoLlegadaInput?.value || '',
+      destinoSalida: destinoSalidaInput?.value || ''
     };
   }
 
   function cargarDatosFormulario(data) {
-    numeroControlInput.value = data.numeroControl || 'N° 201';
-    fechaInput.value = data.fecha || '';
-    document.getElementById('ods').value = data.ods || '';
-    document.getElementById('contrato').value = data.contrato || '';
-    document.getElementById('contratante').value = data.contratante || '';
-    document.getElementById('placaChuto').value = data.placaChuto || '';
-    document.getElementById('numeroUnidad').value = data.numeroUnidad || '';
-    document.getElementById('placaVacuum').value = data.placaVacuum || '';
-    document.getElementById('codigoEquipo').value = data.codigoEquipo || '';
-    document.getElementById('capacidadBbl').value = data.capacidadBbl || '';
+    if (numeroControlInput) numeroControlInput.value = data.numeroControl || '001';
+    if (fechaInput) fechaInput.value = data.fecha || '';
+    const setVal = (id, val) => {
+      const el = document.getElementById(id);
+      if (el) el.value = val || '';
+    };
+
+    setVal('ods', data.ods);
+    setVal('contrato', data.contrato);
+    setVal('contratante', data.contratante);
+    setVal('placaChuto', data.placaChuto);
+    setVal('numeroUnidad', data.numeroUnidad);
+    setVal('placaVacuum', data.placaVacuum);
+    setVal('codigoEquipo', data.codigoEquipo);
+    setVal('capacidadBbl', data.capacidadBbl);
 
     const fluidosGuardados = Array.isArray(data.fluidos)
       ? data.fluidos
@@ -268,28 +332,30 @@ document.getElementById("contrato")?.addEventListener("change", (e) => {
       el.checked = fluidosGuardados.includes(el.value);
     });
     syncFluidoOtroState();
-    fluidoOtroTexto.value = fluidoOtroCheck.checked ? (data.fluidoOtroTexto || '') : '';
+    if (fluidoOtroTexto) {
+      fluidoOtroTexto.value = fluidoOtroCheck?.checked ? (data.fluidoOtroTexto || '') : '';
+    }
 
-    document.getElementById('origenLocacion').value = data.origenLocacion || '';
-    document.getElementById('tanqueFosa').value = data.tanqueFosa || '';
-    document.getElementById('destinoDescarga').value = data.destinoDescarga || '';
-    document.getElementById('nivelInicial').value = data.nivelInicial || '';
-    document.getElementById('nivelFinal').value = data.nivelFinal || '';
-    document.getElementById('cantViajes').value = data.cantViajes || '';
-    totalHorasInput.value = data.totalHoras || '';
-    document.getElementById('conductor').value = data.conductor || '';
-    document.getElementById('conductorCI').value = data.conductorCI || '';
-    document.getElementById('ayudante').value = data.ayudante || '';
-    document.getElementById('ayudanteCI').value = data.ayudanteCI || '';
-    document.getElementById('observaciones').value = data.observaciones || '';
-    document.getElementById('despachadoNombre').value = data.despachadoNombre || '';
-    document.getElementById('despachadoCI').value = data.despachadoCI || '';
-    origenLlegadaInput.value = data.origenLlegada || '';
-    origenSalidaInput.value = data.origenSalida || '';
-    document.getElementById('recibidoNombre').value = data.recibidoNombre || '';
-    document.getElementById('recibidoCI').value = data.recibidoCI || '';
-    destinoLlegadaInput.value = data.destinoLlegada || '';
-    destinoSalidaInput.value = data.destinoSalida || '';
+    setVal('origenLocacion', data.origenLocacion);
+    setVal('tanqueFosa', data.tanqueFosa);
+    setVal('destinoDescarga', data.destinoDescarga);
+    setVal('nivelInicial', data.nivelInicial);
+    setVal('nivelFinal', data.nivelFinal);
+    setVal('cantViajes', data.cantViajes);
+    if (totalHorasInput) totalHorasInput.value = data.totalHoras || '';
+    setVal('conductor', data.conductor);
+    setVal('conductorCI', data.conductorCI);
+    setVal('ayudante', data.ayudante);
+    setVal('ayudanteCI', data.ayudanteCI);
+    setVal('observaciones', data.observaciones);
+    setVal('despachadoNombre', data.despachadoNombre);
+    setVal('despachadoCI', data.despachadoCI);
+    if (origenLlegadaInput) origenLlegadaInput.value = data.origenLlegada || '';
+    if (origenSalidaInput) origenSalidaInput.value = data.origenSalida || '';
+    setVal('recibidoNombre', data.recibidoNombre);
+    setVal('recibidoCI', data.recibidoCI);
+    if (destinoLlegadaInput) destinoLlegadaInput.value = data.destinoLlegada || '';
+    if (destinoSalidaInput) destinoSalidaInput.value = data.destinoSalida || '';
 
     setControlLocked(true);
     syncPrintHeader();
@@ -344,21 +410,10 @@ document.getElementById("contrato")?.addEventListener("change", (e) => {
   }
 
   function actualizarBadge(cantidad) {
+    if (!badgeHistorial) return;
     const pendientesCount = obtenerPendientes().length;
     const total = cantidad !== undefined ? cantidad : historialCache.length;
     badgeHistorial.textContent = pendientesCount > 0 ? `${total} (${pendientesCount} pend.)` : String(total);
-  }
-
-  async function parseJsonResponse(res) {
-    if (!res.ok) {
-      throw new Error(`HTTP ${res.status}`);
-    }
-    const text = await res.text();
-    try {
-      return JSON.parse(text);
-    } catch (err) {
-      throw new Error('Respuesta no JSON de Apps Script (revisa permisos o URL de despliegue).');
-    }
   }
 
   // --- Conexión con Google Sheets ---
@@ -440,6 +495,7 @@ document.getElementById("contrato")?.addEventListener("change", (e) => {
   }
 
   function renderizarHistorial(lista) {
+    if (!listaHistorial) return;
     listaHistorial.innerHTML = '';
 
     if (!lista || lista.length === 0) {
@@ -476,7 +532,7 @@ document.getElementById("contrato")?.addEventListener("change", (e) => {
     });
   }
 
-  listaHistorial.addEventListener('click', async (e) => {
+  listaHistorial?.addEventListener('click', async (e) => {
     const btn = e.target.closest('button[data-action]');
     if (!btn) return;
     const id = btn.getAttribute('data-id');
@@ -486,7 +542,7 @@ document.getElementById("contrato")?.addEventListener("change", (e) => {
       const encontrado = historialCache.find((i) => String(i.id) === String(id));
       if (encontrado) {
         cargarDatosFormulario(encontrado);
-        modalHistorial.classList.remove('open');
+        modalHistorial?.classList.remove('open');
         showToast(`Ticket ${encontrado.numeroControl || ''} cargado.`, 'info');
       }
     } else if (action === 'eliminar') {
@@ -514,8 +570,8 @@ document.getElementById("contrato")?.addEventListener("change", (e) => {
     }
   });
 
-  document.getElementById('btnNuevo').addEventListener('click', () => {
-    form.reset();
+  document.getElementById('btnNuevo')?.addEventListener('click', () => {
+    form?.reset();
     setFechaHoy();
     syncFluidoOtroState();
     setControlLocked(true);
@@ -523,7 +579,7 @@ document.getElementById("contrato")?.addEventListener("change", (e) => {
     showToast('Formulario reiniciado.', 'info');
   });
 
-  btnGuardar.addEventListener('click', async () => {
+  btnGuardar?.addEventListener('click', async () => {
     if (isSaving) return;
     isSaving = true;
 
@@ -563,26 +619,28 @@ document.getElementById("contrato")?.addEventListener("change", (e) => {
     }
   });
 
-  document.getElementById('btnHistorial').addEventListener('click', async () => {
-    listaHistorial.innerHTML =
-      '<p style="color:#64748b; text-align:center; padding:24px 0;">Cargando desde Google Sheets...</p>';
-    modalHistorial.classList.add('open');
+  document.getElementById('btnHistorial')?.addEventListener('click', async () => {
+    if (listaHistorial) {
+      listaHistorial.innerHTML =
+        '<p style="color:#64748b; text-align:center; padding:24px 0;">Cargando desde Google Sheets...</p>';
+    }
+    modalHistorial?.classList.add('open');
     await sincronizarPendientes();
     const lista = await cargarHistorialDesdeSheets();
     renderizarHistorial(lista);
   });
 
-  document.getElementById('btnCerrarHistorial').addEventListener('click', () => {
-    modalHistorial.classList.remove('open');
+  document.getElementById('btnCerrarHistorial')?.addEventListener('click', () => {
+    modalHistorial?.classList.remove('open');
   });
 
-  modalHistorial.addEventListener('click', (e) => {
+  modalHistorial?.addEventListener('click', (e) => {
     if (e.target === modalHistorial) {
       modalHistorial.classList.remove('open');
     }
   });
 
-  document.getElementById('btnImprimir').addEventListener('click', () => {
+  document.getElementById('btnImprimir')?.addEventListener('click', () => {
     syncPrintHeader();
     window.print();
   });
