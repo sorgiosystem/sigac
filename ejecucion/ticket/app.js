@@ -2,6 +2,8 @@
   'use strict';
 
   const STORAGE_KEY = 'sigac_inverazulca_fo_maz_3_001';
+  // PEGA AQUÍ LA URL DE TU APLICACIÓN WEB DE GOOGLE APPS SCRIPT
+  const GOOGLE_SHEET_URL = 'https://script.google.com/macros/s/TU_ID_DE_IMPLEMENTACION/exec';
 
   const form = document.getElementById('ticketForm');
   const currentDateEl = document.getElementById('current-date');
@@ -24,9 +26,13 @@
   const modalHistorial = document.getElementById('modalHistorial');
   const listaHistorial = document.getElementById('listaHistorial');
   const toastContainer = document.getElementById('toastContainer');
+  const btnGuardar = document.getElementById('btnGuardar');
 
   // Campos del contrato que SE CONSERVAN al presionar "+"
   const CONTRACT_FIELD_IDS = ['ods', 'contrato', 'contratante'];
+
+  // Caché en memoria sincronizada con Google Sheets
+  let historialCache = [];
 
   function escapeHtml(text) {
     return String(text || '')
@@ -129,7 +135,7 @@
   numeroControlInput.addEventListener('input', syncPrintHeader);
   fechaInput.addEventListener('change', syncPrintHeader);
 
-  // Botón "+": Desbloquea N° de control, lo incrementa y limpia todo conservando solo los datos del contrato
+  // Botón "+"
   document.getElementById('btnIncrementarControl').addEventListener('click', () => {
     const datosContrato = {};
     CONTRACT_FIELD_IDS.forEach((id) => {
@@ -249,7 +255,8 @@
     syncPrintHeader();
   }
 
-  function obtenerHistorial() {
+  // --- Funciones de LocalStorage (Respaldo) ---
+  function obtenerHistorialLocal() {
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
       return raw ? JSON.parse(raw) : [];
@@ -258,25 +265,62 @@
     }
   }
 
-  function guardarHistorial(lista) {
+  function guardarHistorialLocal(lista) {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(lista));
     } catch (e) {
-      showToast('No se pudo guardar en localStorage.', 'error');
+      console.warn('No se pudo guardar en localStorage.', e);
     }
   }
 
-  function actualizarBadge() {
-    badgeHistorial.textContent = String(obtenerHistorial().length);
+  function actualizarBadge(cantidad) {
+    badgeHistorial.textContent = String(cantidad !== undefined ? cantidad : historialCache.length);
   }
 
-  function renderizarHistorial() {
-    const lista = obtenerHistorial();
+  // --- Conexión con Google Sheets ---
+  async function cargarHistorialDesdeSheets() {
+    try {
+      const res = await fetch(GOOGLE_SHEET_URL, { method: 'GET' });
+      const json = await res.json();
+      if (json.status === 'ok' && Array.isArray(json.data)) {
+        historialCache = json.data;
+        guardarHistorialLocal(historialCache);
+        actualizarBadge(historialCache.length);
+        return historialCache;
+      }
+    } catch (err) {
+      console.warn('Error conectando con Google Sheets, usando caché local:', err);
+    }
+    historialCache = obtenerHistorialLocal();
+    actualizarBadge(historialCache.length);
+    return historialCache;
+  }
+
+  async function guardarEnSheets(datos) {
+    // Se usa text/plain para evitar problemas de CORS preflight en Apps Script
+    const res = await fetch(GOOGLE_SHEET_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ action: 'create', data: datos })
+    });
+    return res.json();
+  }
+
+  async function eliminarDeSheets(id) {
+    const res = await fetch(GOOGLE_SHEET_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ action: 'delete', id })
+    });
+    return res.json();
+  }
+
+  function renderizarHistorial(lista) {
     listaHistorial.innerHTML = '';
 
-    if (lista.length === 0) {
+    if (!lista || lista.length === 0) {
       listaHistorial.innerHTML =
-        '<p style="color:#64748b; text-align:center; padding:24px 0;">No hay borradores guardados todavía.</p>';
+        '<p style="color:#64748b; text-align:center; padding:24px 0;">No hay tickets guardados todavía.</p>';
       return;
     }
 
@@ -303,26 +347,34 @@
     });
   }
 
-  listaHistorial.addEventListener('click', (e) => {
+  listaHistorial.addEventListener('click', async (e) => {
     const btn = e.target.closest('button[data-action]');
     if (!btn) return;
     const id = btn.getAttribute('data-id');
     const action = btn.getAttribute('data-action');
-    const lista = obtenerHistorial();
 
     if (action === 'cargar') {
-      const encontrado = lista.find((i) => i.id === id);
+      const encontrado = historialCache.find((i) => String(i.id) === String(id));
       if (encontrado) {
         cargarDatosFormulario(encontrado);
         modalHistorial.classList.remove('open');
         showToast(`Ticket ${encontrado.numeroControl || ''} cargado.`, 'info');
       }
     } else if (action === 'eliminar') {
-      const nuevaLista = lista.filter((i) => i.id !== id);
-      guardarHistorial(nuevaLista);
-      actualizarBadge();
-      renderizarHistorial();
-      showToast('Borrador eliminado del historial.', 'error');
+      btn.disabled = true;
+      btn.textContent = 'Eliminando...';
+      try {
+        await eliminarDeSheets(id);
+        historialCache = historialCache.filter((i) => String(i.id) !== String(id));
+        guardarHistorialLocal(historialCache);
+        actualizarBadge(historialCache.length);
+        renderizarHistorial(historialCache);
+        showToast('Ticket eliminado de Google Sheets.', 'error');
+      } catch (err) {
+        showToast('Error al eliminar en Google Sheets.', 'error');
+        btn.disabled = false;
+        btn.textContent = 'Eliminar';
+      }
     }
   });
 
@@ -335,20 +387,44 @@
     showToast('Formulario reiniciado.', 'info');
   });
 
-  document.getElementById('btnGuardar').addEventListener('click', () => {
+  btnGuardar.addEventListener('click', async () => {
     const datos = obtenerDatosFormulario();
-    const lista = obtenerHistorial();
-    lista.unshift(datos);
-    guardarHistorial(lista);
-    actualizarBadge();
-    setControlLocked(true);
-    syncPrintHeader();
-    showToast(`Borrador ${datos.numeroControl || ''} guardado localmente.`, 'success');
+    const textoOriginal = btnGuardar.textContent;
+    btnGuardar.disabled = true;
+    btnGuardar.textContent = 'Guardando...';
+
+    try {
+      const resp = await guardarEnSheets(datos);
+      if (resp.status === 'ok') {
+        historialCache.unshift(datos);
+        guardarHistorialLocal(historialCache);
+        actualizarBadge(historialCache.length);
+        setControlLocked(true);
+        syncPrintHeader();
+        showToast(`Ticket ${datos.numeroControl} guardado en Google Sheets.`, 'success');
+      } else {
+        throw new Error(resp.message || 'Respuesta inválida');
+      }
+    } catch (err) {
+      // Si falla la red, lo guarda localmente como respaldo
+      const lista = obtenerHistorialLocal();
+      lista.unshift(datos);
+      guardarHistorialLocal(lista);
+      historialCache = lista;
+      actualizarBadge(lista.length);
+      showToast('Sin conexión: guardado localmente como respaldo.', 'error');
+    } finally {
+      btnGuardar.disabled = false;
+      btnGuardar.textContent = textoOriginal;
+    }
   });
 
-  document.getElementById('btnHistorial').addEventListener('click', () => {
-    renderizarHistorial();
+  document.getElementById('btnHistorial').addEventListener('click', async () => {
+    listaHistorial.innerHTML =
+      '<p style="color:#64748b; text-align:center; padding:24px 0;">Cargando desde Google Sheets...</p>';
     modalHistorial.classList.add('open');
+    const lista = await cargarHistorialDesdeSheets();
+    renderizarHistorial(lista);
   });
 
   document.getElementById('btnCerrarHistorial').addEventListener('click', () => {
@@ -370,5 +446,5 @@
   setFechaHoy();
   syncFluidoOtroState();
   setControlLocked(true);
-  actualizarBadge();
+  cargarHistorialDesdeSheets();
 })();
