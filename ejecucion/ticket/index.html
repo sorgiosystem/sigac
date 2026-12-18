@@ -97,30 +97,31 @@
         </div>
 
         <div class="card-body">
-          <div class="form-grid">
-            <div class="form-group">
-              <label for="numeroControl">N° de Control <span class="lock-hint no-print" id="lockStatusLabel">(Bloqueado)</span></label>
-              <div class="control-input-group">
-                <input
-                  type="text"
-                  id="numeroControl"
-                  name="numeroControl"
-                  value="001"
-                  readonly
-                  aria-readonly="true"
-                  class="cell-mono control-locked"
-                />
-                <button
-                  type="button"
-                  id="btnIncrementarControl"
-                  title="Desbloquear, incrementar N° de control y limpiar datos del ticket conservando el contrato"
-                  class="btn btn-primary btn-increment-control no-print"
-                >
-                  +
-                </button>
-              </div>
-            </div>
-
+  <div class="form-grid">
+    <div class="form-group">
+      <label for="numeroControl">N° de Control <span class="lock-hint no-print" id="lockStatusLabel">(Bloqueado)</span></label>
+      <div class="control-input-group">
+        <input
+          type="text"
+          id="numeroControl"
+          name="numeroControl"
+          value="001"
+          readonly
+          aria-readonly="true"
+          class="cell-mono control-locked"
+        />
+        <button
+          type="button"
+          id="btnIncrementarControl"
+          title="Desbloquear, incrementar N° de control y limpiar datos del ticket conservando el contrato"
+          class="btn btn-primary btn-increment-control no-print"
+        >
+          +
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
             <div class="form-group">
               <label for="fecha">Fecha</label>
               <input type="date" id="fecha" name="fecha" />
