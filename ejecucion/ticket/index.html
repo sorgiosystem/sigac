@@ -48,13 +48,6 @@
 
       <div class="header-actions">
         <div class="nav-buttons">
-          <button type="button" class="btn btn-outline-light" id="btnHistorial">
-            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
-              <path d="M12 8v4l3 3" />
-              <circle cx="12" cy="12" r="9" />
-            </svg>
-            Historial (<span id="badgeHistorial">0</span>)
-          </button>
           <a href="https://sorgiosystem.github.io/sigac/ejecucion/" class="btn btn-outline-light">
             Portal Inicio ↗
           </a>
@@ -72,16 +65,24 @@
         <h2>Ticket de Servicio</h2>
       </div>
       <div class="toolbar-buttons">
+         <button type="button" class="btn btn-outline-primary" id="btnGuardar">
+          Guardar
+        </button>
+        <button type="button" class="btn btn-outline-light" id="btnHistorial">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M12 8v4l3 3" />
+              <circle cx="12" cy="12" r="9" />
+            </svg>
+            Historial (<span id="badgeHistorial">0</span>)
+          </button>
         <button type="button" class="btn btn-secondary" id="btnNuevo">
           Limpiar Todo
-        </button>
-        <button type="button" class="btn btn-outline-primary" id="btnGuardar">
-          Guardar
         </button>
         <button type="button" class="btn btn-primary" id="btnImprimir">
           Imprimir / PDF
         </button>
       </div>
+      
     </section>
 
     <form id="ticketForm" class="ticket-paper" autocomplete="off">
