@@ -52,6 +52,7 @@ let equipos = [];
 let actividades = [];
 let personal = [];
 let historyRecords = [];
+let sheetsTicketsCache = [];
 
 document.addEventListener('DOMContentLoaded', () => {
   loadHistoryFromStorage();
@@ -95,6 +96,7 @@ function bindEvents() {
   // Modales
   const historyModal = document.getElementById('historyModal');
   const sheetsModal = document.getElementById('sheetsModal');
+  const ticketsSheetsModal = document.getElementById('ticketsSheetsModal');
 
   document.getElementById('btnOpenHistory').addEventListener('click', () => {
     renderHistory();
@@ -107,17 +109,20 @@ function bindEvents() {
   document.getElementById('btnCloseSheets').addEventListener('click', () => sheetsModal.classList.remove('active'));
   sheetsModal.addEventListener('click', e => { if (e.target === sheetsModal) sheetsModal.classList.remove('active'); });
 
+  document.getElementById('btnCloseTicketsSheets').addEventListener('click', () => ticketsSheetsModal.classList.remove('active'));
+  ticketsSheetsModal.addEventListener('click', e => { if (e.target === ticketsSheetsModal) ticketsSheetsModal.classList.remove('active'); });
+  document.getElementById('searchSheetsTicket').addEventListener('input', renderSheetsTickets);
+  document.getElementById('btnRefreshSheetsTickets').addEventListener('click', fetchTicketsFromSheets);
+
   document.getElementById('btnSaveSheetsUrl').addEventListener('click', saveSheetsUrl);
   document.getElementById('btnTestSheets').addEventListener('click', testSheetsConnection);
 }
 
 function crearNuevoReporte() {
-  if (!confirm('¿Desea crear un nuevo reporte en blanco? Se limpiarán los datos actuales en pantalla.')) return;
-
   populateForm({
-    codigoFormato: 'IAZ-MSA3-FOR-__-__-___',
-    revision: '00',
-    fechaFormato: new Date().toLocaleDateString('es-VE'),
+    codigoFormato: '',
+    revision: '',
+    fechaFormato: '',
     numeroControl: '',
     empresaContratante: '',
     numeroContrato: '',
@@ -127,7 +132,7 @@ function crearNuevoReporte() {
     dptoSolicitante: '',
     personaSolicitante: '',
     telefonoContacto: '',
-    fechaInicio: new Date().toISOString().split('T')[0],
+    fechaInicio: '',
     fechaCulminacion: '',
     horaSalidaPatio: '',
     horaLlegadaLocacion: '',
@@ -144,14 +149,92 @@ function crearNuevoReporte() {
     charlaSiaho: 'Sí',
     incidenteSiaho: 'No',
     observaciones: '',
-    equipos: [{ descripcion: '', unidad: '', placa: '', observacion: '' }],
-    actividades: [{ desde: '', hasta: '', actividad: '' }],
-    personal: [{ nombre: '', cedula: '', cargo: '', horas: 0 }]
+    equipos: [],
+    actividades: [],
+    personal: []
   });
 
-  document.getElementById('numeroControl').focus();
-  showToast('Nuevo reporte listo para completar.');
+  document.getElementById('searchSheetsTicket').value = '';
+  document.getElementById('ticketsSheetsModal').classList.add('active');
+  fetchTicketsFromSheets();
 }
+
+async function fetchTicketsFromSheets() {
+  const list = document.getElementById('sheetsTicketsList');
+  const url = localStorage.getItem(SHEETS_URL_KEY) || '';
+
+  if (!url) {
+    list.innerHTML = `
+      <div style="text-align:center; padding:20px; color:#64748B;">
+        <p style="margin-bottom:10px;">Aún no has configurado la URL de Google Sheets.</p>
+        <button type="button" class="btn btn-primary" onclick="document.getElementById('ticketsSheetsModal').classList.remove('active'); document.getElementById('sheetsModal').classList.add('active');">
+          Configurar Google Sheets
+        </button>
+      </div>
+    `;
+    return;
+  }
+
+  list.innerHTML = '<p style="color:#64748B; text-align:center; padding:20px;">Buscando tickets en Google Sheets...</p>';
+
+  try {
+    const res = await fetch(url);
+    const json = await res.json();
+    sheetsTicketsCache = Array.isArray(json.tickets) ? json.tickets : [];
+    renderSheetsTickets();
+  } catch (err) {
+    list.innerHTML = '<p style="color:#DC2626; text-align:center; padding:20px;">No se pudo leer los tickets de Google Sheets. Verifica que Code.gs esté publicado con acceso para "Cualquier persona".</p>';
+  }
+}
+
+function renderSheetsTickets() {
+  const list = document.getElementById('sheetsTicketsList');
+  const q = document.getElementById('searchSheetsTicket').value.trim().toLowerCase();
+
+  const filtered = sheetsTicketsCache.filter(t => {
+    if (!q) return true;
+    return [t.numeroControl, t.empresaContratante, t.lugarTrabajo, t.observaciones, t.numeroContrato]
+      .some(v => String(v || '').toLowerCase().includes(q));
+  });
+
+  if (!filtered.length) {
+    list.innerHTML = '<p style="color:#64748B; text-align:center; padding:20px;">No se encontraron tickets en Google Sheets.</p>';
+    return;
+  }
+
+  list.innerHTML = filtered.map((t, idx) => `
+    <div class="history-item">
+      <div class="history-item-info">
+        <strong>${escapeAttr(t.numeroControl || 'Sin N° Control')} — ${escapeAttr(t.empresaContratante || 'Sin empresa')}</strong>
+        <span>${escapeAttr(t.fechaInicio || '')} • ${escapeAttr(t.lugarTrabajo || '')} • ${t.totalHoras || 0} hrs ${t.observaciones ? '• ' + escapeAttr(t.observaciones) : ''}</span>
+      </div>
+      <div class="history-item-actions">
+        <button type="button" class="btn btn-outline" onclick="cargarTicketDesdeSheets(${idx})">Cargar</button>
+      </div>
+    </div>
+  `).join('');
+}
+
+window.cargarTicketDesdeSheets = (filteredIndex) => {
+  const q = document.getElementById('searchSheetsTicket').value.trim().toLowerCase();
+  const filtered = sheetsTicketsCache.filter(t => {
+    if (!q) return true;
+    return [t.numeroControl, t.empresaContratante, t.lugarTrabajo, t.observaciones, t.numeroContrato]
+      .some(v => String(v || '').toLowerCase().includes(q));
+  });
+  const t = filtered[filteredIndex];
+  if (!t) return;
+
+  populateForm({
+    ...t,
+    equipos: Array.isArray(t.equipos) ? t.equipos : [],
+    actividades: Array.isArray(t.actividades) ? t.actividades : [],
+    personal: Array.isArray(t.personal) ? t.personal : []
+  });
+
+  document.getElementById('ticketsSheetsModal').classList.remove('active');
+  showToast(`Ticket ${t.numeroControl || ''} cargado desde Google Sheets.`);
+};
 
 function populateForm(data) {
   document.getElementById('codigoFormato').value = data.codigoFormato || '';
