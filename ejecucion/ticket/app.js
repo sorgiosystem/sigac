@@ -31,6 +31,24 @@
   const toastContainer = document.getElementById('toastContainer');
   const btnGuardar = document.getElementById('btnGuardar');
 
+  function renderizarTopbar() {
+  const usuario = obtenerUsuarioSesion();
+  const elNombre = document.getElementById("topbar-nombre");
+  const elRol = document.getElementById("topbar-rol");
+  const btnAccion = document.getElementById("btn-topbar-action");
+
+  if (!usuario) {
+    elRol.textContent = "SIN SESIÓN";
+    elNombre.textContent = "Usuario no identificado";
+    btnAccion.textContent = "Iniciar Sesión";
+    return;
+  }
+
+  elRol.textContent = usuario.rol.toUpperCase();
+  elNombre.textContent = usuario.nombre;
+  btnAccion.textContent = "Cerrar Sesión";
+}
+
   // Campos del contrato que SE CONSERVAN al presionar "+"
   const CONTRACT_FIELD_IDS = ['ods', 'contrato', 'contratante'];
 
