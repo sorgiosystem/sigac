@@ -236,6 +236,23 @@ function getTodayFormatted() {
   });
 }
 
+function formatReportDate(rec = {}) {
+  if (rec.fechaFormato) return String(rec.fechaFormato).trim();
+  if (rec.fechaInicio) {
+    const str = String(rec.fechaInicio).trim();
+    const match = str.match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if (match) return `${match[3]}/${match[2]}/${match[1]}`;
+    return str;
+  }
+  if (rec.fechaCulminacion) {
+    const str = String(rec.fechaCulminacion).trim();
+    const match = str.match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if (match) return `${match[3]}/${match[2]}/${match[1]}`;
+    return str;
+  }
+  return rec.savedAt || 'Sin fecha';
+}
+
 function mapTicketToForm(t = {}) {
   const equiposMapped = [];
   if (t.placaChuto || t.numeroUnidad) {
@@ -740,26 +757,33 @@ function renderHistory() {
     list.innerHTML = '<p style="color:#64748B; text-align:center; padding:20px;">No hay reportes guardados todavía.</p>';
     return;
   }
-  list.innerHTML = historyRecords.map(r => `
-    <div class="history-item">
-      <div class="history-item-info">
-        <strong>${escapeAttr(r.numeroControl || 'Sin N° Control')} — ${escapeAttr(r.empresaContratante || 'Sin empresa')}</strong>
-        <span>${escapeAttr(r.savedAt || '')} • ${escapeAttr(r.lugarTrabajo || '')} • Total: ${Number(r.totalHoras) || 0} hrs</span>
+  list.innerHTML = historyRecords.map(r => {
+    const fechaReporte = formatReportDate(r);
+    return `
+      <div class="history-item">
+        <div class="history-item-info">
+          <strong>${escapeAttr(r.numeroControl || 'Sin N° Control')} — ${escapeAttr(r.empresaContratante || 'Sin empresa')}</strong>
+          <span>Fecha reporte: ${escapeAttr(fechaReporte)} • ${escapeAttr(r.lugarTrabajo || '')} • Total: ${Number(r.totalHoras) || 0} hrs</span>
+        </div>
+        <div class="history-item-actions">
+          <button type="button" class="btn btn-outline" onclick="loadRecord(${r.id})">Cargar</button>
+          <button type="button" class="btn btn-danger-outline" onclick="deleteRecord(${r.id})">Eliminar</button>
+        </div>
       </div>
-      <div class="history-item-actions">
-        <button type="button" class="btn btn-outline" onclick="loadRecord(${r.id})">Cargar</button>
-        <button type="button" class="btn btn-danger-outline" onclick="deleteRecord(${r.id})">Eliminar</button>
-      </div>
-    </div>
-  `).join('');
+    `;
+  }).join('');
 }
 
 window.loadRecord = (id) => {
   const rec = historyRecords.find(r => r.id === id);
   if (!rec) return;
-  populateForm(rec);
+  const fechaReporte = formatReportDate(rec);
+  populateForm({
+    ...rec,
+    fechaFormato: rec.fechaFormato || (rec.fechaInicio ? fechaReporte : '')
+  });
   setModalOpen(document.getElementById('historyModal'), false);
-  showToast(`Reporte ${rec.numeroControl || ''} cargado.`);
+  showToast(`Reporte ${rec.numeroControl || ''} (${fechaReporte}) cargado.`);
 };
 
 window.deleteRecord = (id) => {
