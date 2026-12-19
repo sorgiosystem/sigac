@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>SIGAC — Reporte Diario de Servicio</title>
+  <title>Reporte Diario de Servicio</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -27,7 +27,6 @@
             <span id="gsStatusText">Sistema en línea</span>
           </div>
           <h1 class="app-title">REPORTE DIARIO DE SERVICIO</h1>
-         
         </div>
       </div>
 
@@ -52,7 +51,6 @@
     <section class="toolbar-card no-print">
       <div class="toolbar-info">
         <h2 class="toolbar-title">Control de Jornada y Equipos</h2>
-       
       </div>
       <div class="toolbar-buttons">
         <button type="button" class="btn btn-outline" id="btnLoadExcelData">Recargar Excel (245)</button>
@@ -437,12 +435,15 @@
     <div class="modal-content">
       <div class="modal-header">
         <div>
-          <h3>Reportes Guardados Localmente</h3>
-          <p>Seleccione un reporte para cargarlo o eliminarlo</p>
+          <h3>Historial de Reportes</h3>
+          <p>Consulte en Google Sheets (con respaldo local) y seleccione un reporte para cargarlo</p>
         </div>
         <button type="button" class="btn-close" id="btnCloseHistory" aria-label="Cerrar">&times;</button>
       </div>
-      <div class="modal-body" id="historyList"></div>
+      <div class="modal-body">
+        <input type="search" id="searchHistory" class="search-input" style="width:100%; margin-bottom:12px;" placeholder="Buscar por N° control, empresa, fecha o lugar..." />
+        <div id="historyList" style="display:flex; flex-direction:column; gap:10px;"></div>
+      </div>
     </div>
   </div>
 
@@ -451,7 +452,7 @@
     <div class="modal-content">
       <div class="modal-header">
         <div>
-          <h3>Tickets Guardados en Google Sheets</h3>
+          <h3>Tickets Guardados en la Base de Datos</h3>
           <p>Formulario limpio. Busque un ticket registrado en la hoja o cierre para crear uno desde cero.</p>
         </div>
         <button type="button" class="btn-close" id="btnCloseTicketsSheets" aria-label="Cerrar">&times;</button>
