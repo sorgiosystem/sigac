@@ -821,4 +821,3 @@ function showToast(msg) {
   container.appendChild(toast);
   setTimeout(() => toast.remove(), 3200);
 }
-```[cite: 1]
