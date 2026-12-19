@@ -1,0 +1,428 @@
+const STORAGE_KEY = 'sigac_reporte_servicio_history';
+const SHEETS_URL_KEY = 'sigac_reporte_servicio_sheets_url';
+
+// Datos extraídos directamente de "reporte diario de servicio.xlsx" (Hoja FORMATO 245)
+const DEFAULT_EXCEL_DATA = {
+  codigoFormato: 'IAZ-MSA3-FOR-__-__-___',
+  revision: '00',
+  fechaFormato: '01/11/2027',
+  numeroControl: 'Nº 0245',
+  empresaContratante: 'HAXCON INTERNATIONAL',
+  numeroContrato: 'HAXCON-MSA-3/MO-EQ-26',
+  numeroODS: 'HAXCON-MSA-3/MO-EQ-26/1',
+  numeroODT: '',
+  lugarTrabajo: 'ESTACION O-16',
+  dptoSolicitante: 'LOGISTICA OPERACIONAL',
+  personaSolicitante: 'YENNY MACHUCA',
+  telefonoContacto: '',
+  fechaInicio: '2026-12-10',
+  fechaCulminacion: '2026-12-11',
+  horaSalidaPatio: '',
+  horaLlegadaLocacion: '',
+  horaSalidaLocacion: '',
+  horaLlegadaPatio: '',
+  horasOperativas: 12,
+  horasEspera: 0,
+  horasFueraServicio: 0,
+  numViajes: 2,
+  volumenBbl: '',
+  sitioCarga: 'PCO',
+  sitioDescarga: 'J-20/O-16',
+  novedadParada: 'Sin novedad',
+  charlaSiaho: 'Sí',
+  incidenteSiaho: 'No',
+  observaciones: 'TICKET DE SERVICIO Nº 050',
+  equipos: [
+    { descripcion: 'CHUTO', unidad: '67', placa: 'A62CG5A', observacion: '' },
+    { descripcion: 'VACUUM', unidad: '', placa: 'A01CO2S', observacion: '' }
+  ],
+  actividades: [
+    { desde: '19:00', hasta: '', actividad: 'EQUIPOS POSICIONADOS EN LA ESTACIÓN DE FLUJO O-16' },
+    { desde: '', hasta: '', actividad: 'SE REALIZÓ CHARLA PRE-OPERACIONAL ENTRE EL PERSONAL INVOLUCRADOS EN LAS OPERACIONES' },
+    { desde: '', hasta: '', actividad: 'INICIO DE OPERACIONES DE SUCCION Y DESCARGA EN PCO - J-20' },
+    { desde: '', hasta: '07:00', actividad: 'SE FINALIZÓ OPERACIONES DE ACHIQUE POR PARTE DE LA GUARDIA NOCTURNA/ CAMBIO DE GUARDIA EN SITIO.' }
+  ],
+  personal: [
+    { nombre: 'ALEJANDRO CEDEÑO', cedula: '13335221', cargo: 'CHOFER/OPERADOR', horas: 12 },
+    { nombre: 'KELWIN ORTIZ', cedula: '26896550', cargo: 'AYUDANTE', horas: 12 }
+  ]
+};
+
+let equipos = [];
+let actividades = [];
+let personal = [];
+let historyRecords = [];
+
+document.addEventListener('DOMContentLoaded', () => {
+  loadHistoryFromStorage();
+  loadSavedSheetsUrl();
+  populateForm(DEFAULT_EXCEL_DATA);
+  bindEvents();
+});
+
+function bindEvents() {
+  document.getElementById('btnAddEquipo').addEventListener('click', () => {
+    equipos.push({ descripcion: '', unidad: '', placa: '', observacion: '' });
+    renderEquipos();
+    updateSummary();
+  });
+  document.getElementById('btnAddActividad').addEventListener('click', () => {
+    actividades.push({ desde: '', hasta: '', actividad: '' });
+    renderActividades();
+  });
+  document.getElementById('btnAddPersonal').addEventListener('click', () => {
+    personal.push({ nombre: '', cedula: '', cargo: '', horas: 0 });
+    renderPersonal();
+    updateSummary();
+  });
+
+  ['horasOperativas', 'horasEspera', 'horasFueraServicio', 'numViajes', 'sitioCarga', 'sitioDescarga', 'numeroControl'].forEach(id => {
+    document.getElementById(id).addEventListener('input', updateSummary);
+  });
+
+  document.getElementById('btnLoadExcelData').addEventListener('click', () => {
+    populateForm(DEFAULT_EXCEL_DATA);
+    showToast('Datos originales de FORMATO (245) recargados.');
+  });
+  document.getElementById('btnExportCSV').addEventListener('click', exportCSV);
+  document.getElementById('btnPrint').addEventListener('click', () => window.print());
+  document.getElementById('btnClearAll').addEventListener('click', clearAll);
+  document.getElementById('btnSaveLocal').addEventListener('click', saveLocalRecord);
+  document.getElementById('btnSaveSheets').addEventListener('click', sendToGoogleSheets);
+
+  // Modales
+  const historyModal = document.getElementById('historyModal');
+  const sheetsModal = document.getElementById('sheetsModal');
+
+  document.getElementById('btnOpenHistory').addEventListener('click', () => {
+    renderHistory();
+    historyModal.classList.add('active');
+  });
+  document.getElementById('btnCloseHistory').addEventListener('click', () => historyModal.classList.remove('active'));
+  historyModal.addEventListener('click', e => { if (e.target === historyModal) historyModal.classList.remove('active'); });
+
+  document.getElementById('btnOpenSheetsConfig').addEventListener('click', () => sheetsModal.classList.add('active'));
+  document.getElementById('btnCloseSheets').addEventListener('click', () => sheetsModal.classList.remove('active'));
+  sheetsModal.addEventListener('click', e => { if (e.target === sheetsModal) sheetsModal.classList.remove('active'); });
+
+  document.getElementById('btnSaveSheetsUrl').addEventListener('click', saveSheetsUrl);
+  document.getElementById('btnTestSheets').addEventListener('click', testSheetsConnection);
+}
+
+function populateForm(data) {
+  document.getElementById('codigoFormato').value = data.codigoFormato || '';
+  document.getElementById('revision').value = data.revision || '';
+  document.getElementById('fechaFormato').value = data.fechaFormato || '';
+  document.getElementById('numeroControl').value = data.numeroControl || '';
+  document.getElementById('empresaContratante').value = data.empresaContratante || '';
+  document.getElementById('numeroContrato').value = data.numeroContrato || '';
+  document.getElementById('numeroODS').value = data.numeroODS || '';
+  document.getElementById('numeroODT').value = data.numeroODT || '';
+  document.getElementById('lugarTrabajo').value = data.lugarTrabajo || '';
+  document.getElementById('dptoSolicitante').value = data.dptoSolicitante || '';
+  document.getElementById('personaSolicitante').value = data.personaSolicitante || '';
+  document.getElementById('telefonoContacto').value = data.telefonoContacto || '';
+  document.getElementById('fechaInicio').value = data.fechaInicio || '';
+  document.getElementById('fechaCulminacion').value = data.fechaCulminacion || '';
+  document.getElementById('horaSalidaPatio').value = data.horaSalidaPatio || '';
+  document.getElementById('horaLlegadaLocacion').value = data.horaLlegadaLocacion || '';
+  document.getElementById('horaSalidaLocacion').value = data.horaSalidaLocacion || '';
+  document.getElementById('horaLlegadaPatio').value = data.horaLlegadaPatio || '';
+  document.getElementById('horasOperativas').value = data.horasOperativas ?? 0;
+  document.getElementById('horasEspera').value = data.horasEspera ?? 0;
+  document.getElementById('horasFueraServicio').value = data.horasFueraServicio ?? 0;
+  document.getElementById('numViajes').value = data.numViajes ?? 0;
+  document.getElementById('volumenBbl').value = data.volumenBbl || '';
+  document.getElementById('sitioCarga').value = data.sitioCarga || '';
+  document.getElementById('sitioDescarga').value = data.sitioDescarga || '';
+  document.getElementById('novedadParada').value = data.novedadParada || 'Sin novedad';
+  document.getElementById('charlaSiaho').value = data.charlaSiaho || 'Sí';
+  document.getElementById('incidenteSiaho').value = data.incidenteSiaho || 'No';
+  document.getElementById('observacionesGenerales').value = data.observaciones || '';
+
+  equipos = JSON.parse(JSON.stringify(data.equipos || []));
+  actividades = JSON.parse(JSON.stringify(data.actividades || []));
+  personal = JSON.parse(JSON.stringify(data.personal || []));
+
+  renderEquipos();
+  renderActividades();
+  renderPersonal();
+  updateSummary();
+}
+
+function renderEquipos() {
+  const tbody = document.getElementById('equiposBody');
+  tbody.innerHTML = equipos.map((eq, i) => `
+    <tr>
+      <td class="row-num">${i + 1}</td>
+      <td><input type="text" value="${escapeAttr(eq.descripcion)}" data-eq="${i}" data-field="descripcion" placeholder="Ej. CHUTO / VACUUM" /></td>
+      <td><input type="text" value="${escapeAttr(eq.unidad)}" data-eq="${i}" data-field="unidad" placeholder="N° unidad" /></td>
+      <td><input type="text" value="${escapeAttr(eq.placa)}" data-eq="${i}" data-field="placa" placeholder="Placa o serial" /></td>
+      <td><input type="text" value="${escapeAttr(eq.observacion)}" data-eq="${i}" data-field="observacion" placeholder="Nota opcional" /></td>
+      <td class="text-right no-print">
+        <button type="button" class="btn-delete-row" onclick="removeEquipo(${i})" title="Eliminar">✕</button>
+      </td>
+    </tr>
+  `).join('');
+
+  tbody.querySelectorAll('input').forEach(inp => {
+    inp.addEventListener('input', e => {
+      equipos[e.target.dataset.eq][e.target.dataset.field] = e.target.value;
+    });
+  });
+}
+
+function renderActividades() {
+  const tbody = document.getElementById('actividadesBody');
+  tbody.innerHTML = actividades.map((act, i) => `
+    <tr>
+      <td class="row-num">${i + 1}</td>
+      <td><input type="time" value="${escapeAttr(act.desde)}" data-act="${i}" data-field="desde" /></td>
+      <td><input type="time" value="${escapeAttr(act.hasta)}" data-act="${i}" data-field="hasta" /></td>
+      <td><input type="text" value="${escapeAttr(act.actividad)}" data-act="${i}" data-field="actividad" placeholder="Describa la actividad..." /></td>
+      <td class="text-right no-print">
+        <button type="button" class="btn-delete-row" onclick="removeActividad(${i})" title="Eliminar">✕</button>
+      </td>
+    </tr>
+  `).join('');
+
+  tbody.querySelectorAll('input').forEach(inp => {
+    inp.addEventListener('input', e => {
+      actividades[e.target.dataset.act][e.target.dataset.field] = e.target.value;
+    });
+  });
+}
+
+function renderPersonal() {
+  const tbody = document.getElementById('personalBody');
+  tbody.innerHTML = personal.map((p, i) => `
+    <tr>
+      <td class="row-num">${i + 1}</td>
+      <td><input type="text" value="${escapeAttr(p.nombre)}" data-per="${i}" data-field="nombre" placeholder="Nombre y apellido" /></td>
+      <td><input type="text" value="${escapeAttr(p.cedula)}" data-per="${i}" data-field="cedula" placeholder="Cédula" /></td>
+      <td><input type="text" value="${escapeAttr(p.cargo)}" data-per="${i}" data-field="cargo" placeholder="Cargo" /></td>
+      <td><input type="number" step="0.5" min="0" value="${p.horas}" data-per="${i}" data-field="horas" style="text-align:right; font-weight:700;" /></td>
+      <td class="text-right no-print">
+        <button type="button" class="btn-delete-row" onclick="removePersonal(${i})" title="Eliminar">✕</button>
+      </td>
+    </tr>
+  `).join('');
+
+  tbody.querySelectorAll('input').forEach(inp => {
+    inp.addEventListener('input', e => {
+      const val = e.target.dataset.field === 'horas' ? (parseFloat(e.target.value) || 0) : e.target.value;
+      personal[e.target.dataset.per][e.target.dataset.field] = val;
+      updateSummary();
+    });
+  });
+}
+
+window.removeEquipo = (i) => { equipos.splice(i, 1); renderEquipos(); updateSummary(); };
+window.removeActividad = (i) => { actividades.splice(i, 1); renderActividades(); };
+window.removePersonal = (i) => { personal.splice(i, 1); renderPersonal(); updateSummary(); };
+
+function updateSummary() {
+  const op = parseFloat(document.getElementById('horasOperativas').value) || 0;
+  const esp = parseFloat(document.getElementById('horasEspera').value) || 0;
+  const fs = parseFloat(document.getElementById('horasFueraServicio').value) || 0;
+  const totalHoras = op + esp + fs;
+  const viajes = document.getElementById('numViajes').value || 0;
+  const carga = document.getElementById('sitioCarga').value || '—';
+  const descarga = document.getElementById('sitioDescarga').value || '—';
+  const horasHombre = personal.reduce((acc, p) => acc + (Number(p.horas) || 0), 0);
+
+  document.getElementById('headerControl').textContent = (document.getElementById('numeroControl').value || '0245').replace(/Nº\s*/i, '');
+  document.getElementById('kpiOperativas').textContent = op;
+  document.getElementById('kpiTotalHoras').textContent = totalHoras;
+  document.getElementById('kpiViajes').textContent = viajes;
+  document.getElementById('kpiRuta').textContent = `${carga} → ${descarga}`;
+  document.getElementById('sumEquipos').textContent = equipos.length;
+  document.getElementById('sumHorasHombre').textContent = `${horasHombre} hrs`;
+  document.getElementById('grandTotalHoras').textContent = `${totalHoras} hrs`;
+}
+
+function collectPayload() {
+  return {
+    timestamp: new Date().toISOString(),
+    codigoFormato: document.getElementById('codigoFormato').value,
+    revision: document.getElementById('revision').value,
+    fechaFormato: document.getElementById('fechaFormato').value,
+    numeroControl: document.getElementById('numeroControl').value,
+    empresaContratante: document.getElementById('empresaContratante').value,
+    numeroContrato: document.getElementById('numeroContrato').value,
+    numeroODS: document.getElementById('numeroODS').value,
+    numeroODT: document.getElementById('numeroODT').value,
+    lugarTrabajo: document.getElementById('lugarTrabajo').value,
+    dptoSolicitante: document.getElementById('dptoSolicitante').value,
+    personaSolicitante: document.getElementById('personaSolicitante').value,
+    telefonoContacto: document.getElementById('telefonoContacto').value,
+    fechaInicio: document.getElementById('fechaInicio').value,
+    fechaCulminacion: document.getElementById('fechaCulminacion').value,
+    horasOperativas: Number(document.getElementById('horasOperativas').value) || 0,
+    horasEspera: Number(document.getElementById('horasEspera').value) || 0,
+    horasFueraServicio: Number(document.getElementById('horasFueraServicio').value) || 0,
+    totalHoras: (Number(document.getElementById('horasOperativas').value) || 0) + (Number(document.getElementById('horasEspera').value) || 0) + (Number(document.getElementById('horasFueraServicio').value) || 0),
+    numViajes: Number(document.getElementById('numViajes').value) || 0,
+    volumenBbl: document.getElementById('volumenBbl').value,
+    sitioCarga: document.getElementById('sitioCarga').value,
+    sitioDescarga: document.getElementById('sitioDescarga').value,
+    novedadParada: document.getElementById('novedadParada').value,
+    charlaSiaho: document.getElementById('charlaSiaho').value,
+    incidenteSiaho: document.getElementById('incidenteSiaho').value,
+    observaciones: document.getElementById('observacionesGenerales').value,
+    equipos,
+    actividades,
+    personal
+  };
+}
+
+// --- CONEXIÓN GOOGLE SHEETS ---
+function loadSavedSheetsUrl() {
+  const url = localStorage.getItem(SHEETS_URL_KEY) || '';
+  document.getElementById('sheetsUrlInput').value = url;
+  updateSheetsBadge(Boolean(url));
+}
+
+function saveSheetsUrl() {
+  const url = document.getElementById('sheetsUrlInput').value.trim();
+  localStorage.setItem(SHEETS_URL_KEY, url);
+  updateSheetsBadge(Boolean(url));
+  document.getElementById('sheetsModal').classList.remove('active');
+  showToast(url ? 'URL de Google Sheets guardada.' : 'URL eliminada.');
+}
+
+function updateSheetsBadge(connected) {
+  const text = document.getElementById('gsStatusText');
+  text.textContent = connected ? 'Google Sheets conectado' : 'Sin conectar a Sheets';
+}
+
+async function testSheetsConnection() {
+  const url = document.getElementById('sheetsUrlInput').value.trim();
+  if (!url) return showToast('Ingrese primero una URL de Apps Script.');
+  try {
+    await fetch(url, { method: 'GET', mode: 'no-cors' });
+    showToast('Solicitud de prueba enviada correctamente.');
+  } catch (err) {
+    showToast('Error al conectar con la URL.');
+  }
+}
+
+async function sendToGoogleSheets() {
+  const url = localStorage.getItem(SHEETS_URL_KEY) || '';
+  if (!url) {
+    document.getElementById('sheetsModal').classList.add('active');
+    return showToast('Configure la URL de Google Sheets antes de guardar.');
+  }
+
+  const btn = document.getElementById('btnSaveSheets');
+  btn.disabled = true;
+  btn.textContent = 'ENVIANDO...';
+
+  try {
+    const payload = collectPayload();
+    await fetch(url, {
+      method: 'POST',
+      mode: 'no-cors',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+    saveLocalRecord(true);
+    showToast(`Reporte ${payload.numeroControl} enviado a Google Sheets.`);
+  } catch (err) {
+    showToast('No se pudo enviar a Google Sheets.');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'GUARDAR EN GOOGLE SHEETS';
+  }
+}
+
+// --- HISTORIAL LOCAL Y CSV ---
+function saveLocalRecord(silent = false) {
+  const payload = collectPayload();
+  payload.id = Date.now();
+  payload.savedAt = new Date().toLocaleString('es-VE');
+  historyRecords.unshift(payload);
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(historyRecords));
+  document.getElementById('historyCount').textContent = historyRecords.length;
+  if (!silent) showToast(`Reporte ${payload.numeroControl} guardado en historial local.`);
+}
+
+function loadHistoryFromStorage() {
+  try {
+    historyRecords = JSON.parse(localStorage.getItem(STORAGE_KEY)) || [];
+  } catch {
+    historyRecords = [];
+  }
+  document.getElementById('historyCount').textContent = historyRecords.length;
+}
+
+function renderHistory() {
+  const list = document.getElementById('historyList');
+  if (!historyRecords.length) {
+    list.innerHTML = '<p style="color:#64748B; text-align:center; padding:20px;">No hay reportes guardados todavía.</p>';
+    return;
+  }
+  list.innerHTML = historyRecords.map(r => `
+    <div class="history-item">
+      <div class="history-item-info">
+        <strong>${escapeAttr(r.numeroControl)} — ${escapeAttr(r.empresaContratante || 'Sin empresa')}</strong>
+        <span>${r.savedAt} • ${r.lugarTrabajo || ''} • Total: ${r.totalHoras} hrs</span>
+      </div>
+      <div class="history-item-actions">
+        <button type="button" class="btn btn-outline" onclick="loadRecord(${r.id})">Cargar</button>
+        <button type="button" class="btn btn-danger-outline" onclick="deleteRecord(${r.id})">Eliminar</button>
+      </div>
+    </div>
+  `).join('');
+}
+
+window.loadRecord = (id) => {
+  const rec = historyRecords.find(r => r.id === id);
+  if (!rec) return;
+  populateForm(rec);
+  document.getElementById('historyModal').classList.remove('active');
+  showToast(`Reporte ${rec.numeroControl} cargado.`);
+};
+
+window.deleteRecord = (id) => {
+  if (!confirm('¿Eliminar este reporte del historial?')) return;
+  historyRecords = historyRecords.filter(r => r.id !== id);
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(historyRecords));
+  document.getElementById('historyCount').textContent = historyRecords.length;
+  renderHistory();
+};
+
+function clearAll() {
+  if (!confirm('¿Desea limpiar todos los campos del reporte?')) return;
+  populateForm({ equipos: [], actividades: [], personal: [], horasOperativas: 0, horasEspera: 0, horasFueraServicio: 0, numViajes: 0 });
+  showToast('Formulario reiniciado.');
+}
+
+function exportCSV() {
+  const p = collectPayload();
+  const headers = ['N° Control', 'Empresa', 'Contrato', 'ODS', 'Lugar', 'Inicio', 'Culminación', 'Horas Op', 'Viajes', 'Carga', 'Descarga', 'Equipos', 'Personal', 'Observaciones'];
+  const eqText = p.equipos.map(e => `${e.descripcion} (${e.unidad || '-'} / ${e.placa || '-'})`).join('; ');
+  const perText = p.personal.map(x => `${x.nombre} (${x.cedula} - ${x.horas}h)`).join('; ');
+  const row = [p.numeroControl, p.empresaContratante, p.numeroContrato, p.numeroODS, p.lugarTrabajo, p.fechaInicio, p.fechaCulminacion, p.horasOperativas, p.numViajes, p.sitioCarga, p.sitioDescarga, eqText, perText, p.observaciones]
+    .map(v => `"${String(v || '').replace(/"/g, '""')}"`).join(',');
+
+  const blob = new Blob([headers.join(',') + '\n' + row], { type: 'text/csv;charset=utf-8;' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `reporte_servicio_${p.numeroControl || 'borrador'}.csv`;
+  a.click();
+  showToast('CSV exportado.');
+}
+
+function escapeAttr(str) {
+  return String(str || '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
+function showToast(msg) {
+  const container = document.getElementById('toastContainer');
+  const toast = document.createElement('div');
+  toast.className = 'toast';
+  toast.textContent = msg;
+  container.appendChild(toast);
+  setTimeout(() => toast.remove(), 3200);
+}
