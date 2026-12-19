@@ -1,5 +1,7 @@
 const STORAGE_KEY = 'sigac_reporte_servicio_history';
 const SHEETS_URL_KEY = 'sigac_reporte_servicio_sheets_url';
+const TICKETS_SHEETS_URL_KEY = 'sigac_reporte_servicio_tickets_sheets_url';
+const DEFAULT_TICKETS_SHEETS_URL = 'https://script.google.com/macros/s/AKfycbwm1WOUHZIIw2L9oc6vR92hy5lfSB9Qm-J7s6287fgu1QhvfNKCw5aysKU9PlvManBSkA/exec';
 
 // Datos extraídos directamente de "reporte diario de servicio.xlsx" (Hoja FORMATO 245)
 const DEFAULT_EXCEL_DATA = {
@@ -123,7 +125,7 @@ function bindEvents() {
   document.getElementById('btnSaveSheetsUrl').addEventListener('click', saveSheetsUrl);
   document.getElementById('btnTestSheets').addEventListener('click', testSheetsConnection);
 
-  // Delegación para cargar tickets desde Sheets sin depender de índices filtrados
+  // Delegación para cargar tickets desde la otra hoja de Sheets
   document.getElementById('sheetsTicketsList').addEventListener('click', e => {
     const btn = e.target.closest('[data-sheet-index]');
     if (!btn) return;
@@ -147,6 +149,14 @@ function bindEvents() {
       [historyModal, sheetsModal, ticketsSheetsModal].forEach(m => setModalOpen(m, false));
     }
   });
+}
+
+function getTicketsSheetsUrl() {
+  return (
+    localStorage.getItem(TICKETS_SHEETS_URL_KEY) ||
+    DEFAULT_TICKETS_SHEETS_URL ||
+    ''
+  ).trim();
 }
 
 function crearNuevoReporte() {
@@ -192,12 +202,12 @@ function crearNuevoReporte() {
 
 async function fetchTicketsFromSheets() {
   const list = document.getElementById('sheetsTicketsList');
-  const url = (localStorage.getItem(SHEETS_URL_KEY) || '').trim();
+  const url = getTicketsSheetsUrl();
 
   if (!url) {
     list.innerHTML = `
       <div style="text-align:center; padding:20px; color:#64748B;">
-        <p style="margin-bottom:10px;">Aún no has configurado la URL de Google Sheets.</p>
+        <p style="margin-bottom:10px;">Aún no has configurado la URL de la hoja de tickets en Google Sheets.</p>
         <button type="button" class="btn btn-primary" id="btnOpenSheetsFromEmpty">
           Configurar Google Sheets
         </button>
@@ -210,7 +220,7 @@ async function fetchTicketsFromSheets() {
     return;
   }
 
-  list.innerHTML = '<p style="color:#64748B; text-align:center; padding:20px;">Buscando tickets en Google Sheets...</p>';
+  list.innerHTML = '<p style="color:#64748B; text-align:center; padding:20px;">Buscando tickets en la otra hoja de Google Sheets...</p>';
 
   try {
     const res = await fetch(url, { cache: 'no-store' });
@@ -219,7 +229,7 @@ async function fetchTicketsFromSheets() {
     sheetsTicketsCache = Array.isArray(json.tickets) ? json.tickets : [];
     renderSheetsTickets();
   } catch (err) {
-    list.innerHTML = '<p style="color:#DC2626; text-align:center; padding:20px;">No se pudo leer los tickets de Google Sheets. Verifica que Code.gs esté publicado con acceso para "Cualquier persona".</p>';
+    list.innerHTML = '<p style="color:#DC2626; text-align:center; padding:20px;">No se pudo leer los tickets de Google Sheets. Verifica que el Web App de tickets esté publicado con acceso para "Cualquier persona".</p>';
   }
 }
 
@@ -440,16 +450,26 @@ function collectPayload() {
 // --- CONEXIÓN GOOGLE SHEETS ---
 function loadSavedSheetsUrl() {
   const url = (localStorage.getItem(SHEETS_URL_KEY) || '').trim();
+  const ticketsUrl = getTicketsSheetsUrl();
   document.getElementById('sheetsUrlInput').value = url;
+  const ticketsInput = document.getElementById('ticketsSheetsUrlInput');
+  if (ticketsInput) ticketsInput.value = ticketsUrl;
   updateSheetsBadge(Boolean(url));
 }
 
 function saveSheetsUrl() {
   const url = document.getElementById('sheetsUrlInput').value.trim();
   localStorage.setItem(SHEETS_URL_KEY, url);
+
+  const ticketsInput = document.getElementById('ticketsSheetsUrlInput');
+  if (ticketsInput) {
+    const ticketsUrl = ticketsInput.value.trim();
+    localStorage.setItem(TICKETS_SHEETS_URL_KEY, ticketsUrl);
+  }
+
   updateSheetsBadge(Boolean(url));
   setModalOpen(document.getElementById('sheetsModal'), false);
-  showToast(url ? 'URL de Google Sheets guardada.' : 'URL eliminada.');
+  showToast(url ? 'URLs de Google Sheets guardadas.' : 'URL principal eliminada.');
 }
 
 function updateSheetsBadge(connected) {
