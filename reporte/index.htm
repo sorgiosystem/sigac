@@ -446,6 +446,28 @@
     </div>
   </div>
 
+  <!-- Modal Tickets en Google Sheets -->
+  <div class="modal-overlay" id="ticketsSheetsModal" aria-hidden="true">
+    <div class="modal-content">
+      <div class="modal-header">
+        <div>
+          <h3>Tickets Guardados en Google Sheets</h3>
+          <p>Formulario limpio. Busque un ticket registrado en la hoja o cierre para crear uno desde cero.</p>
+        </div>
+        <button type="button" class="btn-close" id="btnCloseTicketsSheets" aria-label="Cerrar">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div style="display:flex; gap:8px; margin-bottom:12px;">
+          <input type="search" id="searchSheetsTicket" class="search-input" style="flex:1;" placeholder="Buscar por N° control, empresa, lugar u observación..." />
+          <button type="button" class="btn btn-outline" id="btnRefreshSheetsTickets">Actualizar</button>
+        </div>
+        <div id="sheetsTicketsList" style="display:flex; flex-direction:column; gap:10px;">
+          <p style="color:#64748B; text-align:center; padding:20px;">Presione "Crear Nuevo Reporte" para consultar los tickets...</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <div class="toast-container" id="toastContainer"></div>
 
   <script src="app.js"></script>
