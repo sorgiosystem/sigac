@@ -1,74 +1,90 @@
 (function () {
   'use strict';
-  const SESSION_KEY = "usuario_sesion";
-  const URL_LOGIN = "https://sorgiosystem.github.io/sigac/inicio";
+  const SESSION_KEY = 'usuario_sesion';
+  const URL_LOGIN = 'https://sorgiosystem.github.io/sigac/inicio';
   const STORAGE_KEY = 'sigac_inverazulca_fo_maz_3_001';
   const PENDING_KEY = 'sigac_inverazulca_pending_sync_v1';
   // URL de tu aplicación web de Google Apps Script
   const GOOGLE_SHEET_URL = 'https://script.google.com/macros/s/AKfycbwm1WOUHZIIw2L9oc6vR92hy5lfSB9Qm-J7s6287fgu1QhvfNKCw5aysKU9PlvManBSkA/exec';
 
   function leerSessionStorage() {
-  try {
-    const raw = sessionStorage.getItem(SESSION_KEY);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw);
-    if (!parsed || typeof parsed !== "object") return null;
+    try {
+      const raw = sessionStorage.getItem(SESSION_KEY);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      if (!parsed || typeof parsed !== 'object') return null;
 
-    return {
-      nombre: String(parsed.nombre || "Usuario").trim(),
-      rol: String(parsed.rol || "usuario").trim()
-    };
-  } catch (_) {
-    return null;
+      return {
+        nombre: String(parsed.nombre || 'Usuario').trim(),
+        rol: String(parsed.rol || 'usuario').trim()
+      };
+    } catch (_) {
+      return null;
+    }
   }
-}
 
-function guardarSessionStorage(usuario) {
-  try {
-    sessionStorage.setItem(SESSION_KEY, JSON.stringify(usuario));
-  } catch (_) {}
-}
+  function guardarSessionStorage(usuario) {
+    try {
+      sessionStorage.setItem(SESSION_KEY, JSON.stringify(usuario));
+    } catch (_) {}
+  }
 
-function limpiarQueryUrl() {
-  if (!window.history || typeof window.history.replaceState !== "function") return;
-  const cleanUrl = `${window.location.pathname}${window.location.hash}`;
-  window.history.replaceState({}, document.title, cleanUrl);
-}
+  function limpiarQueryUrl() {
+    if (!window.history || typeof window.history.replaceState !== 'function') return;
+    const cleanUrl = `${window.location.pathname}${window.location.hash}`;
+    window.history.replaceState({}, document.title, cleanUrl);
+  }
 
   function obtenerUsuarioSesion() {
-  const params = new URLSearchParams(window.location.search);
-  const nombreUrl = params.get("nombre");
-  const rolUrl = params.get("rol");
+    const params = new URLSearchParams(window.location.search);
+    const hasNombre = params.has('nombre');
+    const hasRol = params.has('rol');
 
-  if (nombreUrl !== null || rolUrl !== null) {
-    const datosUrl = {
-      nombre: String(nombreUrl || "Usuario").trim() || "Usuario",
-      rol: String(rolUrl || "usuario").trim() || "usuario"
-    };
-    guardarSessionStorage(datosUrl);
-    limpiarQueryUrl();
-    return datosUrl;
+    if (hasNombre || hasRol) {
+      const prev = leerSessionStorage();
+      const nombreRaw = (params.get('nombre') || '').trim();
+      const rolRaw = (params.get('rol') || '').trim();
+
+      const datosUrl = {
+        nombre: nombreRaw || prev?.nombre || 'Usuario',
+        rol: rolRaw || prev?.rol || 'usuario'
+      };
+      guardarSessionStorage(datosUrl);
+      limpiarQueryUrl();
+      return datosUrl;
+    }
+
+    return leerSessionStorage();
   }
 
-  return leerSessionStorage();
-}
+  function obtenerUsuarioActual() {
+    return obtenerUsuarioSesion() || leerSessionStorage() || { nombre: 'Sin sesión', rol: 'sin sesión' };
+  }
+
   function renderizarTopbar() {
-  const usuario = obtenerUsuarioSesion();
-  const elNombre = document.getElementById("topbar-nombre");
-  const elRol = document.getElementById("topbar-rol");
-  const btnAccion = document.getElementById("btn-topbar-action");
+    const usuario = obtenerUsuarioSesion();
+    const elNombre = document.getElementById('topbar-nombre');
+    const elRol = document.getElementById('topbar-rol');
+    const btnAccion = document.getElementById('btn-topbar-action');
 
-  if (!usuario) {
-    elRol.textContent = "SIN SESIÓN";
-    elNombre.textContent = "Usuario no identificado";
-    btnAccion.textContent = "Iniciar Sesión";
-    return;
+    if (elRol) {
+      elRol.textContent = usuario ? usuario.rol.toUpperCase() : 'SIN SESIÓN';
+    }
+    if (elNombre) {
+      elNombre.textContent = usuario ? usuario.nombre : 'Usuario no identificado';
+    }
+    if (btnAccion) {
+      btnAccion.textContent = usuario ? 'Cerrar Sesión' : 'Iniciar Sesión';
+    }
   }
 
-  elRol.textContent = usuario.rol.toUpperCase();
-  elNombre.textContent = usuario.nombre;
-  btnAccion.textContent = "Cerrar Sesión";
-}
+  document.getElementById('btn-topbar-action')?.addEventListener('click', () => {
+    try {
+      sessionStorage.removeItem(SESSION_KEY);
+    } catch (_) {}
+    window.location.href = URL_LOGIN;
+  });
+
   const form = document.getElementById('ticketForm');
   const currentDateEl = document.getElementById('current-date');
   const fechaInput = document.getElementById('fecha');
@@ -93,7 +109,7 @@ function limpiarQueryUrl() {
   const listaHistorial = document.getElementById('listaHistorial');
   const toastContainer = document.getElementById('toastContainer');
   const btnGuardar = document.getElementById('btnGuardar');
-  
+
   // Campos del contrato que SE CONSERVAN al presionar "+"
   const CONTRACT_FIELD_IDS = ['ods', 'contrato', 'contratante'];
 
@@ -402,9 +418,12 @@ function limpiarQueryUrl() {
   function obtenerDatosFormulario() {
     const fluidos = Array.from(document.querySelectorAll('input[name="fluido"]:checked')).map((el) => el.value);
     const idUnico = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+    const sesionActual = obtenerUsuarioActual();
     return {
       id: idUnico,
       guardadoEn: new Date().toLocaleString('es-VE'),
+      usuarioNombre: sesionActual.nombre,
+      usuarioRol: sesionActual.rol,
       numeroControl: (numeroControlInput?.value || '').trim() || '001',
       fecha: fechaInput?.value || '',
       ods: document.getElementById('ods')?.value || '',
@@ -781,6 +800,7 @@ function limpiarQueryUrl() {
   });
 
   // Inicialización
+  renderizarTopbar();
   setFechaHoy();
   syncFluidoOtroState();
   setControlLocked(true);
