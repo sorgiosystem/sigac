@@ -245,16 +245,42 @@ function normalizeTimeValue(val) {
 
 function normalizeDateValue(val) {
   if (!val) return '';
-  const str = String(val).trim();
-  if (/^\d{4}-\d{2}-\d{2}/.test(str)) return str.slice(0, 10);
-  const d = new Date(str);
-  if (!Number.isNaN(d.getTime())) {
-    const yyyy = d.getFullYear();
-    const mm = String(d.getMonth() + 1).padStart(2, '0');
-    const dd = String(d.getDate()).padStart(2, '0');
+  if (val instanceof Date && !Number.isNaN(val.getTime())) {
+    const yyyy = val.getFullYear();
+    const mm = String(val.getMonth() + 1).padStart(2, '0');
+    const dd = String(val.getDate()).padStart(2, '0');
     return `${yyyy}-${mm}-${dd}`;
   }
+  const str = String(val).trim();
+  if (/^\d{4}-\d{2}-\d{2}/.test(str)) return str.slice(0, 10);
+  const dmy = str.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$/);
+  if (dmy) {
+    return `${dmy[3]}-${dmy[2].padStart(2, '0')}-${dmy[1].padStart(2, '0')}`;
+  }
   return '';
+}
+
+function normalizeDisplayDate(val) {
+  if (!val) return '';
+  if (val instanceof Date && !Number.isNaN(val.getTime())) {
+    const dd = String(val.getDate()).padStart(2, '0');
+    const mm = String(val.getMonth() + 1).padStart(2, '0');
+    const yyyy = val.getFullYear();
+    return `${dd}/${mm}/${yyyy}`;
+  }
+
+  const str = String(val).trim();
+  const dmy = str.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$/);
+  if (dmy) {
+    return `${dmy[1].padStart(2, '0')}/${dmy[2].padStart(2, '0')}/${dmy[3]}`;
+  }
+
+  const ymd = str.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (ymd) {
+    return `${ymd[3]}/${ymd[2]}/${ymd[1]}`;
+  }
+
+  return str;
 }
 
 function getTodayFormatted() {
@@ -266,19 +292,9 @@ function getTodayFormatted() {
 }
 
 function formatReportDate(rec = {}) {
-  if (rec.fechaFormato) return String(rec.fechaFormato).trim();
-  if (rec.fechaInicio) {
-    const str = String(rec.fechaInicio).trim();
-    const match = str.match(/^(\d{4})-(\d{2})-(\d{2})/);
-    if (match) return `${match[3]}/${match[2]}/${match[1]}`;
-    return str;
-  }
-  if (rec.fechaCulminacion) {
-    const str = String(rec.fechaCulminacion).trim();
-    const match = str.match(/^(\d{4})-(\d{2})-(\d{2})/);
-    if (match) return `${match[3]}/${match[2]}/${match[1]}`;
-    return str;
-  }
+  if (rec.fechaFormato) return normalizeDisplayDate(rec.fechaFormato);
+  if (rec.fechaInicio) return normalizeDisplayDate(rec.fechaInicio);
+  if (rec.fechaCulminacion) return normalizeDisplayDate(rec.fechaCulminacion);
   return rec.savedAt || rec.timestamp || 'Sin fecha';
 }
 
@@ -309,7 +325,7 @@ function mapSheetHistoryRecord(row = {}, index = 0) {
     savedAt: row.savedAt || row.timestamp || '',
     codigoFormato: row.codigoFormato || '',
     revision: row.revision || '',
-    fechaFormato: row.fechaFormato ? String(row.fechaFormato).trim() : '',
+    fechaFormato: row.fechaFormato ? normalizeDisplayDate(row.fechaFormato) : '',
     numeroControl: String(row.numeroControl || row.control || '').trim(),
     empresaContratante: String(row.empresaContratante || row.contratante || '').trim(),
     numeroContrato: String(row.numeroContrato || row.contrato || '').trim(),
@@ -568,7 +584,7 @@ function renderSheetsTickets() {
 function populateForm(data) {
   document.getElementById('codigoFormato').value = data.codigoFormato || '';
   document.getElementById('revision').value = data.revision || '';
-  document.getElementById('fechaFormato').value = data.fechaFormato || '';
+  document.getElementById('fechaFormato').value = normalizeDisplayDate(data.fechaFormato || '');
   document.getElementById('numeroControl').value = data.numeroControl || '';
   document.getElementById('empresaContratante').value = data.empresaContratante || '';
   document.getElementById('numeroContrato').value = data.numeroContrato || '';
@@ -578,8 +594,8 @@ function populateForm(data) {
   document.getElementById('dptoSolicitante').value = data.dptoSolicitante || '';
   document.getElementById('personaSolicitante').value = data.personaSolicitante || '';
   document.getElementById('telefonoContacto').value = data.telefonoContacto || '';
-  document.getElementById('fechaInicio').value = data.fechaInicio || '';
-  document.getElementById('fechaCulminacion').value = data.fechaCulminacion || '';
+  document.getElementById('fechaInicio').value = normalizeDateValue(data.fechaInicio || '');
+  document.getElementById('fechaCulminacion').value = normalizeDateValue(data.fechaCulminacion || '');
   document.getElementById('horaSalidaPatio').value = data.horaSalidaPatio || '';
   document.getElementById('horaLlegadaLocacion').value = data.horaLlegadaLocacion || '';
   document.getElementById('horaSalidaLocacion').value = data.horaSalidaLocacion || '';
@@ -710,7 +726,7 @@ function collectPayload() {
     timestamp: new Date().toISOString(),
     codigoFormato: document.getElementById('codigoFormato').value,
     revision: document.getElementById('revision').value,
-    fechaFormato: document.getElementById('fechaFormato').value,
+    fechaFormato: normalizeDisplayDate(document.getElementById('fechaFormato').value),
     numeroControl: document.getElementById('numeroControl').value,
     empresaContratante: document.getElementById('empresaContratante').value,
     numeroContrato: document.getElementById('numeroContrato').value,
