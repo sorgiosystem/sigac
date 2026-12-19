@@ -41,7 +41,7 @@
         </div>
         <div class="brand-text">
           <h1>Sistema de Gestión y Administración de Contratos</h1>
-          <p>Módulo Técnico de Carga, Valuación y Registro de Presupuesto de Obra</p>
+          <p>Módulo Técnico de Consulta y Relación de Reportes Diarios</p>
         </div>
       </div>
 
@@ -68,17 +68,13 @@
     <!-- Barra de Herramientas Rápidas -->
     <section class="toolbar-card">
       <div class="toolbar-title">
-        <h2>Carga de Presupuesto Base de Obra</h2>
+        <h2>Control de Reportes Diarios de Obra</h2>
         <span class="badge-draft" id="budget-status-badge">Borrador Activo</span>
       </div>
       <div class="toolbar-buttons">
         <button type="button" class="btn btn-secondary" id="btn-load-sample">
           Cargar Obra de Ejemplo
         </button>
-        <button type="button" class="btn btn-secondary" id="btn-import-csv">
-          Importar CSV
-        </button>
-        <input type="file" id="csv-file-input" accept=".csv" hidden />
         <button type="button" class="btn btn-secondary" id="btn-export-csv">
           Exportar CSV
         </button>
@@ -98,7 +94,7 @@
           <span class="step-number">01</span>
           <div>
             <h3>Identificación del Contrato y Datos Generales de la Obra</h3>
-            <p>Complete las especificaciones administrativas y fiscales antes de registrar las partidas</p>
+            <p>Complete las especificaciones administrativas o seleccione un reporte de la tabla inferior</p>
           </div>
         </div>
       </div>
@@ -161,56 +157,52 @@
       </div>
     </section>
 
-    <!-- Tarjeta 2: Carga de Partidas COVENIN -->
+    <!-- Tarjeta 2: Relación de Reportes Diarios en Google Sheets -->
     <section class="card">
       <div class="card-header card-header-split">
         <div class="card-header-title">
           <span class="step-number">02</span>
           <div>
-            <h3>Relación de Partidas Presupuestarias</h3>
-            <p>Agregue las partidas con su código, descripción técnica, tipo, unidad, cantidad, veces_periodo, precio unitario, estado y observación</p>
+            <h3>Relación de Reportes Diarios Cargados en Sheets</h3>
+            <p>Listado sincronizado en tiempo real con Google Sheets con todos los reportes diarios registrados</p>
           </div>
         </div>
 
         <div class="table-controls">
           <div class="search-box">
-            <input type="text" id="search-partidas" placeholder="Filtrar código, descripción, tipo, estado..." />
+            <input type="text" id="search-reportes" placeholder="Filtrar código, empresa, ente, fecha..." />
           </div>
-          <button type="button" class="btn btn-primary" id="btn-add-row">
-            + Agregar Partida
+          <button type="button" class="btn btn-primary" id="btn-refresh-reportes">
+            ↻ Actualizar Reportes
           </button>
         </div>
       </div>
 
       <div class="table-wrapper">
-        <table class="budget-table" id="budget-table">
+        <table class="budget-table" id="reportes-table">
           <thead>
             <tr>
               <th class="col-item">N°</th>
-              <th class="col-code">Sección </th>
-              <th class="col-desc">Descripción de la Partida</th>
-              <th class="col-type">Tipo</th>
-              <th class="col-unit">Unidad</th>
-              <th class="col-qty text-right">Cantidad</th>
-              <th class="col-freq text-right">Periodo</th>
-              <th class="col-price text-right">Precio Unitario</th>
-              <th class="col-total text-right">Total Parcial</th>
-              <th class="col-status">estado</th>
-              <th class="col-obs">observacion</th>
+              <th class="col-code">Código / Expediente</th>
+              <th>Fecha Reporte</th>
+              <th class="col-desc">Objeto / Descripción de Obra</th>
+              <th>Empresa Contratista</th>
+              <th>Ente Contratante</th>
+              <th class="text-center">Plazo (Días)</th>
+              <th class="text-center">Partidas</th>
+              <th class="col-total text-right">Monto Total</th>
               <th class="col-actions text-center no-print">Acciones</th>
             </tr>
           </thead>
-          <tbody id="partidas-tbody">
-            <!-- Filas generadas dinámicamente por app.js -->
+          <tbody id="reportes-tbody">
+            <!-- Filas generadas dinámicamente desde Google Sheets por app.js -->
           </tbody>
         </table>
       </div>
 
       <div class="table-footer-bar no-print">
-        <button type="button" class="btn btn-outline-primary" id="btn-add-row-bottom">
-          + Añadir nueva línea de partida
-        </button>
-        <span class="hint-text">Tip: Use Tab para desplazarse entre celdas o importe un archivo CSV con encabezados o columnas de partida.</span>
+        <span class="hint-text" id="reportes-footer-info">Mostrando 0 reportes diarios sincronizados.</span>
+        <span class="hint-text">Haga clic en <strong>Cargar</strong> para visualizar los datos del reporte en el formulario superior.</span>
       </div>
     </section>
 
@@ -222,24 +214,24 @@
           <div class="card-header-title">
             <span class="step-number">03</span>
             <div>
-              <h3>Observaciones Técnicas y Resumen Operativo</h3>
-              <p>Notas del ingeniero inspector y distribución de partidas</p>
+              <h3>Observaciones Técnicas y Resumen de Reportes</h3>
+              <p>Notas del ingeniero inspector y consolidado de registros en Sheets</p>
             </div>
           </div>
         </div>
         <div class="card-body">
           <div class="stats-row">
             <div class="stat-box">
+              <span class="stat-label">Reportes en Sheet</span>
+              <strong class="stat-value" id="stat-total-reportes">0</strong>
+            </div>
+            <div class="stat-box">
               <span class="stat-label">Total Partidas</span>
-              <strong class="stat-value" id="stat-total-items">0</strong>
+              <strong class="stat-value" id="stat-total-partidas">0</strong>
             </div>
             <div class="stat-box">
-              <span class="stat-label">Volumen Total Unidades</span>
-              <strong class="stat-value" id="stat-total-qty">0,00</strong>
-            </div>
-            <div class="stat-box">
-              <span class="stat-label">Partida de Mayor Incidencia</span>
-              <strong class="stat-value text-truncate" id="stat-top-item">—</strong>
+              <span class="stat-label">Último Reporte</span>
+              <strong class="stat-value text-truncate" id="stat-last-report">—</strong>
             </div>
           </div>
 
@@ -271,25 +263,25 @@
           <div class="card-header-title">
             <span class="step-number">04</span>
             <div>
-              <h3>Resumen Financiero del Presupuesto</h3>
-              <p>Cálculo consolidado de inversión y envío a Google Sheets</p>
+              <h3>Resumen Financiero Consolidado</h3>
+              <p>Sumatoria de reportes diarios y guardado en Google Sheets</p>
             </div>
           </div>
         </div>
         <div class="card-body financial-body">
           <div class="financial-row">
-            <span>Subtotal Base Imponible</span>
+            <span>Subtotal Base (Reportes Filtrados)</span>
             <strong id="summary-subtotal">Bs. 0,00</strong>
           </div>
           <div class="financial-row">
-            <span>Imprevistros (<span id="summary-iva-rate">16</span>%)</span>
+            <span>Imprevistos (<span id="summary-iva-rate">16</span>%)</span>
             <strong id="summary-iva">Bs. 0,00</strong>
           </div>
           <div class="financial-divider"></div>
           <div class="financial-total-row">
             <div>
-              <span class="total-label">MONTO TOTAL DEL PRESUPUESTO</span>
-              <small class="total-sub">Incluye impuestos de ley vigentes</small>
+              <span class="total-label">MONTO TOTAL ACUMULADO</span>
+              <small class="total-sub">Suma de los reportes diarios mostrados</small>
             </div>
             <div class="total-amount" id="summary-grand-total">Bs. 0,00</div>
           </div>
@@ -335,4 +327,3 @@
   <script src="app.js"></script>
 </body>
 </html>
-
