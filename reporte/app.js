@@ -57,7 +57,7 @@ let historyRecords = [];
 let sheetsTicketsCache = [];
 
 document.addEventListener('DOMContentLoaded', () => {
-  loadHistoryFromStorage();
+  loadHistoryCountFromCache();
   loadSavedSheetsUrl();
   populateForm(DEFAULT_EXCEL_DATA);
   bindEvents();
@@ -107,11 +107,16 @@ function bindEvents() {
   const ticketsSheetsModal = document.getElementById('ticketsSheetsModal');
 
   document.getElementById('btnOpenHistory').addEventListener('click', () => {
-    renderHistory();
     setModalOpen(historyModal, true);
+    fetchHistoryFromSheets();
   });
   document.getElementById('btnCloseHistory').addEventListener('click', () => setModalOpen(historyModal, false));
   historyModal.addEventListener('click', e => { if (e.target === historyModal) setModalOpen(historyModal, false); });
+
+  const searchHistoryInput = document.getElementById('searchHistory');
+  if (searchHistoryInput) {
+    searchHistoryInput.addEventListener('input', renderHistory);
+  }
 
   document.getElementById('btnOpenSheetsConfig').addEventListener('click', () => setModalOpen(sheetsModal, true));
   document.getElementById('btnCloseSheets').addEventListener('click', () => setModalOpen(sheetsModal, false));
@@ -133,7 +138,6 @@ function bindEvents() {
     const ticket = sheetsTicketsCache[idx];
     if (!ticket) return;
 
-    // Conserva el nuevo N° de control secuencial obtenido de Reportes
     const controlActual = document.getElementById('numeroControl').value.trim();
 
     populateForm({
@@ -156,6 +160,10 @@ function bindEvents() {
   });
 }
 
+function getMainSheetsUrl() {
+  return (localStorage.getItem(SHEETS_URL_KEY) || '').trim();
+}
+
 function getTicketsSheetsUrl() {
   return (
     localStorage.getItem(TICKETS_SHEETS_URL_KEY) ||
@@ -176,7 +184,7 @@ function extractControlNumber(raw) {
 }
 
 async function fetchNextControlFromReportes() {
-  const url = (localStorage.getItem(SHEETS_URL_KEY) || '').trim();
+  const url = getMainSheetsUrl();
   if (!url) return '';
 
   try {
@@ -250,7 +258,68 @@ function formatReportDate(rec = {}) {
     if (match) return `${match[3]}/${match[2]}/${match[1]}`;
     return str;
   }
-  return rec.savedAt || 'Sin fecha';
+  return rec.savedAt || rec.timestamp || 'Sin fecha';
+}
+
+function parseJsonField(val, fallback = []) {
+  if (Array.isArray(val)) return val;
+  if (typeof val === 'string' && val.trim()) {
+    try {
+      const parsed = JSON.parse(val);
+      return Array.isArray(parsed) ? parsed : fallback;
+    } catch {
+      return fallback;
+    }
+  }
+  return fallback;
+}
+
+function mapSheetHistoryRecord(row = {}, index = 0) {
+  const op = Number(row.horasOperativas) || 0;
+  const esp = Number(row.horasEspera) || 0;
+  const fs = Number(row.horasFueraServicio) || 0;
+  const totalHoras = Number(row.totalHoras) || (op + esp + fs);
+  const fechaInicio = normalizeDateValue(row.fechaInicio);
+  const fechaCulminacion = normalizeDateValue(row.fechaCulminacion);
+
+  return {
+    id: row.id ?? row.rowNumber ?? index,
+    timestamp: row.timestamp || '',
+    savedAt: row.savedAt || row.timestamp || '',
+    codigoFormato: row.codigoFormato || '',
+    revision: row.revision || '',
+    fechaFormato: row.fechaFormato ? String(row.fechaFormato).trim() : '',
+    numeroControl: String(row.numeroControl || row.control || '').trim(),
+    empresaContratante: String(row.empresaContratante || row.contratante || '').trim(),
+    numeroContrato: String(row.numeroContrato || row.contrato || '').trim(),
+    numeroODS: String(row.numeroODS || row.ods || '').trim(),
+    numeroODT: String(row.numeroODT || row.odt || '').trim(),
+    lugarTrabajo: String(row.lugarTrabajo || row.lugar || '').trim(),
+    dptoSolicitante: String(row.dptoSolicitante || '').trim(),
+    personaSolicitante: String(row.personaSolicitante || '').trim(),
+    telefonoContacto: String(row.telefonoContacto || '').trim(),
+    fechaInicio,
+    fechaCulminacion,
+    horaSalidaPatio: normalizeTimeValue(row.horaSalidaPatio),
+    horaLlegadaLocacion: normalizeTimeValue(row.horaLlegadaLocacion),
+    horaSalidaLocacion: normalizeTimeValue(row.horaSalidaLocacion),
+    horaLlegadaPatio: normalizeTimeValue(row.horaLlegadaPatio),
+    horasOperativas: op,
+    horasEspera: esp,
+    horasFueraServicio: fs,
+    totalHoras,
+    numViajes: Number(row.numViajes) || 0,
+    volumenBbl: row.volumenBbl || '',
+    sitioCarga: String(row.sitioCarga || '').trim(),
+    sitioDescarga: String(row.sitioDescarga || '').trim(),
+    novedadParada: row.novedadParada || 'Sin novedad',
+    charlaSiaho: row.charlaSiaho || 'Sí',
+    incidenteSiaho: row.incidenteSiaho || 'No',
+    observaciones: String(row.observaciones || '').trim(),
+    equipos: parseJsonField(row.equipos, []),
+    actividades: parseJsonField(row.actividades, []),
+    personal: parseJsonField(row.personal, [])
+  };
 }
 
 function mapTicketToForm(t = {}) {
@@ -655,7 +724,7 @@ function collectPayload() {
 
 // --- CONEXIÓN GOOGLE SHEETS ---
 function loadSavedSheetsUrl() {
-  const url = (localStorage.getItem(SHEETS_URL_KEY) || '').trim();
+  const url = getMainSheetsUrl();
   const ticketsUrl = getTicketsSheetsUrl();
   document.getElementById('sheetsUrlInput').value = url;
   const ticketsInput = document.getElementById('ticketsSheetsUrlInput');
@@ -701,7 +770,7 @@ async function testSheetsConnection() {
 }
 
 async function sendToGoogleSheets() {
-  const url = (localStorage.getItem(SHEETS_URL_KEY) || '').trim();
+  const url = getMainSheetsUrl();
   if (!url) {
     setModalOpen(document.getElementById('sheetsModal'), true);
     return showToast('Configure la URL de Google Sheets antes de guardar.');
@@ -731,7 +800,16 @@ async function sendToGoogleSheets() {
   }
 }
 
-// --- HISTORIAL LOCAL Y CSV ---
+// --- HISTORIAL DESDE GOOGLE SHEETS ---
+function loadHistoryCountFromCache() {
+  try {
+    const cached = JSON.parse(localStorage.getItem(STORAGE_KEY)) || [];
+    document.getElementById('historyCount').textContent = cached.length;
+  } catch {
+    document.getElementById('historyCount').textContent = '0';
+  }
+}
+
 function saveLocalRecord(silent = false) {
   const payload = collectPayload();
   payload.id = Date.now();
@@ -742,22 +820,97 @@ function saveLocalRecord(silent = false) {
   if (!silent) showToast(`Reporte ${payload.numeroControl || ''} guardado en historial local.`);
 }
 
-function loadHistoryFromStorage() {
-  try {
-    historyRecords = JSON.parse(localStorage.getItem(STORAGE_KEY)) || [];
-  } catch {
+async function fetchHistoryFromSheets() {
+  const list = document.getElementById('historyList');
+  const url = getMainSheetsUrl();
+
+  if (!url) {
     historyRecords = [];
+    document.getElementById('historyCount').textContent = '0';
+    list.innerHTML = `
+      <div style="text-align:center; padding:20px; color:#64748B;">
+        <p style="margin-bottom:10px;">Configure la URL de Google Sheets para consultar el historial en la nube.</p>
+        <button type="button" class="btn btn-primary" id="btnOpenSheetsFromHistory">
+          Configurar Google Sheets
+        </button>
+      </div>
+    `;
+    document.getElementById('btnOpenSheetsFromHistory')?.addEventListener('click', () => {
+      setModalOpen(document.getElementById('historyModal'), false);
+      setModalOpen(document.getElementById('sheetsModal'), true);
+    });
+    return;
   }
-  document.getElementById('historyCount').textContent = historyRecords.length;
+
+  list.innerHTML = '<p style="color:#64748B; text-align:center; padding:20px;">Consultando historial en Google Sheets...</p>';
+
+  try {
+    const sep = url.includes('?') ? '&' : '?';
+    let res = await fetch(`${url}${sep}action=getHistorial`, { cache: 'no-store' });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    let json = await res.json();
+
+    let rawList = Array.isArray(json)
+      ? json
+      : (Array.isArray(json.reportes)
+        ? json.reportes
+        : (Array.isArray(json.historial)
+          ? json.historial
+          : (Array.isArray(json.data)
+            ? json.data
+            : (Array.isArray(json.tickets) ? json.tickets : []))));
+
+    if (!rawList.length) {
+      res = await fetch(url, { cache: 'no-store' });
+      if (res.ok) {
+        json = await res.json();
+        rawList = Array.isArray(json)
+          ? json
+          : (Array.isArray(json.reportes)
+            ? json.reportes
+            : (Array.isArray(json.historial)
+              ? json.historial
+              : (Array.isArray(json.data)
+                ? json.data
+                : (Array.isArray(json.tickets) ? json.tickets : []))));
+      }
+    }
+
+    historyRecords = rawList
+      .filter(row => row && (row.numeroControl || row.control || row.empresaContratante || row.contratante || row.fechaInicio || row.fechaFormato))
+      .map((row, idx) => mapSheetHistoryRecord(row, idx));
+
+    document.getElementById('historyCount').textContent = historyRecords.length;
+    renderHistory();
+  } catch (err) {
+    list.innerHTML = '<p style="color:#DC2626; text-align:center; padding:20px;">No se pudo cargar el historial desde Google Sheets. Verifique su Web App y permisos.</p>';
+  }
 }
 
 function renderHistory() {
   const list = document.getElementById('historyList');
-  if (!historyRecords.length) {
-    list.innerHTML = '<p style="color:#64748B; text-align:center; padding:20px;">No hay reportes guardados todavía.</p>';
+  const q = (document.getElementById('searchHistory')?.value || '').trim().toLowerCase();
+
+  const items = historyRecords
+    .map((r, realIndex) => ({ r, realIndex }))
+    .filter(({ r }) => {
+      if (!q) return true;
+      return [
+        r.numeroControl,
+        r.empresaContratante,
+        r.lugarTrabajo,
+        r.fechaFormato,
+        r.fechaInicio,
+        r.observaciones
+      ].some(v => String(v || '').toLowerCase().includes(q));
+    });
+
+  if (!items.length) {
+    list.innerHTML = '<p style="color:#64748B; text-align:center; padding:20px;">No hay reportes en Google Sheets para mostrar.</p>';
     return;
   }
-  list.innerHTML = historyRecords.map(r => {
+
+  list.innerHTML = items.map(({ r, realIndex }) => {
     const fechaReporte = formatReportDate(r);
     return `
       <div class="history-item">
@@ -766,32 +919,23 @@ function renderHistory() {
           <span>Fecha reporte: ${escapeAttr(fechaReporte)} • ${escapeAttr(r.lugarTrabajo || '')} • Total: ${Number(r.totalHoras) || 0} hrs</span>
         </div>
         <div class="history-item-actions">
-          <button type="button" class="btn btn-outline" onclick="loadRecord(${r.id})">Cargar</button>
-          <button type="button" class="btn btn-danger-outline" onclick="deleteRecord(${r.id})">Eliminar</button>
+          <button type="button" class="btn btn-outline" onclick="loadRecord(${realIndex})">Cargar</button>
         </div>
       </div>
     `;
   }).join('');
 }
 
-window.loadRecord = (id) => {
-  const rec = historyRecords.find(r => r.id === id);
+window.loadRecord = (index) => {
+  const rec = historyRecords[Number(index)];
   if (!rec) return;
   const fechaReporte = formatReportDate(rec);
   populateForm({
     ...rec,
-    fechaFormato: rec.fechaFormato || (rec.fechaInicio ? fechaReporte : '')
+    fechaFormato: rec.fechaFormato || (rec.fechaInicio || rec.fechaCulminacion ? fechaReporte : '')
   });
   setModalOpen(document.getElementById('historyModal'), false);
-  showToast(`Reporte ${rec.numeroControl || ''} (${fechaReporte}) cargado.`);
-};
-
-window.deleteRecord = (id) => {
-  if (!confirm('¿Eliminar este reporte del historial?')) return;
-  historyRecords = historyRecords.filter(r => r.id !== id);
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(historyRecords));
-  document.getElementById('historyCount').textContent = historyRecords.length;
-  renderHistory();
+  showToast(`Reporte ${rec.numeroControl || ''} (${fechaReporte}) cargado desde Sheets.`);
 };
 
 function clearAll() {
