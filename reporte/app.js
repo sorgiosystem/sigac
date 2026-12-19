@@ -292,7 +292,7 @@ function mapTicketToForm(t = {}) {
 
   const fechaIso = normalizeDateValue(t.fecha);
   const controlLimpio = t.numeroControl
-    ? `Nº ${String(t.numeroControl).replace(/^Nº\s*/i, '').trim()}`
+    ? `Nº ${String(t.numeroControl).replace(/^ \s*/i, '').trim()}`
     : '';
 
   return {
