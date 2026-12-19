@@ -67,7 +67,7 @@ body {
   background-color: var(--banner-solid);
   color: #ffffff;
   border-bottom: 1px solid rgba(255, 255, 255, 0.14);
-  padding: 8px 24px;
+  padding: 8px 12px;
   font-size: 0.82rem;
 }
 
