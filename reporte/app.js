@@ -61,6 +61,8 @@ document.addEventListener('DOMContentLoaded', () => {
 });
 
 function bindEvents() {
+  document.getElementById('btnNuevoReporte').addEventListener('click', crearNuevoReporte);
+
   document.getElementById('btnAddEquipo').addEventListener('click', () => {
     equipos.push({ descripcion: '', unidad: '', placa: '', observacion: '' });
     renderEquipos();
@@ -87,7 +89,7 @@ function bindEvents() {
   document.getElementById('btnExportCSV').addEventListener('click', exportCSV);
   document.getElementById('btnPrint').addEventListener('click', () => window.print());
   document.getElementById('btnClearAll').addEventListener('click', clearAll);
-  document.getElementById('btnSaveLocal').addEventListener('click', saveLocalRecord);
+  document.getElementById('btnSaveLocal').addEventListener('click', () => saveLocalRecord(false));
   document.getElementById('btnSaveSheets').addEventListener('click', sendToGoogleSheets);
 
   // Modales
@@ -107,6 +109,48 @@ function bindEvents() {
 
   document.getElementById('btnSaveSheetsUrl').addEventListener('click', saveSheetsUrl);
   document.getElementById('btnTestSheets').addEventListener('click', testSheetsConnection);
+}
+
+function crearNuevoReporte() {
+  if (!confirm('¿Desea crear un nuevo reporte en blanco? Se limpiarán los datos actuales en pantalla.')) return;
+
+  populateForm({
+    codigoFormato: 'IAZ-MSA3-FOR-__-__-___',
+    revision: '00',
+    fechaFormato: new Date().toLocaleDateString('es-VE'),
+    numeroControl: '',
+    empresaContratante: '',
+    numeroContrato: '',
+    numeroODS: '',
+    numeroODT: '',
+    lugarTrabajo: '',
+    dptoSolicitante: '',
+    personaSolicitante: '',
+    telefonoContacto: '',
+    fechaInicio: new Date().toISOString().split('T')[0],
+    fechaCulminacion: '',
+    horaSalidaPatio: '',
+    horaLlegadaLocacion: '',
+    horaSalidaLocacion: '',
+    horaLlegadaPatio: '',
+    horasOperativas: 0,
+    horasEspera: 0,
+    horasFueraServicio: 0,
+    numViajes: 0,
+    volumenBbl: '',
+    sitioCarga: '',
+    sitioDescarga: '',
+    novedadParada: 'Sin novedad',
+    charlaSiaho: 'Sí',
+    incidenteSiaho: 'No',
+    observaciones: '',
+    equipos: [{ descripcion: '', unidad: '', placa: '', observacion: '' }],
+    actividades: [{ desde: '', hasta: '', actividad: '' }],
+    personal: [{ nombre: '', cedula: '', cargo: '', horas: 0 }]
+  });
+
+  document.getElementById('numeroControl').focus();
+  showToast('Nuevo reporte listo para completar.');
 }
 
 function populateForm(data) {
