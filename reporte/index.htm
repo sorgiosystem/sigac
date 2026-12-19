@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Reporte Diario de Servicio</title>
+  <title>SIGAC — Reporte Diario de Servicio</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -27,6 +27,7 @@
             <span id="gsStatusText">Sistema en línea</span>
           </div>
           <h1 class="app-title">REPORTE DIARIO DE SERVICIO</h1>
+          <p class="app-subtitle">Equipos pesados · Reporte y resumen de la jornada · Control Nº <span id="headerControl">0245</span></p>
         </div>
       </div>
 
@@ -51,6 +52,7 @@
     <section class="toolbar-card no-print">
       <div class="toolbar-info">
         <h2 class="toolbar-title">Control de Jornada y Equipos</h2>
+        <span class="badge-draft" id="statusLabel">FORMATO (245) · Rev. 00</span>
       </div>
       <div class="toolbar-buttons">
         <button type="button" class="btn btn-outline" id="btnLoadExcelData">Recargar Excel (245)</button>
@@ -62,11 +64,16 @@
 
     <!-- Sección 01: Datos del Contrato y del Servicio -->
     <section class="section-card">
-      <div class="section-header">
-        <span class="step-badge">01</span>
-        <div>
-          <h3 class="section-title">Datos del Contrato y del Servicio</h3>
-          <p class="section-desc">Identificación administrativa, control del formato y fechas de ejecución</p>
+      <div class="section-header section-header-split">
+        <div class="section-header-left">
+          <span class="step-badge">01</span>
+          <div>
+            <h3 class="section-title">Datos del Contrato y del Servicio</h3>
+            <p class="section-desc">Identificación administrativa, control del formato y fechas de ejecución</p>
+          </div>
+        </div>
+        <div class="table-controls no-print">
+          <button type="button" class="btn btn-primary" id="btnNuevoReporte">+ Crear Nuevo Reporte</button>
         </div>
       </div>
 
