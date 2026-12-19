@@ -1,4 +1,5 @@
 const STORAGE_KEY = 'sigac_reporte_servicio_history';
+const SHEETS_URL_KEY = 'sigac_reporte_servicio_sheets_url';const STORAGE_KEY = 'sigac_reporte_servicio_history';
 const SHEETS_URL_KEY = 'sigac_reporte_servicio_sheets_url';
 const TICKETS_SHEETS_URL_KEY = 'sigac_reporte_servicio_tickets_sheets_url';
 const DEFAULT_TICKETS_SHEETS_URL = 'https://script.google.com/macros/s/AKfycbwm1WOUHZIIw2L9oc6vR92hy5lfSB9Qm-J7s6287fgu1QhvfNKCw5aysKU9PlvManBSkA/exec';
@@ -8,7 +9,7 @@ const DEFAULT_EXCEL_DATA = {
   codigoFormato: 'IAZ-MSA3-FOR-__-__-___',
   revision: '00',
   fechaFormato: '01/11/2027',
-  numeroControl: 'Nº 0245',
+  numeroControl: '0245',
   empresaContratante: 'HAXCON INTERNATIONAL',
   numeroContrato: 'HAXCON-MSA-3/MO-EQ-26',
   numeroODS: 'HAXCON-MSA-3/MO-EQ-26/1',
@@ -163,7 +164,7 @@ function getTicketsSheetsUrl() {
   ).trim();
 }
 
-function formatControlNumber(num, prefix = 'Nº ') {
+function formatControlNumber(num, prefix = '') {
   const n = Math.max(0, parseInt(num, 10) || 0);
   const width = Math.max(4, String(n).length);
   return `${prefix}${String(n).padStart(width, '0')}`;
@@ -292,7 +293,7 @@ function mapTicketToForm(t = {}) {
 
   const fechaIso = normalizeDateValue(t.fecha);
   const controlLimpio = t.numeroControl
-    ? `Nº ${String(t.numeroControl).replace(/^ \s*/i, '').trim()}`
+    ? String(t.numeroControl).replace(/^N[°º]?\s*/i, '').trim()
     : '';
 
   return {
@@ -315,7 +316,7 @@ function mapTicketToForm(t = {}) {
     volumenBbl: t.capacidadBbl || '',
     sitioCarga: t.origenLocacion || '',
     sitioDescarga: t.destinoDescarga || '',
-    observaciones: extraObs || (controlLimpio ? `TICKET DE SERVICIO ${controlLimpio}` : ''),
+    observaciones: extraObs || (controlLimpio ? `TICKET DE SERVICIO Nº ${controlLimpio}` : ''),
     equipos: equiposMapped.length ? equiposMapped : (Array.isArray(t.equipos) ? t.equipos : []),
     actividades: actividadesMapped.length ? actividadesMapped : (Array.isArray(t.actividades) ? t.actividades : []),
     personal: personalMapped.length ? personalMapped : (Array.isArray(t.personal) ? t.personal : [])
@@ -572,7 +573,7 @@ function updateSummary() {
 
   const headerControl = document.getElementById('headerControl');
   if (headerControl) {
-    headerControl.textContent = (document.getElementById('numeroControl').value || '0245').replace(/Nº\s*/i, '');
+    headerControl.textContent = (document.getElementById('numeroControl').value || '0245').replace(/N[°º]\s*/i, '');
   }
   document.getElementById('kpiOperativas').textContent = op;
   document.getElementById('kpiTotalHoras').textContent = totalHoras;
