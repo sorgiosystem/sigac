@@ -30,6 +30,34 @@
   const listaHistorial = document.getElementById('listaHistorial');
   const toastContainer = document.getElementById('toastContainer');
   const btnGuardar = document.getElementById('btnGuardar');
+  
+function leerSessionStorage() {
+  try {
+    const raw = sessionStorage.getItem(SESSION_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== "object") return null;
+
+    return {
+      nombre: String(parsed.nombre || "Usuario").trim(),
+      rol: String(parsed.rol || "usuario").trim()
+    };
+  } catch (_) {
+    return null;
+  }
+}
+
+function guardarSessionStorage(usuario) {
+  try {
+    sessionStorage.setItem(SESSION_KEY, JSON.stringify(usuario));
+  } catch (_) {}
+}
+
+function limpiarQueryUrl() {
+  if (!window.history || typeof window.history.replaceState !== "function") return;
+  const cleanUrl = `${window.location.pathname}${window.location.hash}`;
+  window.history.replaceState({}, document.title, cleanUrl);
+}
 
   function obtenerUsuarioSesion() {
   const params = new URLSearchParams(window.location.search);
