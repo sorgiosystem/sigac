@@ -159,6 +159,122 @@ function getTicketsSheetsUrl() {
   ).trim();
 }
 
+function normalizeTimeValue(val) {
+  if (!val) return '';
+  const str = String(val).trim();
+  const match = str.match(/^(\d{1,2}:\d{2})/);
+  return match ? match[1].padStart(5, '0') : '';
+}
+
+function normalizeDateValue(val) {
+  if (!val) return '';
+  const str = String(val).trim();
+  if (/^\d{4}-\d{2}-\d{2}/.test(str)) return str.slice(0, 10);
+  const d = new Date(str);
+  if (!Number.isNaN(d.getTime())) {
+    const yyyy = d.getFullYear();
+    const mm = String(d.getMonth() + 1).padStart(2, '0');
+    const dd = String(d.getDate()).padStart(2, '0');
+    return `${yyyy}-${mm}-${dd}`;
+  }
+  return '';
+}
+
+function mapTicketToForm(t = {}) {
+  const equiposMapped = [];
+  if (t.placaChuto || t.numeroUnidad) {
+    equiposMapped.push({
+      descripcion: 'CHUTO',
+      unidad: String(t.numeroUnidad || ''),
+      placa: String(t.placaChuto || ''),
+      observacion: t.codigoEquipo ? `Cód: ${t.codigoEquipo}` : ''
+    });
+  }
+  if (t.placaVacuum) {
+    equiposMapped.push({
+      descripcion: 'VACUUM',
+      unidad: '',
+      placa: String(t.placaVacuum || ''),
+      observacion: t.capacidadBbl ? `${t.capacidadBbl} BBL` : ''
+    });
+  }
+
+  const personalMapped = [];
+  const horasBase = Number(t.totalHoras) || 0;
+  if (t.conductor) {
+    personalMapped.push({
+      nombre: String(t.conductor),
+      cedula: String(t.conductorCI || ''),
+      cargo: 'CHOFER/OPERADOR',
+      horas: horasBase
+    });
+  }
+  if (t.ayudante) {
+    personalMapped.push({
+      nombre: String(t.ayudante),
+      cedula: String(t.ayudanteCI || ''),
+      cargo: 'AYUDANTE',
+      horas: horasBase
+    });
+  }
+
+  const actividadesMapped = [];
+  if (t.origenLlegada || t.origenSalida) {
+    actividadesMapped.push({
+      desde: normalizeTimeValue(t.origenLlegada),
+      hasta: normalizeTimeValue(t.origenSalida),
+      actividad: `OPERACIÓN EN ORIGEN: ${t.origenLocacion || ''}${t.tanqueFosa ? ' / ' + t.tanqueFosa : ''}`.trim()
+    });
+  }
+  if (t.destinoLlegada || t.destinoSalida) {
+    actividadesMapped.push({
+      desde: normalizeTimeValue(t.destinoLlegada),
+      hasta: normalizeTimeValue(t.destinoSalida),
+      actividad: `DESCARGA EN DESTINO: ${t.destinoDescarga || ''}`.trim()
+    });
+  }
+
+  const fluidosText = Array.isArray(t.fluidos)
+    ? t.fluidos.join(', ')
+    : String(t.fluidos || '');
+  const extraObs = [
+    t.observaciones || '',
+    fluidosText ? `Fluidos: ${fluidosText}` : '',
+    t.fluidoOtroTexto ? `Detalle: ${t.fluidoOtroTexto}` : ''
+  ].filter(Boolean).join(' | ');
+
+  const fechaIso = normalizeDateValue(t.fecha);
+  const controlLimpio = t.numeroControl
+    ? `Nº ${String(t.numeroControl).replace(/^Nº\s*/i, '').trim()}`
+    : '';
+
+  return {
+    numeroControl: controlLimpio,
+    empresaContratante: t.contratante || t.empresaContratante || '',
+    numeroContrato: t.contrato || t.numeroContrato || '',
+    numeroODS: t.ods || t.numeroODS || '',
+    lugarTrabajo: t.origenLocacion || t.lugarTrabajo || '',
+    fechaInicio: fechaIso,
+    fechaCulminacion: fechaIso,
+    horaSalidaPatio: normalizeTimeValue(t.origenSalida),
+    horaLlegadaLocacion: normalizeTimeValue(t.origenLlegada),
+    horaSalidaLocacion: normalizeTimeValue(t.destinoLlegada),
+    horaLlegadaPatio: normalizeTimeValue(t.destinoSalida),
+    horasOperativas: horasBase,
+    horasEspera: 0,
+    horasFueraServicio: 0,
+    totalHoras: horasBase,
+    numViajes: Number(t.cantViajes) || 0,
+    volumenBbl: t.capacidadBbl || '',
+    sitioCarga: t.origenLocacion || '',
+    sitioDescarga: t.destinoDescarga || '',
+    observaciones: extraObs || (controlLimpio ? `TICKET DE SERVICIO ${controlLimpio}` : ''),
+    equipos: equiposMapped.length ? equiposMapped : (Array.isArray(t.equipos) ? t.equipos : []),
+    actividades: actividadesMapped.length ? actividadesMapped : (Array.isArray(t.actividades) ? t.actividades : []),
+    personal: personalMapped.length ? personalMapped : (Array.isArray(t.personal) ? t.personal : [])
+  };
+}
+
 function crearNuevoReporte() {
   populateForm({
     codigoFormato: '',
@@ -226,7 +342,15 @@ async function fetchTicketsFromSheets() {
     const res = await fetch(url, { cache: 'no-store' });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const json = await res.json();
-    sheetsTicketsCache = Array.isArray(json.tickets) ? json.tickets : [];
+
+    const rawList = Array.isArray(json.tickets)
+      ? json.tickets
+      : (Array.isArray(json.data) ? json.data : []);
+
+    sheetsTicketsCache = rawList
+      .filter(row => row && (row.numeroControl || row.id || row.contratante || row.contrato))
+      .map(mapTicketToForm);
+
     renderSheetsTickets();
   } catch (err) {
     list.innerHTML = '<p style="color:#DC2626; text-align:center; padding:20px;">No se pudo leer los tickets de Google Sheets. Verifica que el Web App de tickets esté publicado con acceso para "Cualquier persona".</p>';
@@ -245,6 +369,7 @@ function renderSheetsTickets() {
         ticket.numeroControl,
         ticket.empresaContratante,
         ticket.lugarTrabajo,
+        ticket.sitioDescarga,
         ticket.observaciones,
         ticket.numeroContrato
       ].some(v => String(v || '').toLowerCase().includes(q));
