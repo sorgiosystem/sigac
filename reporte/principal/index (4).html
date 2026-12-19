@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Registro de Obra</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+
+  <!-- Barra Superior de Estado -->
+  <div class="topbar">
+    <div class="container topbar-inner">
+      <div class="topbar-status">
+        <span class="status-dot" id="sheets-status-dot"></span>
+        <span id="sheets-status-text">Sistema en línea</span>
+      </div>
+      <div class="topbar-meta">
+        <span id="current-date"></span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Encabezado Institucional SIGAC -->
+  <header class="app-header">
+    <div class="container header-inner">
+      <div class="brand-group">
+        <div class="brand-logo" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M3 21h18" />
+            <path d="M5 21V7l8-4v18" />
+            <path d="M19 21V11l-6-4" />
+            <path d="M9 9v.01" />
+            <path d="M9 12v.01" />
+            <path d="M9 15v.01" />
+            <path d="M9 18v.01" />
+          </svg>
+        </div>
+        <div class="brand-text">
+          <h1>Sistema de Gestión y Administración de Contratos</h1>
+          <p>Módulo Técnico de Carga, Valuación y Registro de Presupuesto de Obra</p>
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <div class="nav-buttons">
+          <button type="button" class="btn btn-outline-light" id="btn-open-history">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M12 8v4l3 3" />
+              <circle cx="12" cy="12" r="9" />
+            </svg>
+            Historial (<span id="saved-count">0</span>)
+          </button>
+          <a href="https://sorgiosystem.github.io/sigac/principal/" target="_self" rel="noopener noreferrer" class="btn btn-outline-light">
+            Portal Inicio ↗
+          </a>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Contenido Principal -->
+  <main class="container main-content">
+
+    <!-- Barra de Herramientas Rápidas -->
+    <section class="toolbar-card">
+      <div class="toolbar-title">
+        <h2>Carga de Presupuesto Base de Obra</h2>
+        <span class="badge-draft" id="budget-status-badge">Borrador Activo</span>
+      </div>
+      <div class="toolbar-buttons">
+        <button type="button" class="btn btn-secondary" id="btn-load-sample">
+          Cargar Obra de Ejemplo
+        </button>
+        <button type="button" class="btn btn-secondary" id="btn-import-csv">
+          Importar CSV
+        </button>
+        <input type="file" id="csv-file-input" accept=".csv" hidden />
+        <button type="button" class="btn btn-secondary" id="btn-export-csv">
+          Exportar CSV
+        </button>
+        <button type="button" class="btn btn-secondary" id="btn-print">
+          Imprimir / PDF
+        </button>
+        <button type="button" class="btn btn-danger-ghost" id="btn-clear-form">
+          Limpiar Todo
+        </button>
+      </div>
+    </section>
+
+    <!-- Tarjeta 1: Datos Generales del Contrato y Obra -->
+    <section class="card">
+      <div class="card-header">
+        <div class="card-header-title">
+          <span class="step-number">01</span>
+          <div>
+            <h3>Identificación del Contrato y Datos Generales de la Obra</h3>
+            <p>Complete las especificaciones administrativas y fiscales antes de registrar las partidas</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="card-body">
+        <form id="project-meta-form" class="form-grid" novalidate>
+          <div class="form-group">
+            <label for="codigo-obra">Código de Obra / Expediente *</label>
+            <input type="text" id="codigo-obra" placeholder="Ej. OBR-2026-048" required />
+          </div>
+
+          <div class="form-group">
+            <label for="fecha-presupuesto">Fecha</label>
+            <input type="date" id="fecha-presupuesto" required />
+          </div>
+
+          <div class="form-group">
+            <label for="plazo-ejecucion">Plazo de Ejecución (Días) *</label>
+            <input type="number" id="plazo-ejecucion" min="1" placeholder="Ej. 90" required />
+          </div>
+
+          <div class="form-group">
+            <label for="moneda">Moneda del Presupuesto</label>
+            <select id="moneda">
+              <option value="Bs.">Bolívares (Bs.)</option>
+              <option value="USD">Dólares Referenciales (USD)</option>
+            </select>
+          </div>
+
+          <div class="form-group span-2">
+            <label for="ente-contratante">Ente Contratante</label>
+            <input type="text" id="ente-contratante" placeholder="Ej. Alcaldía Bolivariana de Miranda • Dirección de Ingeniería Municipal" required />
+          </div>
+
+          <div class="form-group span-2">
+            <label for="ubicacion-obra">Ubicación Geográfica</label>
+            <input type="text" id="ubicacion-obra" placeholder="Ej. Av. Principal, Sector Los Puertos de Altagracia, Edo. Zulia" required />
+          </div>
+
+          <div class="form-group span-4">
+            <label for="objeto-obra">Denominación de la Obra</label>
+            <textarea id="objeto-obra" rows="2" placeholder="Describa el alcance técnico de la obra civil, vial, hidráulica o de infraestructura..." required></textarea>
+          </div>
+
+          <div class="form-group span-2">
+            <label for="empresa-contratista">Empresa Contratista</label>
+            <input type="text" id="empresa-contratista" placeholder="Ej. Constructora e Inversiones Altagracia, C.A." required />
+          </div>
+
+          <div class="form-group">
+            <label for="rif-contratista">RIF del Contratista</label>
+            <input type="text" id="rif-contratista" maxlength="12" placeholder="J-00000000-0" required />
+          </div>
+
+          <div class="form-group">
+            <label for="porcentaje-iva">Imprevistos (% sobre el gasto)</label>
+            <input type="number" id="porcentaje-iva" min="0" max="100" step="0.5" value="16" />
+          </div>
+        </form>
+      </div>
+    </section>
+
+    <!-- Tarjeta 2: Carga de Partidas COVENIN -->
+    <section class="card">
+      <div class="card-header card-header-split">
+        <div class="card-header-title">
+          <span class="step-number">02</span>
+          <div>
+            <h3>Relación de Partidas Presupuestarias</h3>
+            <p>Agregue las partidas con su código, descripción técnica, tipo, unidad, cantidad, veces_periodo, precio unitario, estado y observación</p>
+          </div>
+        </div>
+
+        <div class="table-controls">
+          <div class="search-box">
+            <input type="text" id="search-partidas" placeholder="Filtrar código, descripción, tipo, estado..." />
+          </div>
+          <button type="button" class="btn btn-primary" id="btn-add-row">
+            + Agregar Partida
+          </button>
+        </div>
+      </div>
+
+      <div class="table-wrapper">
+        <table class="budget-table" id="budget-table">
+          <thead>
+            <tr>
+              <th class="col-item">N°</th>
+              <th class="col-code">Sección </th>
+              <th class="col-desc">Descripción de la Partida</th>
+              <th class="col-type">Tipo</th>
+              <th class="col-unit">Unidad</th>
+              <th class="col-qty text-right">Cantidad</th>
+              <th class="col-freq text-right">Periodo</th>
+              <th class="col-price text-right">Precio Unitario</th>
+              <th class="col-total text-right">Total Parcial</th>
+              <th class="col-status">estado</th>
+              <th class="col-obs">observacion</th>
+              <th class="col-actions text-center no-print">Acciones</th>
+            </tr>
+          </thead>
+          <tbody id="partidas-tbody">
+            <!-- Filas generadas dinámicamente por app.js -->
+          </tbody>
+        </table>
+      </div>
+
+      <div class="table-footer-bar no-print">
+        <button type="button" class="btn btn-outline-primary" id="btn-add-row-bottom">
+          + Añadir nueva línea de partida
+        </button>
+        <span class="hint-text">Tip: Use Tab para desplazarse entre celdas o importe un archivo CSV con encabezados o columnas de partida.</span>
+      </div>
+    </section>
+
+    <!-- Tarjeta 3: Resumen Financiero y Confirmación -->
+    <section class="summary-grid">
+      <!-- Desglose por Unidades y Observaciones -->
+      <div class="card">
+        <div class="card-header">
+          <div class="card-header-title">
+            <span class="step-number">03</span>
+            <div>
+              <h3>Observaciones Técnicas y Resumen Operativo</h3>
+              <p>Notas del ingeniero inspector y distribución de partidas</p>
+            </div>
+          </div>
+        </div>
+        <div class="card-body">
+          <div class="stats-row">
+            <div class="stat-box">
+              <span class="stat-label">Total Partidas</span>
+              <strong class="stat-value" id="stat-total-items">0</strong>
+            </div>
+            <div class="stat-box">
+              <span class="stat-label">Volumen Total Unidades</span>
+              <strong class="stat-value" id="stat-total-qty">0,00</strong>
+            </div>
+            <div class="stat-box">
+              <span class="stat-label">Partida de Mayor Incidencia</span>
+              <strong class="stat-value text-truncate" id="stat-top-item">—</strong>
+            </div>
+          </div>
+
+          <div class="form-group mt-16">
+            <label for="observaciones-tecnicas">Observaciones / Condiciones de Ejecución</label>
+            <textarea id="observaciones-tecnicas" rows="3" placeholder="Indique condiciones de anticipo, fuente de financiamiento, disponibilidad presupuestaria o notas técnicas..."></textarea>
+          </div>
+
+          <div class="signatures-print-only">
+            <div class="sig-box">
+              <div class="sig-line"></div>
+              <span>Elaborado por: Ing. Inspector</span>
+            </div>
+            <div class="sig-box">
+              <div class="sig-line"></div>
+              <span>Revisado por: Dirección de Ingeniería</span>
+            </div>
+            <div class="sig-box">
+              <div class="sig-line"></div>
+              <span>Aprobado por: Contratación Pública</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Totales Financieros -->
+      <div class="card financial-card">
+        <div class="card-header">
+          <div class="card-header-title">
+            <span class="step-number">04</span>
+            <div>
+              <h3>Resumen Financiero del Presupuesto</h3>
+              <p>Cálculo consolidado de inversión y envío a Google Sheets</p>
+            </div>
+          </div>
+        </div>
+        <div class="card-body financial-body">
+          <div class="financial-row">
+            <span>Subtotal Base Imponible</span>
+            <strong id="summary-subtotal">Bs. 0,00</strong>
+          </div>
+          <div class="financial-row">
+            <span>Imprevistros (<span id="summary-iva-rate">16</span>%)</span>
+            <strong id="summary-iva">Bs. 0,00</strong>
+          </div>
+          <div class="financial-divider"></div>
+          <div class="financial-total-row">
+            <div>
+              <span class="total-label">MONTO TOTAL DEL PRESUPUESTO</span>
+              <small class="total-sub">Incluye impuestos de ley vigentes</small>
+            </div>
+            <div class="total-amount" id="summary-grand-total">Bs. 0,00</div>
+          </div>
+
+          <div class="submit-actions no-print">
+            <button type="button" class="btn btn-primary btn-lg btn-block" id="btn-save-budget">
+              GUARDAR
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Pie de Página Institucional -->
+  <footer class="app-footer">
+    <div class="container footer-inner">
+      <span><strong>SIGAC</strong> • Sistema de Gestión y Administración de Contratos</span>
+      <span>Sorgio Systems • Todos los derechos reservados • 2027</span>
+    </div>
+  </footer>
+
+  <!-- Modal de Historial de Presupuestos Guardados -->
+  <div class="modal-backdrop" id="history-modal" aria-hidden="true">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <div>
+          <h3>Presupuestos Registrados en el Sistema</h3>
+          <p>Seleccione un expediente guardado para cargarlo o eliminarlo</p>
+        </div>
+        <button type="button" class="modal-close" id="btn-close-history" aria-label="Cerrar">&times;</button>
+      </div>
+      <div class="modal-body" id="history-list-container">
+        <!-- Lista generada dinámicamente -->
+      </div>
+    </div>
+  </div>
+
+  <!-- Notificación Toast -->
+  <div class="toast-container" id="toast-container"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>
+
