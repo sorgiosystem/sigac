@@ -1,1 +1,448 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SIGAC — Reporte Diario de Servicio</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
 
+  <!-- Encabezado Institucional -->
+  <header class="app-header">
+    <div class="header-container">
+      <div class="brand-group">
+        <div class="brand-logo" aria-hidden="true">
+          <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="2" y="7" width="20" height="14" rx="2" ry="2"></rect>
+            <path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"></path>
+          </svg>
+        </div>
+        <div>
+          <div class="status-badge" id="gsStatusBadge">
+            <span class="pulse-dot" id="gsStatusDot"></span>
+            <span id="gsStatusText">Sistema en línea</span>
+          </div>
+          <h1 class="app-title">REPORTE DIARIO DE SERVICIO</h1>
+          <p class="app-subtitle">Equipos pesados · Reporte y resumen de la jornada · Control Nº <span id="headerControl">0245</span></p>
+        </div>
+      </div>
+
+      <nav class="header-actions">
+        <button type="button" class="btn-header" id="btnOpenSheetsConfig">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+          Google Sheets
+        </button>
+        <button type="button" class="btn-header" id="btnOpenHistory">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+          Historial (<span id="historyCount">0</span>)
+        </button>
+        <a href="https://sorgiosystem.github.io/sigac/ejecucion/index.html" class="btn-header btn-header-primary">
+          Portal Inicio ↗
+        </a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="main-container">
+    <!-- Barra de Acciones -->
+    <section class="toolbar-card no-print">
+      <div class="toolbar-info">
+        <h2 class="toolbar-title">Control de Jornada y Equipos</h2>
+        <span class="badge-draft" id="statusLabel">FORMATO (245) · Rev. 00</span>
+      </div>
+      <div class="toolbar-buttons">
+        <button type="button" class="btn btn-outline" id="btnLoadExcelData">Recargar Excel (245)</button>
+        <button type="button" class="btn btn-outline" id="btnExportCSV">Exportar CSV</button>
+        <button type="button" class="btn btn-outline" id="btnPrint">Imprimir / PDF</button>
+        <button type="button" class="btn btn-danger-outline" id="btnClearAll">Limpiar Todo</button>
+      </div>
+    </section>
+
+    <!-- Sección 01: Datos del Contrato y del Servicio -->
+    <section class="section-card">
+      <div class="section-header">
+        <span class="step-badge">01</span>
+        <div>
+          <h3 class="section-title">Datos del Contrato y del Servicio</h3>
+          <p class="section-desc">Identificación administrativa, control del formato y fechas de ejecución</p>
+        </div>
+      </div>
+
+      <div class="form-grid">
+        <div class="form-group">
+          <label for="codigoFormato">Código de Formato</label>
+          <input type="text" id="codigoFormato" placeholder="IAZ-MSA3-FOR-__-__-___" />
+        </div>
+        <div class="form-group">
+          <label for="revision">Revisión</label>
+          <input type="text" id="revision" placeholder="00" />
+        </div>
+        <div class="form-group">
+          <label for="fechaFormato">Fecha de Formato</label>
+          <input type="text" id="fechaFormato" placeholder="01/11/2027" />
+        </div>
+        <div class="form-group">
+          <label for="numeroControl">N° de Control *</label>
+          <input type="text" id="numeroControl" placeholder="Nº 0245" />
+        </div>
+
+        <div class="form-group span-2">
+          <label for="empresaContratante">Empresa Contratante</label>
+          <input type="text" id="empresaContratante" />
+        </div>
+        <div class="form-group span-2">
+          <label for="numeroContrato">N° de Contrato</label>
+          <input type="text" id="numeroContrato" />
+        </div>
+        <div class="form-group span-2">
+          <label for="numeroODS">N° ODS</label>
+          <input type="text" id="numeroODS" />
+        </div>
+        <div class="form-group span-2">
+          <label for="numeroODT">N° ODT / Permiso</label>
+          <input type="text" id="numeroODT" placeholder="Sin especificar" />
+        </div>
+        <div class="form-group span-2">
+          <label for="lugarTrabajo">Lugar / Área de Trabajo</label>
+          <input type="text" id="lugarTrabajo" />
+        </div>
+        <div class="form-group span-2">
+          <label for="dptoSolicitante">Dpto. Solicitante</label>
+          <input type="text" id="dptoSolicitante" />
+        </div>
+        <div class="form-group span-2">
+          <label for="personaSolicitante">Persona Solicitante</label>
+          <input type="text" id="personaSolicitante" />
+        </div>
+        <div class="form-group span-2">
+          <label for="telefonoContacto">Teléfono Contacto</label>
+          <input type="text" id="telefonoContacto" placeholder="Ej. 0414-0000000" />
+        </div>
+        <div class="form-group span-2">
+          <label for="fechaInicio">Fecha de Inicio</label>
+          <input type="date" id="fechaInicio" />
+        </div>
+        <div class="form-group span-2">
+          <label for="fechaCulminacion">Fecha de Culminación</label>
+          <input type="date" id="fechaCulminacion" />
+        </div>
+      </div>
+    </section>
+
+    <!-- Sección 02: Equipos y Tiempos de Traslado -->
+    <section class="section-card">
+      <div class="section-header section-header-split">
+        <div class="section-header-left">
+          <span class="step-badge">02</span>
+          <div>
+            <h3 class="section-title">Equipos y Tiempos de Traslado</h3>
+            <p class="section-desc">Unidades asignadas y registro de horarios de salida y llegada</p>
+          </div>
+        </div>
+        <div class="table-controls no-print">
+          <button type="button" class="btn btn-primary" id="btnAddEquipo">+ Agregar Equipo</button>
+        </div>
+      </div>
+
+      <div class="table-responsive">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th style="width: 50px;">N°</th>
+              <th style="min-width: 220px;">Descripción del Equipo</th>
+              <th style="width: 140px;">N° de Unidad</th>
+              <th style="width: 160px;">Placa o Serial</th>
+              <th style="min-width: 200px;">Observación</th>
+              <th style="width: 60px;" class="no-print">Acción</th>
+            </tr>
+          </thead>
+          <tbody id="equiposBody"></tbody>
+        </table>
+      </div>
+
+      <div class="form-grid mt-20">
+        <div class="form-group">
+          <label for="horaSalidaPatio">Hora Salida Patio</label>
+          <input type="time" id="horaSalidaPatio" />
+        </div>
+        <div class="form-group">
+          <label for="horaLlegadaLocacion">Hora Llegada Locación</label>
+          <input type="time" id="horaLlegadaLocacion" />
+        </div>
+        <div class="form-group">
+          <label for="horaSalidaLocacion">Hora Salida Locación</label>
+          <input type="time" id="horaSalidaLocacion" />
+        </div>
+        <div class="form-group">
+          <label for="horaLlegadaPatio">Hora Llegada Patio</label>
+          <input type="time" id="horaLlegadaPatio" />
+        </div>
+      </div>
+    </section>
+
+    <!-- Sección 03: Descripción del Trabajo -->
+    <section class="section-card">
+      <div class="section-header section-header-split">
+        <div class="section-header-left">
+          <span class="step-badge">03</span>
+          <div>
+            <h3 class="section-title">Descripción del Trabajo</h3>
+            <p class="section-desc">Cronología de actividades realizadas (origen – destino, carga, descarga, esperas)</p>
+          </div>
+        </div>
+        <div class="table-controls no-print">
+          <button type="button" class="btn btn-primary" id="btnAddActividad">+ Agregar Actividad</button>
+        </div>
+      </div>
+
+      <div class="table-responsive">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th style="width: 50px;">N°</th>
+              <th style="width: 130px;">Desde</th>
+              <th style="width: 130px;">Hasta</th>
+              <th style="min-width: 360px;">Actividad Realizada</th>
+              <th style="width: 60px;" class="no-print">Acción</th>
+            </tr>
+          </thead>
+          <tbody id="actividadesBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Sección 04: Resumen de la Jornada -->
+    <section class="section-card">
+      <div class="section-header">
+        <span class="step-badge">04</span>
+        <div>
+          <h3 class="section-title">Resumen de la Jornada</h3>
+          <p class="section-desc">Indicadores operativos, producción, novedades y seguridad SIAHO</p>
+        </div>
+      </div>
+
+      <div class="kpi-grid">
+        <div class="kpi-card">
+          <span class="kpi-label">Horas Operativas</span>
+          <strong class="kpi-value" id="kpiOperativas">12</strong>
+        </div>
+        <div class="kpi-card">
+          <span class="kpi-label">Total Horas Jornada</span>
+          <strong class="kpi-value" id="kpiTotalHoras">12</strong>
+        </div>
+        <div class="kpi-card">
+          <span class="kpi-label">N° de Viajes</span>
+          <strong class="kpi-value" id="kpiViajes">2</strong>
+        </div>
+        <div class="kpi-card">
+          <span class="kpi-label">Ruta Carga / Descarga</span>
+          <strong class="kpi-value kpi-value-sm" id="kpiRuta">PCO → J-20/O-16</strong>
+        </div>
+      </div>
+
+      <div class="form-grid mt-20">
+        <div class="form-group">
+          <label for="horasOperativas">Horas Operativas</label>
+          <input type="number" id="horasOperativas" min="0" step="0.5" value="12" />
+        </div>
+        <div class="form-group">
+          <label for="horasEspera">Horas En Espera</label>
+          <input type="number" id="horasEspera" min="0" step="0.5" value="0" />
+        </div>
+        <div class="form-group">
+          <label for="horasFueraServicio">Horas Fuera de Servicio</label>
+          <input type="number" id="horasFueraServicio" min="0" step="0.5" value="0" />
+        </div>
+        <div class="form-group">
+          <label for="numViajes">N° de Viajes</label>
+          <input type="number" id="numViajes" min="0" value="2" />
+        </div>
+        <div class="form-group">
+          <label for="volumenBbl">Volumen (bbl) si aplica</label>
+          <input type="text" id="volumenBbl" placeholder="Ej. 150 bbl" />
+        </div>
+        <div class="form-group">
+          <label for="sitioCarga">Sitio de Carga</label>
+          <input type="text" id="sitioCarga" />
+        </div>
+        <div class="form-group span-2">
+          <label for="sitioDescarga">Sitio de Descarga</label>
+          <input type="text" id="sitioDescarga" />
+        </div>
+      </div>
+
+      <div class="form-grid mt-20">
+        <div class="form-group span-2">
+          <label>Novedad / Causa de Parada</label>
+          <select id="novedadParada">
+            <option value="Sin novedad">Sin novedad</option>
+            <option value="Falla mecánica">Falla mecánica</option>
+            <option value="Espera por cliente">Espera por cliente</option>
+            <option value="Clima / vía">Clima / vía</option>
+            <option value="Otra">Otra</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Charla Pre-operacional SIAHO</label>
+          <select id="charlaSiaho">
+            <option value="Sí">Sí</option>
+            <option value="No">No</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Incidente / Accidente</label>
+          <select id="incidenteSiaho">
+            <option value="No">No</option>
+            <option value="Sí">Sí (describir en observaciones)</option>
+          </select>
+        </div>
+      </div>
+    </section>
+
+    <!-- Sección 05: Personal Ejecutor -->
+    <section class="section-card">
+      <div class="section-header section-header-split">
+        <div class="section-header-left">
+          <span class="step-badge">05</span>
+          <div>
+            <h3 class="section-title">Personal Ejecutor</h3>
+            <p class="section-desc">Relación de trabajadores, cédula, cargo y horas laboradas</p>
+          </div>
+        </div>
+        <div class="table-controls no-print">
+          <button type="button" class="btn btn-primary" id="btnAddPersonal">+ Agregar Personal</button>
+        </div>
+      </div>
+
+      <div class="table-responsive">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th style="width: 50px;">N°</th>
+              <th style="min-width: 240px;">Nombres y Apellidos</th>
+              <th style="width: 160px;">Cédula de Identidad</th>
+              <th style="min-width: 200px;">Cargo / Clasificación</th>
+              <th style="width: 140px;" class="text-right">Horas Trabajadas</th>
+              <th style="width: 60px;" class="no-print">Acción</th>
+            </tr>
+          </thead>
+          <tbody id="personalBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Sección 06 y 07: Observaciones y Aprobaciones -->
+    <section class="section-card">
+      <div class="section-header">
+        <span class="step-badge">06</span>
+        <div>
+          <h3 class="section-title">Observaciones y Niveles de Aprobación</h3>
+          <p class="section-desc">Notas finales, referencias de ticket y firmas de conformidad</p>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label for="observacionesGenerales">Observaciones del Servicio</label>
+        <textarea id="observacionesGenerales" rows="3"></textarea>
+      </div>
+
+      <div class="signatures-grid">
+        <div class="signature-box">
+          <div class="signature-line"></div>
+          <strong>Por INVERAZULCA (ejecutor)</strong>
+          <span>Nombre, C.I., Firma y Fecha</span>
+        </div>
+        <div class="signature-box">
+          <div class="signature-line"></div>
+          <strong>Por Unidad Requiriente</strong>
+          <span>Nombre, C.I., Firma y Fecha</span>
+        </div>
+        <div class="signature-box">
+          <div class="signature-line"></div>
+          <strong>Por Unidad Contratante</strong>
+          <span>Nombre, C.I., Firma y Fecha</span>
+        </div>
+      </div>
+
+      <div class="financial-summary mt-20">
+        <div class="summary-details">
+          <div class="summary-row">
+            <span>Total de Equipos Registrados</span>
+            <strong id="sumEquipos">2</strong>
+          </div>
+          <div class="summary-row">
+            <span>Total Horas-Hombre Ejecutadas</span>
+            <strong id="sumHorasHombre">24 hrs</strong>
+          </div>
+        </div>
+
+        <div class="summary-total-box">
+          <div>
+            <span class="total-label">TOTAL HORAS DE SERVICIO</span>
+            <small class="total-sub">Original: unidad contratante · Copia: INVERAZULCA</small>
+          </div>
+          <div class="total-amount" id="grandTotalHoras">12 hrs</div>
+        </div>
+      </div>
+
+      <div class="save-actions no-print" style="gap: 10px;">
+        <button type="button" class="btn btn-outline" id="btnSaveLocal">Guardar en Historial Local</button>
+        <button type="button" class="btn btn-save" id="btnSaveSheets">GUARDAR EN GOOGLE SHEETS</button>
+      </div>
+    </section>
+  </main>
+
+  <footer class="app-footer">
+    <p><strong>SIGAC</strong> • Reporte Diario de Servicio • Este formato no debe llevar tachaduras, borrones ni enmiendas.</p>
+    <p>Sorgio Systems • 2026</p>
+  </footer>
+
+  <!-- Modal Configuración Google Sheets -->
+  <div class="modal-overlay" id="sheetsModal" aria-hidden="true">
+    <div class="modal-content">
+      <div class="modal-header">
+        <div>
+          <h3>Conexión con Google Sheets</h3>
+          <p>Pegue la URL de su Web App de Google Apps Script para sincronizar los reportes</p>
+        </div>
+        <button type="button" class="btn-close" id="btnCloseSheets" aria-label="Cerrar">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-group">
+          <label for="sheetsUrlInput">URL de Google Apps Script (Web App)</label>
+          <input type="url" id="sheetsUrlInput" placeholder="https://script.google.com/macros/s/AKfycb.../exec" />
+        </div>
+        <p style="font-size: 0.8rem; color: #64748B;">
+          Una vez configurada, al presionar <strong>"GUARDAR EN GOOGLE SHEETS"</strong> el sistema enviará automáticamente una nueva fila con todos los datos del reporte.
+        </p>
+        <div style="display:flex; justify-content:flex-end; gap:10px; margin-top:10px;">
+          <button type="button" class="btn btn-outline" id="btnTestSheets">Probar Conexión</button>
+          <button type="button" class="btn btn-primary" id="btnSaveSheetsUrl">Guardar URL</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Historial -->
+  <div class="modal-overlay" id="historyModal" aria-hidden="true">
+    <div class="modal-content">
+      <div class="modal-header">
+        <div>
+          <h3>Reportes Guardados Localmente</h3>
+          <p>Seleccione un reporte para cargarlo o eliminarlo</p>
+        </div>
+        <button type="button" class="btn-close" id="btnCloseHistory" aria-label="Cerrar">&times;</button>
+      </div>
+      <div class="modal-body" id="historyList"></div>
+    </div>
+  </div>
+
+  <div class="toast-container" id="toastContainer"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>
