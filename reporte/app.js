@@ -55,6 +55,7 @@ let actividades = [];
 let personal = [];
 let historyRecords = [];
 let sheetsTicketsCache = [];
+let isFetchingHistory = false;
 
 document.addEventListener('DOMContentLoaded', () => {
   loadHistoryCountFromCache();
@@ -183,15 +184,35 @@ function extractControlNumber(raw) {
   return match ? parseInt(match[1], 10) : 0;
 }
 
+async function fetchJsonSafe(url) {
+  const res = await fetch(url, { cache: 'no-store', redirect: 'follow' });
+  const rawText = await res.text();
+  if (!res.ok) {
+    throw new Error(`HTTP ${res.status}: ${rawText.slice(0, 120)}`);
+  }
+  try {
+    return JSON.parse(rawText);
+  } catch {
+    throw new Error(`Respuesta no-JSON desde Apps Script: ${rawText.slice(0, 120)}`);
+  }
+}
+
+function extractHistoryArray(json) {
+  if (Array.isArray(json)) return json;
+  if (!json || typeof json !== 'object') return [];
+  for (const key of ['reportes', 'historial', 'data', 'tickets', 'rows', 'items']) {
+    if (Array.isArray(json[key])) return json[key];
+  }
+  return [];
+}
+
 async function fetchNextControlFromReportes() {
   const url = getMainSheetsUrl();
   if (!url) return '';
 
   try {
     const sep = url.includes('?') ? '&' : '?';
-    const res = await fetch(`${url}${sep}action=getUltimoControl`, { cache: 'no-store' });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const json = await res.json();
+    const json = await fetchJsonSafe(`${url}${sep}action=getUltimoControl`);
 
     if (typeof json.siguiente === 'number' || (typeof json.siguiente === 'string' && /^\d+$/.test(json.siguiente))) {
       return formatControlNumber(json.siguiente);
@@ -489,13 +510,8 @@ async function fetchTicketsFromSheets() {
   list.innerHTML = '<p style="color:#64748B; text-align:center; padding:20px;">Buscando tickets en la otra hoja de Google Sheets...</p>';
 
   try {
-    const res = await fetch(url, { cache: 'no-store' });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const json = await res.json();
-
-    const rawList = Array.isArray(json.tickets)
-      ? json.tickets
-      : (Array.isArray(json.data) ? json.data : []);
+    const json = await fetchJsonSafe(url);
+    const rawList = extractHistoryArray(json);
 
     sheetsTicketsCache = rawList
       .filter(row => row && (row.numeroControl || row.id || row.contratante || row.contrato))
@@ -503,7 +519,13 @@ async function fetchTicketsFromSheets() {
 
     renderSheetsTickets();
   } catch (err) {
-    list.innerHTML = '<p style="color:#DC2626; text-align:center; padding:20px;">No se pudo leer los tickets de Google Sheets. Verifica que el Web App de tickets esté publicado con acceso para "Cualquier persona".</p>';
+    console.error('Error fetchTicketsFromSheets:', err);
+    list.innerHTML = `
+      <p style="color:#DC2626; text-align:center; padding:20px;">
+        No se pudo leer los tickets de Google Sheets. Verifique que el Web App esté publicado con acceso para "Cualquier persona".<br>
+        <small>${escapeAttr(err.message || '')}</small>
+      </p>
+    `;
   }
 }
 
@@ -761,11 +783,10 @@ async function testSheetsConnection() {
   const url = document.getElementById('sheetsUrlInput').value.trim();
   if (!url) return showToast('Ingrese primero una URL de Apps Script.');
   try {
-    const res = await fetch(url, { method: 'GET', cache: 'no-store' });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    await fetchJsonSafe(url);
     showToast('Conexión verificada con Google Sheets.');
   } catch (err) {
-    showToast('No se pudo verificar la conexión (revise permisos o CORS).');
+    showToast('No se pudo verificar la conexión (revise permisos, doGet o CORS).');
   }
 }
 
@@ -800,33 +821,51 @@ async function sendToGoogleSheets() {
   }
 }
 
-// --- HISTORIAL DESDE GOOGLE SHEETS ---
-function loadHistoryCountFromCache() {
+// --- HISTORIAL DESDE GOOGLE SHEETS + RESPALDO LOCAL ---
+function readLocalHistory() {
   try {
-    const cached = JSON.parse(localStorage.getItem(STORAGE_KEY)) || [];
-    document.getElementById('historyCount').textContent = cached.length;
+    const parsed = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+    return Array.isArray(parsed) ? parsed : [];
   } catch {
-    document.getElementById('historyCount').textContent = '0';
+    return [];
   }
 }
 
+function loadHistoryCountFromCache() {
+  historyRecords = readLocalHistory();
+  document.getElementById('historyCount').textContent = historyRecords.length;
+}
+
 function saveLocalRecord(silent = false) {
+  const current = readLocalHistory();
   const payload = collectPayload();
   payload.id = Date.now();
   payload.savedAt = new Date().toLocaleString('es-VE');
-  historyRecords.unshift(payload);
+  current.unshift(payload);
+  historyRecords = current;
   localStorage.setItem(STORAGE_KEY, JSON.stringify(historyRecords));
   document.getElementById('historyCount').textContent = historyRecords.length;
   if (!silent) showToast(`Reporte ${payload.numeroControl || ''} guardado en historial local.`);
 }
 
 async function fetchHistoryFromSheets() {
+  if (isFetchingHistory) return;
+  isFetchingHistory = true;
+
   const list = document.getElementById('historyList');
   const url = getMainSheetsUrl();
+  const localCache = readLocalHistory();
 
   if (!url) {
-    historyRecords = [];
-    document.getElementById('historyCount').textContent = '0';
+    historyRecords = localCache;
+    document.getElementById('historyCount').textContent = historyRecords.length;
+    isFetchingHistory = false;
+
+    if (historyRecords.length) {
+      renderHistory();
+      return;
+    }
+
     list.innerHTML = `
       <div style="text-align:center; padding:20px; color:#64748B;">
         <p style="margin-bottom:10px;">Configure la URL de Google Sheets para consultar el historial en la nube.</p>
@@ -846,44 +885,37 @@ async function fetchHistoryFromSheets() {
 
   try {
     const sep = url.includes('?') ? '&' : '?';
-    let res = await fetch(`${url}${sep}action=getHistorial`, { cache: 'no-store' });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    let json = await res.json();
+    let json = await fetchJsonSafe(`${url}${sep}action=getHistorial`);
+    let rawList = extractHistoryArray(json);
 
-    let rawList = Array.isArray(json)
-      ? json
-      : (Array.isArray(json.reportes)
-        ? json.reportes
-        : (Array.isArray(json.historial)
-          ? json.historial
-          : (Array.isArray(json.data)
-            ? json.data
-            : (Array.isArray(json.tickets) ? json.tickets : []))));
-
-    if (!rawList.length) {
-      res = await fetch(url, { cache: 'no-store' });
-      if (res.ok) {
-        json = await res.json();
-        rawList = Array.isArray(json)
-          ? json
-          : (Array.isArray(json.reportes)
-            ? json.reportes
-            : (Array.isArray(json.historial)
-              ? json.historial
-              : (Array.isArray(json.data)
-                ? json.data
-                : (Array.isArray(json.tickets) ? json.tickets : []))));
-      }
+    if (!rawList.length && json?.ok !== true) {
+      json = await fetchJsonSafe(url);
+      rawList = extractHistoryArray(json);
     }
 
     historyRecords = rawList
-      .filter(row => row && (row.numeroControl || row.control || row.empresaContratante || row.contratante || row.fechaInicio || row.fechaFormato))
+      .filter(row => row && typeof row === 'object')
       .map((row, idx) => mapSheetHistoryRecord(row, idx));
 
     document.getElementById('historyCount').textContent = historyRecords.length;
     renderHistory();
   } catch (err) {
-    list.innerHTML = '<p style="color:#DC2626; text-align:center; padding:20px;">No se pudo cargar el historial desde Google Sheets. Verifique su Web App y permisos.</p>';
+    console.error('Error fetchHistoryFromSheets:', err);
+    if (localCache.length) {
+      historyRecords = localCache;
+      document.getElementById('historyCount').textContent = historyRecords.length;
+      showToast('Sin conexión con Sheets; mostrando caché local.');
+      renderHistory();
+      return;
+    }
+    list.innerHTML = `
+      <p style="color:#DC2626; text-align:center; padding:20px;">
+        No se pudo cargar el historial desde Google Sheets.<br>
+        <small>${escapeAttr(err.message || 'Revise doGet(), permisos "Cualquier persona" y CORS.')}</small>
+      </p>
+    `;
+  } finally {
+    isFetchingHistory = false;
   }
 }
 
@@ -906,7 +938,7 @@ function renderHistory() {
     });
 
   if (!items.length) {
-    list.innerHTML = '<p style="color:#64748B; text-align:center; padding:20px;">No hay reportes en Google Sheets para mostrar.</p>';
+    list.innerHTML = '<p style="color:#64748B; text-align:center; padding:20px;">No hay reportes para mostrar.</p>';
     return;
   }
 
@@ -935,7 +967,7 @@ window.loadRecord = (index) => {
     fechaFormato: rec.fechaFormato || (rec.fechaInicio || rec.fechaCulminacion ? fechaReporte : '')
   });
   setModalOpen(document.getElementById('historyModal'), false);
-  showToast(`Reporte ${rec.numeroControl || ''} (${fechaReporte}) cargado desde Sheets.`);
+  showToast(`Reporte ${rec.numeroControl || ''} (${fechaReporte}) cargado.`);
 };
 
 function clearAll() {
