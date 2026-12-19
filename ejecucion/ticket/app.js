@@ -31,6 +31,23 @@
   const toastContainer = document.getElementById('toastContainer');
   const btnGuardar = document.getElementById('btnGuardar');
 
+  function obtenerUsuarioSesion() {
+  const params = new URLSearchParams(window.location.search);
+  const nombreUrl = params.get("nombre");
+  const rolUrl = params.get("rol");
+
+  if (nombreUrl !== null || rolUrl !== null) {
+    const datosUrl = {
+      nombre: String(nombreUrl || "Usuario").trim() || "Usuario",
+      rol: String(rolUrl || "usuario").trim() || "usuario"
+    };
+    guardarSessionStorage(datosUrl);
+    limpiarQueryUrl();
+    return datosUrl;
+  }
+
+  return leerSessionStorage();
+}
   function renderizarTopbar() {
   const usuario = obtenerUsuarioSesion();
   const elNombre = document.getElementById("topbar-nombre");
