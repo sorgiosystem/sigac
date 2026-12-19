@@ -138,6 +138,7 @@ function bindEvents() {
 
     populateForm({
       ...ticket,
+      fechaFormato: getTodayFormatted(),
       numeroControl: controlActual || ticket.numeroControl || '',
       equipos: Array.isArray(ticket.equipos) ? ticket.equipos : [],
       actividades: Array.isArray(ticket.actividades) ? ticket.actividades : [],
@@ -227,6 +228,14 @@ function normalizeDateValue(val) {
   return '';
 }
 
+function getTodayFormatted() {
+  return new Date().toLocaleDateString('es-VE', {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric'
+  });
+}
+
 function mapTicketToForm(t = {}) {
   const equiposMapped = [];
   if (t.placaChuto || t.numeroUnidad) {
@@ -296,6 +305,7 @@ function mapTicketToForm(t = {}) {
     : '';
 
   return {
+    fechaFormato: getTodayFormatted(),
     numeroControl: controlLimpio,
     empresaContratante: t.contratante || t.empresaContratante || '',
     numeroContrato: t.contrato || t.numeroContrato || '',
