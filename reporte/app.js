@@ -133,8 +133,12 @@ function bindEvents() {
     const ticket = sheetsTicketsCache[idx];
     if (!ticket) return;
 
+    // Conserva el nuevo N° de control secuencial obtenido de Reportes
+    const controlActual = document.getElementById('numeroControl').value.trim();
+
     populateForm({
       ...ticket,
+      numeroControl: controlActual || ticket.numeroControl || '',
       equipos: Array.isArray(ticket.equipos) ? ticket.equipos : [],
       actividades: Array.isArray(ticket.actividades) ? ticket.actividades : [],
       personal: Array.isArray(ticket.personal) ? ticket.personal : []
@@ -157,6 +161,49 @@ function getTicketsSheetsUrl() {
     DEFAULT_TICKETS_SHEETS_URL ||
     ''
   ).trim();
+}
+
+function formatControlNumber(num, prefix = 'Nº ') {
+  const n = Math.max(0, parseInt(num, 10) || 0);
+  const width = Math.max(4, String(n).length);
+  return `${prefix}${String(n).padStart(width, '0')}`;
+}
+
+function extractControlNumber(raw) {
+  const match = String(raw || '').match(/(\d+)/);
+  return match ? parseInt(match[1], 10) : 0;
+}
+
+async function fetchNextControlFromReportes() {
+  const url = (localStorage.getItem(SHEETS_URL_KEY) || '').trim();
+  if (!url) return '';
+
+  try {
+    const sep = url.includes('?') ? '&' : '?';
+    const res = await fetch(`${url}${sep}action=getUltimoControl`, { cache: 'no-store' });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const json = await res.json();
+
+    if (typeof json.siguiente === 'number' || (typeof json.siguiente === 'string' && /^\d+$/.test(json.siguiente))) {
+      return formatControlNumber(json.siguiente);
+    }
+    if (json.ultimo !== undefined) {
+      return formatControlNumber((parseInt(json.ultimo, 10) || 0) + 1);
+    }
+    if (json.ultimoControl !== undefined) {
+      return formatControlNumber(extractControlNumber(json.ultimoControl) + 1);
+    }
+    if (Array.isArray(json.tickets) && json.tickets.length) {
+      const maxNum = json.tickets.reduce((max, row) => {
+        const val = extractControlNumber(row.numeroControl);
+        return val > max ? val : max;
+      }, 0);
+      return formatControlNumber(maxNum + 1);
+    }
+  } catch (err) {
+    console.warn('No se pudo obtener el último N° de control desde Reportes:', err);
+  }
+  return '';
 }
 
 function normalizeTimeValue(val) {
@@ -275,7 +322,7 @@ function mapTicketToForm(t = {}) {
   };
 }
 
-function crearNuevoReporte() {
+async function crearNuevoReporte() {
   populateForm({
     codigoFormato: '',
     revision: '',
@@ -313,6 +360,13 @@ function crearNuevoReporte() {
 
   document.getElementById('searchSheetsTicket').value = '';
   setModalOpen(document.getElementById('ticketsSheetsModal'), true);
+
+  const siguienteControl = await fetchNextControlFromReportes();
+  if (siguienteControl) {
+    document.getElementById('numeroControl').value = siguienteControl;
+    updateSummary();
+  }
+
   fetchTicketsFromSheets();
 }
 
