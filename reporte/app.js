@@ -61,6 +61,12 @@ document.addEventListener('DOMContentLoaded', () => {
   bindEvents();
 });
 
+function setModalOpen(modal, open) {
+  if (!modal) return;
+  modal.classList.toggle('active', open);
+  modal.setAttribute('aria-hidden', String(!open));
+}
+
 function bindEvents() {
   document.getElementById('btnNuevoReporte').addEventListener('click', crearNuevoReporte);
 
@@ -100,22 +106,47 @@ function bindEvents() {
 
   document.getElementById('btnOpenHistory').addEventListener('click', () => {
     renderHistory();
-    historyModal.classList.add('active');
+    setModalOpen(historyModal, true);
   });
-  document.getElementById('btnCloseHistory').addEventListener('click', () => historyModal.classList.remove('active'));
-  historyModal.addEventListener('click', e => { if (e.target === historyModal) historyModal.classList.remove('active'); });
+  document.getElementById('btnCloseHistory').addEventListener('click', () => setModalOpen(historyModal, false));
+  historyModal.addEventListener('click', e => { if (e.target === historyModal) setModalOpen(historyModal, false); });
 
-  document.getElementById('btnOpenSheetsConfig').addEventListener('click', () => sheetsModal.classList.add('active'));
-  document.getElementById('btnCloseSheets').addEventListener('click', () => sheetsModal.classList.remove('active'));
-  sheetsModal.addEventListener('click', e => { if (e.target === sheetsModal) sheetsModal.classList.remove('active'); });
+  document.getElementById('btnOpenSheetsConfig').addEventListener('click', () => setModalOpen(sheetsModal, true));
+  document.getElementById('btnCloseSheets').addEventListener('click', () => setModalOpen(sheetsModal, false));
+  sheetsModal.addEventListener('click', e => { if (e.target === sheetsModal) setModalOpen(sheetsModal, false); });
 
-  document.getElementById('btnCloseTicketsSheets').addEventListener('click', () => ticketsSheetsModal.classList.remove('active'));
-  ticketsSheetsModal.addEventListener('click', e => { if (e.target === ticketsSheetsModal) ticketsSheetsModal.classList.remove('active'); });
+  document.getElementById('btnCloseTicketsSheets').addEventListener('click', () => setModalOpen(ticketsSheetsModal, false));
+  ticketsSheetsModal.addEventListener('click', e => { if (e.target === ticketsSheetsModal) setModalOpen(ticketsSheetsModal, false); });
   document.getElementById('searchSheetsTicket').addEventListener('input', renderSheetsTickets);
   document.getElementById('btnRefreshSheetsTickets').addEventListener('click', fetchTicketsFromSheets);
 
   document.getElementById('btnSaveSheetsUrl').addEventListener('click', saveSheetsUrl);
   document.getElementById('btnTestSheets').addEventListener('click', testSheetsConnection);
+
+  // Delegación para cargar tickets desde Sheets sin depender de índices filtrados
+  document.getElementById('sheetsTicketsList').addEventListener('click', e => {
+    const btn = e.target.closest('[data-sheet-index]');
+    if (!btn) return;
+    const idx = Number(btn.dataset.sheetIndex);
+    const ticket = sheetsTicketsCache[idx];
+    if (!ticket) return;
+
+    populateForm({
+      ...ticket,
+      equipos: Array.isArray(ticket.equipos) ? ticket.equipos : [],
+      actividades: Array.isArray(ticket.actividades) ? ticket.actividades : [],
+      personal: Array.isArray(ticket.personal) ? ticket.personal : []
+    });
+
+    setModalOpen(ticketsSheetsModal, false);
+    showToast(`Ticket ${ticket.numeroControl || ''} cargado desde Google Sheets.`);
+  });
+
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape') {
+      [historyModal, sheetsModal, ticketsSheetsModal].forEach(m => setModalOpen(m, false));
+    }
+  });
 }
 
 function crearNuevoReporte() {
@@ -155,30 +186,35 @@ function crearNuevoReporte() {
   });
 
   document.getElementById('searchSheetsTicket').value = '';
-  document.getElementById('ticketsSheetsModal').classList.add('active');
+  setModalOpen(document.getElementById('ticketsSheetsModal'), true);
   fetchTicketsFromSheets();
 }
 
 async function fetchTicketsFromSheets() {
   const list = document.getElementById('sheetsTicketsList');
-  const url = localStorage.getItem(SHEETS_URL_KEY) || '';
+  const url = (localStorage.getItem(SHEETS_URL_KEY) || '').trim();
 
   if (!url) {
     list.innerHTML = `
       <div style="text-align:center; padding:20px; color:#64748B;">
         <p style="margin-bottom:10px;">Aún no has configurado la URL de Google Sheets.</p>
-        <button type="button" class="btn btn-primary" onclick="document.getElementById('ticketsSheetsModal').classList.remove('active'); document.getElementById('sheetsModal').classList.add('active');">
+        <button type="button" class="btn btn-primary" id="btnOpenSheetsFromEmpty">
           Configurar Google Sheets
         </button>
       </div>
     `;
+    document.getElementById('btnOpenSheetsFromEmpty')?.addEventListener('click', () => {
+      setModalOpen(document.getElementById('ticketsSheetsModal'), false);
+      setModalOpen(document.getElementById('sheetsModal'), true);
+    });
     return;
   }
 
   list.innerHTML = '<p style="color:#64748B; text-align:center; padding:20px;">Buscando tickets en Google Sheets...</p>';
 
   try {
-    const res = await fetch(url);
+    const res = await fetch(url, { cache: 'no-store' });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const json = await res.json();
     sheetsTicketsCache = Array.isArray(json.tickets) ? json.tickets : [];
     renderSheetsTickets();
@@ -191,50 +227,36 @@ function renderSheetsTickets() {
   const list = document.getElementById('sheetsTicketsList');
   const q = document.getElementById('searchSheetsTicket').value.trim().toLowerCase();
 
-  const filtered = sheetsTicketsCache.filter(t => {
-    if (!q) return true;
-    return [t.numeroControl, t.empresaContratante, t.lugarTrabajo, t.observaciones, t.numeroContrato]
-      .some(v => String(v || '').toLowerCase().includes(q));
-  });
+  const items = sheetsTicketsCache
+    .map((ticket, realIndex) => ({ ticket, realIndex }))
+    .filter(({ ticket }) => {
+      if (!q) return true;
+      return [
+        ticket.numeroControl,
+        ticket.empresaContratante,
+        ticket.lugarTrabajo,
+        ticket.observaciones,
+        ticket.numeroContrato
+      ].some(v => String(v || '').toLowerCase().includes(q));
+    });
 
-  if (!filtered.length) {
+  if (!items.length) {
     list.innerHTML = '<p style="color:#64748B; text-align:center; padding:20px;">No se encontraron tickets en Google Sheets.</p>';
     return;
   }
 
-  list.innerHTML = filtered.map((t, idx) => `
+  list.innerHTML = items.map(({ ticket, realIndex }) => `
     <div class="history-item">
       <div class="history-item-info">
-        <strong>${escapeAttr(t.numeroControl || 'Sin N° Control')} — ${escapeAttr(t.empresaContratante || 'Sin empresa')}</strong>
-        <span>${escapeAttr(t.fechaInicio || '')} • ${escapeAttr(t.lugarTrabajo || '')} • ${t.totalHoras || 0} hrs ${t.observaciones ? '• ' + escapeAttr(t.observaciones) : ''}</span>
+        <strong>${escapeAttr(ticket.numeroControl || 'Sin N° Control')} — ${escapeAttr(ticket.empresaContratante || 'Sin empresa')}</strong>
+        <span>${escapeAttr(ticket.fechaInicio || '')} • ${escapeAttr(ticket.lugarTrabajo || '')} • ${Number(ticket.totalHoras) || 0} hrs ${ticket.observaciones ? '• ' + escapeAttr(ticket.observaciones) : ''}</span>
       </div>
       <div class="history-item-actions">
-        <button type="button" class="btn btn-outline" onclick="cargarTicketDesdeSheets(${idx})">Cargar</button>
+        <button type="button" class="btn btn-outline" data-sheet-index="${realIndex}">Cargar</button>
       </div>
     </div>
   `).join('');
 }
-
-window.cargarTicketDesdeSheets = (filteredIndex) => {
-  const q = document.getElementById('searchSheetsTicket').value.trim().toLowerCase();
-  const filtered = sheetsTicketsCache.filter(t => {
-    if (!q) return true;
-    return [t.numeroControl, t.empresaContratante, t.lugarTrabajo, t.observaciones, t.numeroContrato]
-      .some(v => String(v || '').toLowerCase().includes(q));
-  });
-  const t = filtered[filteredIndex];
-  if (!t) return;
-
-  populateForm({
-    ...t,
-    equipos: Array.isArray(t.equipos) ? t.equipos : [],
-    actividades: Array.isArray(t.actividades) ? t.actividades : [],
-    personal: Array.isArray(t.personal) ? t.personal : []
-  });
-
-  document.getElementById('ticketsSheetsModal').classList.remove('active');
-  showToast(`Ticket ${t.numeroControl || ''} cargado desde Google Sheets.`);
-};
 
 function populateForm(data) {
   document.getElementById('codigoFormato').value = data.codigoFormato || '';
@@ -337,9 +359,10 @@ function renderPersonal() {
 
   tbody.querySelectorAll('input').forEach(inp => {
     inp.addEventListener('input', e => {
-      const val = e.target.dataset.field === 'horas' ? (parseFloat(e.target.value) || 0) : e.target.value;
-      personal[e.target.dataset.per][e.target.dataset.field] = val;
-      updateSummary();
+      const field = e.target.dataset.field;
+      const val = field === 'horas' ? (parseFloat(e.target.value) || 0) : e.target.value;
+      personal[e.target.dataset.per][field] = val;
+      if (field === 'horas') updateSummary();
     });
   });
 }
@@ -358,7 +381,10 @@ function updateSummary() {
   const descarga = document.getElementById('sitioDescarga').value || '—';
   const horasHombre = personal.reduce((acc, p) => acc + (Number(p.horas) || 0), 0);
 
-  document.getElementById('headerControl').textContent = (document.getElementById('numeroControl').value || '0245').replace(/Nº\s*/i, '');
+  const headerControl = document.getElementById('headerControl');
+  if (headerControl) {
+    headerControl.textContent = (document.getElementById('numeroControl').value || '0245').replace(/Nº\s*/i, '');
+  }
   document.getElementById('kpiOperativas').textContent = op;
   document.getElementById('kpiTotalHoras').textContent = totalHoras;
   document.getElementById('kpiViajes').textContent = viajes;
@@ -369,6 +395,10 @@ function updateSummary() {
 }
 
 function collectPayload() {
+  const op = Number(document.getElementById('horasOperativas').value) || 0;
+  const esp = Number(document.getElementById('horasEspera').value) || 0;
+  const fs = Number(document.getElementById('horasFueraServicio').value) || 0;
+
   return {
     timestamp: new Date().toISOString(),
     codigoFormato: document.getElementById('codigoFormato').value,
@@ -385,10 +415,14 @@ function collectPayload() {
     telefonoContacto: document.getElementById('telefonoContacto').value,
     fechaInicio: document.getElementById('fechaInicio').value,
     fechaCulminacion: document.getElementById('fechaCulminacion').value,
-    horasOperativas: Number(document.getElementById('horasOperativas').value) || 0,
-    horasEspera: Number(document.getElementById('horasEspera').value) || 0,
-    horasFueraServicio: Number(document.getElementById('horasFueraServicio').value) || 0,
-    totalHoras: (Number(document.getElementById('horasOperativas').value) || 0) + (Number(document.getElementById('horasEspera').value) || 0) + (Number(document.getElementById('horasFueraServicio').value) || 0),
+    horaSalidaPatio: document.getElementById('horaSalidaPatio').value,
+    horaLlegadaLocacion: document.getElementById('horaLlegadaLocacion').value,
+    horaSalidaLocacion: document.getElementById('horaSalidaLocacion').value,
+    horaLlegadaPatio: document.getElementById('horaLlegadaPatio').value,
+    horasOperativas: op,
+    horasEspera: esp,
+    horasFueraServicio: fs,
+    totalHoras: op + esp + fs,
     numViajes: Number(document.getElementById('numViajes').value) || 0,
     volumenBbl: document.getElementById('volumenBbl').value,
     sitioCarga: document.getElementById('sitioCarga').value,
@@ -397,15 +431,15 @@ function collectPayload() {
     charlaSiaho: document.getElementById('charlaSiaho').value,
     incidenteSiaho: document.getElementById('incidenteSiaho').value,
     observaciones: document.getElementById('observacionesGenerales').value,
-    equipos,
-    actividades,
-    personal
+    equipos: JSON.parse(JSON.stringify(equipos)),
+    actividades: JSON.parse(JSON.stringify(actividades)),
+    personal: JSON.parse(JSON.stringify(personal))
   };
 }
 
 // --- CONEXIÓN GOOGLE SHEETS ---
 function loadSavedSheetsUrl() {
-  const url = localStorage.getItem(SHEETS_URL_KEY) || '';
+  const url = (localStorage.getItem(SHEETS_URL_KEY) || '').trim();
   document.getElementById('sheetsUrlInput').value = url;
   updateSheetsBadge(Boolean(url));
 }
@@ -414,30 +448,36 @@ function saveSheetsUrl() {
   const url = document.getElementById('sheetsUrlInput').value.trim();
   localStorage.setItem(SHEETS_URL_KEY, url);
   updateSheetsBadge(Boolean(url));
-  document.getElementById('sheetsModal').classList.remove('active');
+  setModalOpen(document.getElementById('sheetsModal'), false);
   showToast(url ? 'URL de Google Sheets guardada.' : 'URL eliminada.');
 }
 
 function updateSheetsBadge(connected) {
+  const badge = document.getElementById('gsStatusBadge');
   const text = document.getElementById('gsStatusText');
   text.textContent = connected ? 'Google Sheets conectado' : 'Sin conectar a Sheets';
+  if (badge) {
+    badge.style.background = connected ? 'rgba(16, 185, 129, 0.18)' : 'rgba(245, 158, 11, 0.2)';
+    badge.style.color = connected ? '#A7F3D0' : '#FDE68A';
+  }
 }
 
 async function testSheetsConnection() {
   const url = document.getElementById('sheetsUrlInput').value.trim();
   if (!url) return showToast('Ingrese primero una URL de Apps Script.');
   try {
-    await fetch(url, { method: 'GET', mode: 'no-cors' });
-    showToast('Solicitud de prueba enviada correctamente.');
+    const res = await fetch(url, { method: 'GET', cache: 'no-store' });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    showToast('Conexión verificada con Google Sheets.');
   } catch (err) {
-    showToast('Error al conectar con la URL.');
+    showToast('No se pudo verificar la conexión (revise permisos o CORS).');
   }
 }
 
 async function sendToGoogleSheets() {
-  const url = localStorage.getItem(SHEETS_URL_KEY) || '';
+  const url = (localStorage.getItem(SHEETS_URL_KEY) || '').trim();
   if (!url) {
-    document.getElementById('sheetsModal').classList.add('active');
+    setModalOpen(document.getElementById('sheetsModal'), true);
     return showToast('Configure la URL de Google Sheets antes de guardar.');
   }
 
@@ -447,16 +487,18 @@ async function sendToGoogleSheets() {
 
   try {
     const payload = collectPayload();
-    await fetch(url, {
+    const res = await fetch(url, {
       method: 'POST',
-      mode: 'no-cors',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
       body: JSON.stringify(payload)
     });
+
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+
     saveLocalRecord(true);
-    showToast(`Reporte ${payload.numeroControl} enviado a Google Sheets.`);
+    showToast(`Reporte ${payload.numeroControl || ''} enviado a Google Sheets.`);
   } catch (err) {
-    showToast('No se pudo enviar a Google Sheets.');
+    showToast('Error al enviar a Google Sheets. Revise su Web App de Apps Script.');
   } finally {
     btn.disabled = false;
     btn.textContent = 'GUARDAR EN GOOGLE SHEETS';
@@ -471,7 +513,7 @@ function saveLocalRecord(silent = false) {
   historyRecords.unshift(payload);
   localStorage.setItem(STORAGE_KEY, JSON.stringify(historyRecords));
   document.getElementById('historyCount').textContent = historyRecords.length;
-  if (!silent) showToast(`Reporte ${payload.numeroControl} guardado en historial local.`);
+  if (!silent) showToast(`Reporte ${payload.numeroControl || ''} guardado en historial local.`);
 }
 
 function loadHistoryFromStorage() {
@@ -492,8 +534,8 @@ function renderHistory() {
   list.innerHTML = historyRecords.map(r => `
     <div class="history-item">
       <div class="history-item-info">
-        <strong>${escapeAttr(r.numeroControl)} — ${escapeAttr(r.empresaContratante || 'Sin empresa')}</strong>
-        <span>${r.savedAt} • ${r.lugarTrabajo || ''} • Total: ${r.totalHoras} hrs</span>
+        <strong>${escapeAttr(r.numeroControl || 'Sin N° Control')} — ${escapeAttr(r.empresaContratante || 'Sin empresa')}</strong>
+        <span>${escapeAttr(r.savedAt || '')} • ${escapeAttr(r.lugarTrabajo || '')} • Total: ${Number(r.totalHoras) || 0} hrs</span>
       </div>
       <div class="history-item-actions">
         <button type="button" class="btn btn-outline" onclick="loadRecord(${r.id})">Cargar</button>
@@ -507,8 +549,8 @@ window.loadRecord = (id) => {
   const rec = historyRecords.find(r => r.id === id);
   if (!rec) return;
   populateForm(rec);
-  document.getElementById('historyModal').classList.remove('active');
-  showToast(`Reporte ${rec.numeroControl} cargado.`);
+  setModalOpen(document.getElementById('historyModal'), false);
+  showToast(`Reporte ${rec.numeroControl || ''} cargado.`);
 };
 
 window.deleteRecord = (id) => {
@@ -521,28 +563,55 @@ window.deleteRecord = (id) => {
 
 function clearAll() {
   if (!confirm('¿Desea limpiar todos los campos del reporte?')) return;
-  populateForm({ equipos: [], actividades: [], personal: [], horasOperativas: 0, horasEspera: 0, horasFueraServicio: 0, numViajes: 0 });
+  populateForm({
+    equipos: [],
+    actividades: [],
+    personal: [],
+    horasOperativas: 0,
+    horasEspera: 0,
+    horasFueraServicio: 0,
+    numViajes: 0,
+    novedadParada: 'Sin novedad',
+    charlaSiaho: 'Sí',
+    incidenteSiaho: 'No'
+  });
   showToast('Formulario reiniciado.');
 }
 
 function exportCSV() {
   const p = collectPayload();
-  const headers = ['N° Control', 'Empresa', 'Contrato', 'ODS', 'Lugar', 'Inicio', 'Culminación', 'Horas Op', 'Viajes', 'Carga', 'Descarga', 'Equipos', 'Personal', 'Observaciones'];
+  const headers = [
+    'N° Control', 'Empresa', 'Contrato', 'ODS', 'Lugar', 'Inicio', 'Culminación',
+    'Salida Patio', 'Llegada Locación', 'Salida Locación', 'Llegada Patio',
+    'Horas Op', 'Viajes', 'Carga', 'Descarga', 'Equipos', 'Personal', 'Observaciones'
+  ];
   const eqText = p.equipos.map(e => `${e.descripcion} (${e.unidad || '-'} / ${e.placa || '-'})`).join('; ');
   const perText = p.personal.map(x => `${x.nombre} (${x.cedula} - ${x.horas}h)`).join('; ');
-  const row = [p.numeroControl, p.empresaContratante, p.numeroContrato, p.numeroODS, p.lugarTrabajo, p.fechaInicio, p.fechaCulminacion, p.horasOperativas, p.numViajes, p.sitioCarga, p.sitioDescarga, eqText, perText, p.observaciones]
-    .map(v => `"${String(v || '').replace(/"/g, '""')}"`).join(',');
+  const row = [
+    p.numeroControl, p.empresaContratante, p.numeroContrato, p.numeroODS, p.lugarTrabajo,
+    p.fechaInicio, p.fechaCulminacion, p.horaSalidaPatio, p.horaLlegadaLocacion,
+    p.horaSalidaLocacion, p.horaLlegadaPatio, p.horasOperativas, p.numViajes,
+    p.sitioCarga, p.sitioDescarga, eqText, perText, p.observaciones
+  ].map(v => `"${String(v || '').replace(/"/g, '""')}"`).join(',');
 
-  const blob = new Blob([headers.join(',') + '\n' + row], { type: 'text/csv;charset=utf-8;' });
+  const blob = new Blob(['\uFEFF' + headers.join(',') + '\n' + row], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = `reporte_servicio_${p.numeroControl || 'borrador'}.csv`;
+  const safeControl = (p.numeroControl || 'borrador').replace(/[^\w-]+/g, '_');
+  a.href = url;
+  a.download = `reporte_servicio_${safeControl}.csv`;
   a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
   showToast('CSV exportado.');
 }
 
 function escapeAttr(str) {
-  return String(str || '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  return String(str || '')
+    .replace(/&/g, '&amp;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
 }
 
 function showToast(msg) {
