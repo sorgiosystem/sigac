@@ -1,5 +1,4 @@
 const STORAGE_KEY = 'sigac_reporte_servicio_history';
-const SHEETS_URL_KEY = 'sigac_reporte_servicio_sheets_url';const STORAGE_KEY = 'sigac_reporte_servicio_history';
 const SHEETS_URL_KEY = 'sigac_reporte_servicio_sheets_url';
 const TICKETS_SHEETS_URL_KEY = 'sigac_reporte_servicio_tickets_sheets_url';
 const DEFAULT_TICKETS_SHEETS_URL = 'https://script.google.com/macros/s/AKfycbwm1WOUHZIIw2L9oc6vR92hy5lfSB9Qm-J7s6287fgu1QhvfNKCw5aysKU9PlvManBSkA/exec';
@@ -822,3 +821,4 @@ function showToast(msg) {
   container.appendChild(toast);
   setTimeout(() => toast.remove(), 3200);
 }
+```[cite: 1]
