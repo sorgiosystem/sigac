@@ -1,37 +1,13 @@
 (function () {
   'use strict';
-
+  const SESSION_KEY = "usuario_sesion";
+  const URL_LOGIN = "https://sorgiosystem.github.io/sigac/inicio";
   const STORAGE_KEY = 'sigac_inverazulca_fo_maz_3_001';
   const PENDING_KEY = 'sigac_inverazulca_pending_sync_v1';
   // URL de tu aplicación web de Google Apps Script
   const GOOGLE_SHEET_URL = 'https://script.google.com/macros/s/AKfycbwm1WOUHZIIw2L9oc6vR92hy5lfSB9Qm-J7s6287fgu1QhvfNKCw5aysKU9PlvManBSkA/exec';
 
-  const form = document.getElementById('ticketForm');
-  const currentDateEl = document.getElementById('current-date');
-  const fechaInput = document.getElementById('fecha');
-  const contratoInput = document.getElementById('contrato');
-  const numeroControlInput = document.getElementById('numeroControl');
-  const lockStatusLabel = document.getElementById('lockStatusLabel');
-  const btnIncrementarControl = document.getElementById('btnIncrementarControl');
-
-  const printControlText = document.getElementById('printControlText');
-  const printFechaText = document.getElementById('printFechaText');
-
-  const fluidoOtroCheck = document.getElementById('fluidoOtroCheck');
-  const fluidoOtroTexto = document.getElementById('fluidoOtroTexto');
-  const totalHorasInput = document.getElementById('totalHoras');
-  const origenLlegadaInput = document.getElementById('origenLlegada');
-  const origenSalidaInput = document.getElementById('origenSalida');
-  const destinoLlegadaInput = document.getElementById('destinoLlegada');
-  const destinoSalidaInput = document.getElementById('destinoSalida');
-
-  const badgeHistorial = document.getElementById('badgeHistorial');
-  const modalHistorial = document.getElementById('modalHistorial');
-  const listaHistorial = document.getElementById('listaHistorial');
-  const toastContainer = document.getElementById('toastContainer');
-  const btnGuardar = document.getElementById('btnGuardar');
-  
-function leerSessionStorage() {
+  function leerSessionStorage() {
   try {
     const raw = sessionStorage.getItem(SESSION_KEY);
     if (!raw) return null;
@@ -93,7 +69,31 @@ function limpiarQueryUrl() {
   elNombre.textContent = usuario.nombre;
   btnAccion.textContent = "Cerrar Sesión";
 }
+  const form = document.getElementById('ticketForm');
+  const currentDateEl = document.getElementById('current-date');
+  const fechaInput = document.getElementById('fecha');
+  const contratoInput = document.getElementById('contrato');
+  const numeroControlInput = document.getElementById('numeroControl');
+  const lockStatusLabel = document.getElementById('lockStatusLabel');
+  const btnIncrementarControl = document.getElementById('btnIncrementarControl');
 
+  const printControlText = document.getElementById('printControlText');
+  const printFechaText = document.getElementById('printFechaText');
+
+  const fluidoOtroCheck = document.getElementById('fluidoOtroCheck');
+  const fluidoOtroTexto = document.getElementById('fluidoOtroTexto');
+  const totalHorasInput = document.getElementById('totalHoras');
+  const origenLlegadaInput = document.getElementById('origenLlegada');
+  const origenSalidaInput = document.getElementById('origenSalida');
+  const destinoLlegadaInput = document.getElementById('destinoLlegada');
+  const destinoSalidaInput = document.getElementById('destinoSalida');
+
+  const badgeHistorial = document.getElementById('badgeHistorial');
+  const modalHistorial = document.getElementById('modalHistorial');
+  const listaHistorial = document.getElementById('listaHistorial');
+  const toastContainer = document.getElementById('toastContainer');
+  const btnGuardar = document.getElementById('btnGuardar');
+  
   // Campos del contrato que SE CONSERVAN al presionar "+"
   const CONTRACT_FIELD_IDS = ['ods', 'contrato', 'contratante'];
 
