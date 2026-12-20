@@ -1,7 +1,7 @@
 const STORAGE_KEY = 'sigac_reporte_servicio_history';
 const SHEETS_URL_KEY = 'sigac_reporte_servicio_sheets_url';
 const TICKETS_SHEETS_URL_KEY = 'sigac_reporte_servicio_tickets_sheets_url';
-const DEFAULT_TICKETS_SHEETS_URL = 'https://script.google.com/macros/s/AKfycbwm1WOUHZIIw2L9oc6vR92hy5lfSB9Qm-J7s6287fgu1QhvfNKCw5aysKU9PlvManBSkA/exec';
+const DEFAULT_TICKETS_SHEETS_URL = 'https://script.google.com/macros/s/AKfycbxssD0QJRvcnYRScCXyYsj44_NZSVveDVXc_2T0fSlZfhzGwj_tsaQCJhN6fYp_0p6mpQ/exec';
 
 // Datos extraídos directamente de "reporte diario de servicio.xlsx" (Hoja FORMATO 245)
 const DEFAULT_EXCEL_DATA = {
