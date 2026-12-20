@@ -80,6 +80,12 @@
     return Number.isFinite(parsed) ? parsed : fallback;
   }
 
+  function clampIvaRate(raw) {
+    const num = parseFloat(raw);
+    if (!Number.isFinite(num)) return 0;
+    return Math.min(100, Math.max(0, num));
+  }
+
   function normalizeDateInputValue(rawDate) {
     if (!rawDate) return '';
 
@@ -114,7 +120,6 @@
     return `${year}-${month}-${day}`;
   }
 
-  // Inicialización
   function init() {
     setTodayDates();
     bindEvents();
@@ -136,7 +141,6 @@
     }
   }
 
-  // Formateo numérico estándar venezolano
   function formatCurrency(amount, currencyOverride = null) {
     const currency = currencyOverride || (els.moneda.value === 'USD' ? 'USD' : 'Bs.');
     const formatted = Number(amount || 0).toLocaleString('es-VE', {
@@ -201,8 +205,13 @@
           ? data.Observacion
           : data.Observación;
 
+    const uid =
+      typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+        ? crypto.randomUUID()
+        : `row_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+
     return {
-      id: crypto.randomUUID ? crypto.randomUUID() : `row_${Date.now()}_${Math.random()}`,
+      id: uid,
       codigo: String(data.codigo || data.Codigo_COVENIN || '').trim(),
       descripcion: String(data.descripcion || data.Descripcion || '').trim(),
       tipo: matchedTipo || rawTipo || 'Arranque',
@@ -228,6 +237,17 @@
 
     const candidates = [data.records, data.data, data.items, data.reportes, data.rows];
     return candidates.find((arr) => Array.isArray(arr)) || null;
+  }
+
+  function getRecordKey(rec) {
+    if (!rec) return '';
+    return String((rec.meta && rec.meta.codigoObra) || rec.id || '').trim();
+  }
+
+  function findRecordIndexByKey(key) {
+    const target = String(key || '').trim();
+    if (!target) return -1;
+    return historyRecords.findIndex((rec) => getRecordKey(rec) === target);
   }
 
   function normalizeSheetRecord(rec, idx) {
@@ -271,14 +291,14 @@
         codigoObra: codigo,
         fechaPresupuesto: normalizeDateInputValue(fecha),
         plazoEjecucion: meta.plazoEjecucion ?? meta.plazo_ejecucion ?? meta.plazo ?? '',
-        moneda: meta.moneda || 'Bs.',
+        moneda: meta.moneda === 'USD' ? 'USD' : 'Bs.',
         enteContratante: meta.enteContratante || meta.ente_contratante || meta.ente || '',
         ubicacionObra: meta.ubicacionObra || meta.ubicacion_obra || meta.ubicacion || '',
         objetoObra: meta.objetoObra || meta.objeto_obra || meta.objeto || meta.descripcion || '',
         empresaContratista:
           meta.empresaContratista || meta.empresa_contratista || meta.empresa || meta.contratista || '',
         rifContratista: meta.rifContratista || meta.rif_contratista || meta.rif || '',
-        porcentajeIva: meta.porcentajeIva ?? meta.porcentaje_iva ?? meta.iva ?? 16,
+        porcentajeIva: clampIvaRate(meta.porcentajeIva ?? meta.porcentaje_iva ?? meta.iva ?? 16),
         observaciones: meta.observaciones || meta.observacion || ''
       },
       partidas: rawPartidas,
@@ -286,7 +306,6 @@
     };
   }
 
-  // Filtrado de reportes diarios según el buscador
   function getFilteredReportes() {
     const filterText = (els.searchReportes ? els.searchReportes.value : '').trim().toLowerCase();
     if (!filterText) return historyRecords.map((rec, idx) => ({ rec, idx }));
@@ -310,7 +329,6 @@
       });
   }
 
-  // Renderizado de la tabla principal de reportes diarios
   function renderReportesTable() {
     if (!els.tbodyReportes) return;
 
@@ -343,13 +361,14 @@
         const currency = meta.moneda === 'USD' ? 'USD' : 'Bs.';
         const partidasCount = Array.isArray(rec.partidas) ? rec.partidas.length : 0;
         const montoTotal = Number(rec.grandTotal || 0);
+        const encodedKey = escapeHtml(codigo);
 
         return `
           <tr>
             <td class="text-center">
               <span class="item-number-badge">${String(displayIndex + 1).padStart(2, '0')}</span>
             </td>
-            <td class="cell-mono"><strong>${escapeHtml(codigo)}</strong></td>
+            <td class="cell-mono"><strong>${encodedKey}</strong></td>
             <td>${escapeHtml(fecha)}</td>
             <td>${escapeHtml(objeto)}</td>
             <td>${escapeHtml(empresa)}</td>
@@ -361,8 +380,8 @@
             </td>
             <td class="text-center no-print">
               <div class="row-action-group">
-                <button type="button" class="btn btn-outline-primary" style="padding:4px 8px; font-size:0.75rem;" data-report-load="${idx}">Cargar</button>
-                <button type="button" class="icon-btn delete" data-report-delete="${idx}" title="Eliminar reporte">✕</button>
+                <button type="button" class="btn btn-outline-primary" style="padding:4px 8px; font-size:0.75rem;" data-report-key="${encodedKey}" data-report-load="${idx}">Cargar</button>
+                <button type="button" class="icon-btn delete" data-report-key="${encodedKey}" data-report-delete="${idx}" title="Eliminar reporte">✕</button>
               </div>
             </td>
           </tr>
@@ -375,16 +394,17 @@
     }
   }
 
-  // Cálculo consolidado de los reportes filtrados
-  function recalculateTotals() {
+  function recalculateTotals({ normalizeInput = false } = {}) {
     const filtered = getFilteredReportes();
     let subtotal = 0;
     let totalPartidasCount = 0;
     let lastReportLabel = '—';
+    const currencies = new Set();
 
     filtered.forEach(({ rec }) => {
       subtotal += Number(rec.grandTotal || 0);
       totalPartidasCount += Array.isArray(rec.partidas) ? rec.partidas.length : 0;
+      currencies.add((rec.meta && rec.meta.moneda) === 'USD' ? 'USD' : 'Bs.');
     });
 
     if (filtered.length > 0) {
@@ -392,19 +412,22 @@
       lastReportLabel = (latest.meta && latest.meta.codigoObra) || latest.id || '—';
     }
 
-    const ivaValue = parseFloat(els.porcentajeIva.value) || 0;
-    const ivaRate = Math.min(100, Math.max(0, ivaValue));
-    const ivaAmount = subtotal * (ivaRate / 100);
+    const ivaRate = clampIvaRate(els.porcentajeIva.value);
+    if (normalizeInput) {
+      els.porcentajeIva.value = ivaRate;
+    }
 
-    els.porcentajeIva.value = ivaRate;
+    const ivaAmount = subtotal * (ivaRate / 100);
+    const displayCurrency = currencies.size === 1 ? [...currencies][0] : null;
+
     if (els.statTotalReportes) els.statTotalReportes.textContent = filtered.length;
     if (els.statTotalPartidas) els.statTotalPartidas.textContent = totalPartidasCount;
     if (els.statLastReport) els.statLastReport.textContent = lastReportLabel;
 
-    els.summarySubtotal.textContent = formatCurrency(subtotal);
+    els.summarySubtotal.textContent = formatCurrency(subtotal, displayCurrency);
     els.summaryIvaRate.textContent = ivaRate;
-    els.summaryIva.textContent = formatCurrency(ivaAmount);
-    els.summaryGrandTotal.textContent = formatCurrency(subtotal + ivaAmount);
+    els.summaryIva.textContent = formatCurrency(ivaAmount, displayCurrency);
+    els.summaryGrandTotal.textContent = formatCurrency(subtotal + ivaAmount, displayCurrency);
   }
 
   function markAsDraft() {
@@ -417,9 +440,8 @@
     els.statusBadge.classList.add('saved');
   }
 
-  // Formateo automático de RIF venezolano (J-12345678-9)
   function handleRifMask(e) {
-    let raw = e.target.value.toUpperCase().replace(/[^JVEGP0-9]/g, '');
+    const raw = e.target.value.toUpperCase().replace(/[^JVEGP0-9]/g, '');
     if (!raw) {
       e.target.value = '';
       return;
@@ -434,7 +456,12 @@
     }
   }
 
-  // Validación del formulario principal
+  function clearValidationErrors() {
+    document.querySelectorAll('#project-meta-form .input-error').forEach((el) => {
+      el.classList.remove('input-error');
+    });
+  }
+
   function validateForm() {
     const requiredFields = [
       els.codigoObra,
@@ -447,17 +474,18 @@
       els.rifContratista
     ];
 
-    let valid = true;
+    let firstInvalid = null;
     requiredFields.forEach((field) => {
       if (!field.value.trim()) {
         field.classList.add('input-error');
-        valid = false;
+        if (!firstInvalid) firstInvalid = field;
       } else {
         field.classList.remove('input-error');
       }
     });
 
-    if (!valid) {
+    if (firstInvalid) {
+      firstInvalid.focus();
       showToast('Complete los campos obligatorios marcados en rojo antes de guardar.', 'error');
       return false;
     }
@@ -483,6 +511,10 @@
         body: JSON.stringify({ action: 'save', record })
       });
 
+      if (!response.ok) {
+        throw new Error(`HTTP ${response.status}`);
+      }
+
       const data = await response.json();
       if (data && data.ok !== false) {
         markAsSaved();
@@ -490,10 +522,10 @@
         showToast(`Reporte ${data.codigoObra || record.id} guardado en Google Sheets.`, 'success');
         await fetchBudgetsFromGoogleSheets({ silent: true });
         return true;
-      } else {
-        showToast(`Error al guardar en Sheets: ${(data && data.error) || 'respuesta inválida'}`, 'error');
-        return false;
       }
+
+      showToast(`Error al guardar en Sheets: ${(data && data.error) || 'respuesta inválida'}`, 'error');
+      return false;
     } catch (error) {
       refreshSheetsConnectionIndicator(false);
       showToast('No se pudo guardar en Google Sheets. Verifique la conexión o el script.', 'error');
@@ -512,8 +544,8 @@
       0
     );
 
-    const ivaValue = parseFloat(els.porcentajeIva.value) || 0;
-    const ivaRate = Math.min(100, Math.max(0, ivaValue));
+    const ivaRate = clampIvaRate(els.porcentajeIva.value);
+    els.porcentajeIva.value = ivaRate;
     const grandTotal = subtotal * (1 + ivaRate / 100);
     const normalizedFecha = normalizeDateInputValue(els.fechaPresupuesto.value);
 
@@ -546,7 +578,6 @@
     }
   }
 
-  // Carga del historial directamente desde Google Sheets
   async function fetchBudgetsFromGoogleSheets({ silent = false } = {}) {
     const targetUrl = getActiveScriptUrl();
     if (!targetUrl) {
@@ -594,6 +625,16 @@
     }
   }
 
+  function openHistoryModal() {
+    els.historyModal.classList.add('open');
+    els.historyModal.setAttribute('aria-hidden', 'false');
+  }
+
+  function closeHistoryModal() {
+    els.historyModal.classList.remove('open');
+    els.historyModal.setAttribute('aria-hidden', 'true');
+  }
+
   function renderHistoryLoading() {
     els.historyListContainer.innerHTML =
       '<p style="color:#64748b; text-align:center; padding:24px 0;">Cargando presupuestos y partidas...</p>';
@@ -631,11 +672,12 @@
           minimumFractionDigits: 2,
           maximumFractionDigits: 2
         });
+        const encodedKey = escapeHtml(codigo);
 
         return `
           <div class="history-item">
             <div class="history-meta" style="flex:1; min-width:260px;">
-              <h4>${escapeHtml(codigo)} — ${escapeHtml(empresa)}</h4>
+              <h4>${encodedKey} — ${escapeHtml(empresa)}</h4>
               <p>${escapeHtml(String(objeto).slice(0, 110))}${String(objeto).length > 110 ? '...' : ''}</p>
               <p>
                 <strong>Monto Total:</strong> ${currency} ${formattedTotal} •
@@ -647,8 +689,8 @@
               </p>
             </div>
             <div class="history-actions">
-              <button type="button" class="btn btn-primary" data-history-load="${idx}">Cargar</button>
-              <button type="button" class="btn btn-danger-ghost" data-history-delete="${idx}">Eliminar</button>
+              <button type="button" class="btn btn-primary" data-history-key="${encodedKey}" data-history-load="${idx}">Cargar</button>
+              <button type="button" class="btn btn-danger-ghost" data-history-key="${encodedKey}" data-history-delete="${idx}">Eliminar</button>
             </div>
           </div>
         `;
@@ -656,9 +698,12 @@
       .join('');
   }
 
-  function loadBudgetFromHistory(index) {
-    const record = historyRecords[index];
+  function loadBudgetFromHistory(index, key = '') {
+    const resolvedIndex = key ? findRecordIndexByKey(key) : index;
+    const record = historyRecords[resolvedIndex];
     if (!record) return;
+
+    clearValidationErrors();
 
     const meta = record.meta || {};
     const fechaOrigen =
@@ -673,13 +718,13 @@
     els.codigoObra.value = meta.codigoObra || record.id || '';
     els.fechaPresupuesto.value = normalizeDateInputValue(fechaOrigen);
     els.plazoEjecucion.value = meta.plazoEjecucion || '';
-    els.moneda.value = meta.moneda || 'Bs.';
+    els.moneda.value = meta.moneda === 'USD' ? 'USD' : 'Bs.';
     els.enteContratante.value = meta.enteContratante || '';
     els.ubicacionObra.value = meta.ubicacionObra || '';
     els.objetoObra.value = meta.objetoObra || '';
     els.empresaContratista.value = meta.empresaContratista || '';
     els.rifContratista.value = meta.rifContratista || '';
-    els.porcentajeIva.value = meta.porcentajeIva ?? 16;
+    els.porcentajeIva.value = clampIvaRate(meta.porcentajeIva ?? 16);
     els.observaciones.value = meta.observaciones || '';
 
     partidas = Array.isArray(record.partidas)
@@ -687,13 +732,15 @@
       : [];
 
     markAsSaved();
-    els.historyModal.classList.remove('open');
+    recalculateTotals();
+    closeHistoryModal();
     showToast(`Expediente ${els.codigoObra.value || record.id} cargado en el formulario.`, 'success');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
-  async function deleteBudgetFromHistory(index) {
-    const record = historyRecords[index];
+  async function deleteBudgetFromHistory(index, key = '', { fromModal = false } = {}) {
+    const resolvedIndex = key ? findRecordIndexByKey(key) : index;
+    const record = historyRecords[resolvedIndex];
     if (!record) return;
 
     const targetUrl = getActiveScriptUrl();
@@ -702,8 +749,10 @@
       return;
     }
 
-    const codigo = (record.meta && record.meta.codigoObra) || record.id;
-    renderHistoryLoading();
+    const codigo = getRecordKey(record);
+    if (fromModal) {
+      renderHistoryLoading();
+    }
 
     try {
       const response = await fetch(targetUrl, {
@@ -712,21 +761,30 @@
         body: JSON.stringify({ action: 'delete', id: codigo, codigoObra: codigo })
       });
 
+      if (!response.ok) {
+        throw new Error(`HTTP ${response.status}`);
+      }
+
       const data = await response.json();
       if (!data || data.ok === false) {
         throw new Error((data && data.error) || 'No se pudo eliminar en Google Sheets');
       }
 
       await fetchBudgetsFromGoogleSheets({ silent: true });
-      renderHistoryModal();
+      if (fromModal) {
+        renderHistoryModal();
+      }
       showToast(`Registro ${codigo} eliminado de Google Sheets.`, 'success');
     } catch (error) {
-      renderHistoryModal('No se pudo eliminar el registro en Google Sheets.');
+      if (fromModal) {
+        renderHistoryModal('No se pudo eliminar el registro en Google Sheets.');
+      }
       showToast('Error al eliminar en Google Sheets.', 'error');
     }
   }
 
   function loadSampleProject() {
+    clearValidationErrors();
     els.codigoObra.value = 'OBR-2026-014';
     els.plazoEjecucion.value = '60';
     els.moneda.value = 'Bs.';
@@ -755,6 +813,7 @@
     ];
 
     markAsDraft();
+    recalculateTotals();
     showToast('Obra de ejemplo cargada en el formulario.', 'success');
   }
 
@@ -803,12 +862,13 @@
   }
 
   function clearAllForm() {
+    clearValidationErrors();
     document.getElementById('project-meta-form').reset();
     els.observaciones.value = '';
     els.porcentajeIva.value = '16';
     setTodayDates();
     partidas = [];
-    recalculateTotals();
+    recalculateTotals({ normalizeInput: true });
     markAsDraft();
     showToast('Formulario reiniciado.');
   }
@@ -819,6 +879,12 @@
     document.getElementById('btn-print').addEventListener('click', () => window.print());
     document.getElementById('btn-clear-form').addEventListener('click', clearAllForm);
     els.btnSaveBudget.addEventListener('click', saveBudgetToStorage);
+
+    document.getElementById('project-meta-form').addEventListener('input', (e) => {
+      if (e.target.classList.contains('input-error') && e.target.value.trim()) {
+        e.target.classList.remove('input-error');
+      }
+    });
 
     if (els.btnRefreshReportes) {
       els.btnRefreshReportes.addEventListener('click', async () => {
@@ -838,37 +904,52 @@
       els.tbodyReportes.addEventListener('click', async (e) => {
         const loadBtn = e.target.closest('[data-report-load]');
         const delBtn = e.target.closest('[data-report-delete]');
-        if (loadBtn) loadBudgetFromHistory(Number(loadBtn.dataset.reportLoad));
-        if (delBtn) await deleteBudgetFromHistory(Number(delBtn.dataset.reportDelete));
+        if (loadBtn) {
+          loadBudgetFromHistory(Number(loadBtn.dataset.reportLoad), loadBtn.dataset.reportKey || '');
+        }
+        if (delBtn) {
+          await deleteBudgetFromHistory(
+            Number(delBtn.dataset.reportDelete),
+            delBtn.dataset.reportKey || '',
+            { fromModal: false }
+          );
+        }
       });
     }
 
     els.rifContratista.addEventListener('input', handleRifMask);
-    els.moneda.addEventListener('change', recalculateTotals);
-    els.porcentajeIva.addEventListener('input', recalculateTotals);
+    els.moneda.addEventListener('change', () => recalculateTotals());
+    els.porcentajeIva.addEventListener('input', () => recalculateTotals());
+    els.porcentajeIva.addEventListener('blur', () => recalculateTotals({ normalizeInput: true }));
 
     document.getElementById('btn-open-history').addEventListener('click', async () => {
-      els.historyModal.classList.add('open');
+      openHistoryModal();
       renderHistoryLoading();
       await fetchBudgetsFromGoogleSheets({ silent: false });
       renderHistoryModal();
     });
 
-    document.getElementById('btn-close-history').addEventListener('click', () => {
-      els.historyModal.classList.remove('open');
-    });
+    document.getElementById('btn-close-history').addEventListener('click', closeHistoryModal);
 
     els.historyModal.addEventListener('click', (e) => {
       if (e.target === els.historyModal) {
-        els.historyModal.classList.remove('open');
+        closeHistoryModal();
       }
     });
 
     els.historyListContainer.addEventListener('click', async (e) => {
       const loadBtn = e.target.closest('[data-history-load]');
       const delBtn = e.target.closest('[data-history-delete]');
-      if (loadBtn) loadBudgetFromHistory(Number(loadBtn.dataset.historyLoad));
-      if (delBtn) await deleteBudgetFromHistory(Number(delBtn.dataset.historyDelete));
+      if (loadBtn) {
+        loadBudgetFromHistory(Number(loadBtn.dataset.historyLoad), loadBtn.dataset.historyKey || '');
+      }
+      if (delBtn) {
+        await deleteBudgetFromHistory(
+          Number(delBtn.dataset.historyDelete),
+          delBtn.dataset.historyKey || '',
+          { fromModal: true }
+        );
+      }
     });
   }
 
