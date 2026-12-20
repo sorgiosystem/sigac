@@ -3,7 +3,7 @@
 
   // URL de implementación Web App (/exec) de Google Apps Script
   const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbydRxGhY8_uq_3s1syHCl5i0MEog8Zw4upxsCYCYcrVhiRKsvd2JBvzDpIzmLcVjPg3/exec';
-  const UNIDADES_COVENIN = ['m²', 'm³', 'ml', 'Litro', 'kgf', 'ton', 'und', 'pza', 'pto', 'Global', 'Día', 'Mes', 'hr', 'Persona', 'Global', 'Cama', 'Equipo', 'Par'];
+  const UNIDADES_COVENIN = ['m²', 'm³', 'ml', 'Litro', 'kgf', 'ton', 'und', 'pza', 'pto', 'Global', 'Día', 'Mes', 'hr', 'Persona', 'Cama', 'Equipo', 'Par'];
   const TIPOS_PARTIDA = ['Arranque', 'Diario', 'Mensual', 'Otro'];
   const ESTADOS_PARTIDA = ['Cancelada', 'Confirmado', 'Por confirmar', 'Propuesta', 'Suspendida'];
 
@@ -12,7 +12,7 @@
   let historyRecords = [];
   let isLoadingHistory = false;
 
-  // Referencias del DOM
+  // Referencias del DOM (alineadas con index.html)
   const els = {
     currentDate: document.getElementById('current-date'),
     savedCount: document.getElementById('saved-count'),
@@ -30,18 +30,27 @@
     rifContratista: document.getElementById('rif-contratista'),
     porcentajeIva: document.getElementById('porcentaje-iva'),
     observaciones: document.getElementById('observaciones-tecnicas'),
-    searchPartidas: document.getElementById('search-partidas'),
-    tbody: document.getElementById('partidas-tbody'),
-    statTotalItems: document.getElementById('stat-total-items'),
-    statTotalQty: document.getElementById('stat-total-qty'),
-    statTopItem: document.getElementById('stat-top-item'),
+
+    // Tabla de Reportes Diarios
+    searchReportes: document.getElementById('search-reportes'),
+    btnRefreshReportes: document.getElementById('btn-refresh-reportes'),
+    tbodyReportes: document.getElementById('reportes-tbody'),
+    reportesFooterInfo: document.getElementById('reportes-footer-info'),
+
+    // Estadísticas
+    statTotalReportes: document.getElementById('stat-total-reportes'),
+    statTotalPartidas: document.getElementById('stat-total-partidas'),
+    statLastReport: document.getElementById('stat-last-report'),
+
+    // Resumen Financiero
     summarySubtotal: document.getElementById('summary-subtotal'),
     summaryIvaRate: document.getElementById('summary-iva-rate'),
     summaryIva: document.getElementById('summary-iva'),
     summaryGrandTotal: document.getElementById('summary-grand-total'),
+
+    // Modal y notificaciones
     historyModal: document.getElementById('history-modal'),
     historyListContainer: document.getElementById('history-list-container'),
-    csvFileInput: document.getElementById('csv-file-input'),
     toastContainer: document.getElementById('toast-container'),
     btnSaveBudget: document.getElementById('btn-save-budget')
   };
@@ -83,13 +92,11 @@
 
     const str = String(rawDate).trim();
 
-    // Formato YYYY-MM-DD o ISO (ej. 2026-12-15T04:00:00.000Z)
     const isoDateMatch = str.match(/^(\d{4})-(\d{2})-(\d{2})/);
     if (isoDateMatch) {
       return `${isoDateMatch[1]}-${isoDateMatch[2]}-${isoDateMatch[3]}`;
     }
 
-    // Formato DD/MM/YYYY o DD-MM-YYYY
     const dmyMatch = str.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})/);
     if (dmyMatch) {
       const day = dmyMatch[1].padStart(2, '0');
@@ -111,9 +118,9 @@
   function init() {
     setTodayDates();
     bindEvents();
-    addEmptyRow();
     updateSavedCounter();
     refreshSheetsConnectionIndicator();
+    renderReportesTable();
     recalculateTotals();
     fetchBudgetsFromGoogleSheets({ silent: true });
   }
@@ -121,8 +128,12 @@
   function setTodayDates() {
     const now = new Date();
     const options = { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' };
-    els.currentDate.textContent = now.toLocaleDateString('es-VE', options);
-    els.fechaPresupuesto.value = normalizeDateInputValue(now);
+    if (els.currentDate) {
+      els.currentDate.textContent = now.toLocaleDateString('es-VE', options);
+    }
+    if (els.fechaPresupuesto) {
+      els.fechaPresupuesto.value = normalizeDateInputValue(now);
+    }
   }
 
   // Formateo numérico estándar venezolano
@@ -135,27 +146,27 @@
     return `${currency} ${formatted}`;
   }
 
-  function formatNumber(num) {
-    return Number(num || 0).toLocaleString('es-VE', {
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2
+  function formatDateLabel(isoOrDate) {
+    if (!isoOrDate) return '—';
+    const d = new Date(isoOrDate);
+    if (isNaN(d.getTime())) return String(isoOrDate);
+    return d.toLocaleDateString('es-VE', {
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit'
     });
   }
 
-  function formatDateLabel(isoOrDate) {
-    if (!isoOrDate) return '';
-    const d = new Date(isoOrDate);
-    if (isNaN(d.getTime())) return String(isoOrDate);
-    return d.toLocaleString('es-VE', {
-      year: 'numeric',
-      month: '2-digit',
-      day: '2-digit',
-      hour: '2-digit',
-      minute: '2-digit'
-    });
+  function escapeHtml(text) {
+    return String(text || '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
   }
 
   function showToast(message, type = 'info') {
+    if (!els.toastContainer) return;
     const toast = document.createElement('div');
     toast.className = `toast ${type}`;
     toast.textContent = message;
@@ -165,7 +176,6 @@
     }, 3600);
   }
 
-  // Gestión de filas de partidas
   function createPartidaObject(data = {}) {
     const rawUnit = String(data.unidad || data.Unidad || 'm²').trim();
     const matchedUnit = UNIDADES_COVENIN.find((u) => u.toLowerCase() === rawUnit.toLowerCase());
@@ -200,192 +210,133 @@
       cantidad: cantRaw !== undefined && cantRaw !== '' ? parseNumericValue(cantRaw, 0) : 1,
       veces_periodo: vecesRaw !== undefined && vecesRaw !== '' ? parseNumericValue(vecesRaw, 1) : 1,
       precio: precRaw !== undefined && precRaw !== '' ? parseNumericValue(precRaw, 0) : 0,
-      estado: matchedEstado || rawEstado || 'Pendiente',
+      estado: matchedEstado || rawEstado || 'Por confirmar',
       observacion: String(rawObs || '').trim()
     };
-  }
-
-  function addEmptyRow(data = {}) {
-    partidas.push(createPartidaObject(data));
-    renderTable();
-    recalculateTotals();
-    markAsDraft();
-  }
-
-  function duplicateRow(index) {
-    const source = partidas[index];
-    if (!source) return;
-    const copy = createPartidaObject({
-      codigo: source.codigo,
-      descripcion: source.descripcion,
-      tipo: source.tipo,
-      unidad: source.unidad,
-      cantidad: source.cantidad,
-      veces_periodo: source.veces_periodo,
-      precio: source.precio,
-      estado: source.estado,
-      observacion: source.observacion
-    });
-    partidas.splice(index + 1, 0, copy);
-    renderTable();
-    recalculateTotals();
-    markAsDraft();
-    showToast('Partida duplicada correctamente.');
-  }
-
-  function removeRow(index) {
-    if (partidas.length === 1) {
-      partidas[0] = createPartidaObject();
-    } else {
-      partidas.splice(index, 1);
-    }
-    renderTable();
-    recalculateTotals();
-    markAsDraft();
-  }
-
-  function buildSelectOptions(optionsList, currentValue) {
-    const baseOptions = optionsList
-      .map((opt) => `<option value="${escapeHtml(opt)}" ${currentValue === opt ? 'selected' : ''}>${escapeHtml(opt)}</option>`)
-      .join('');
-    const hasCustom = currentValue && !optionsList.includes(currentValue);
-    return hasCustom
-      ? `<option value="${escapeHtml(currentValue)}" selected>${escapeHtml(currentValue)}</option>${baseOptions}`
-      : baseOptions;
-  }
-
-  function renderTable() {
-    const filterText = els.searchPartidas.value.trim().toLowerCase();
-    els.tbody.innerHTML = '';
-
-    partidas.forEach((item, index) => {
-      if (
-        filterText &&
-        !item.codigo.toLowerCase().includes(filterText) &&
-        !item.descripcion.toLowerCase().includes(filterText) &&
-        !String(item.tipo || '').toLowerCase().includes(filterText) &&
-        !String(item.estado || '').toLowerCase().includes(filterText) &&
-        !String(item.observacion || '').toLowerCase().includes(filterText)
-      ) {
-        return;
-      }
-
-      const tr = document.createElement('tr');
-      const parcial = calculatePartidaTotal(item);
-      const tipoOptions = buildSelectOptions(TIPOS_PARTIDA, item.tipo);
-      const unitOptions = buildSelectOptions(UNIDADES_COVENIN, item.unidad);
-      const estadoOptions = buildSelectOptions(ESTADOS_PARTIDA, item.estado);
-
-      tr.innerHTML = `
-        <td class="text-center">
-          <span class="item-number-badge">${String(index + 1).padStart(2, '0')}</span>
-        </td>
-        <td>
-          <input type="text" class="cell-input cell-mono" data-field="codigo" data-index="${index}"
-            value="${escapeHtml(item.codigo)}" placeholder="C-000-000" />
-        </td>
-        <td>
-          <input type="text" class="cell-input" data-field="descripcion" data-index="${index}"
-            value="${escapeHtml(item.descripcion)}" placeholder="Descripción técnica de la partida..." />
-        </td>
-        <td>
-          <select class="cell-input" data-field="tipo" data-index="${index}">
-            ${tipoOptions}
-          </select>
-        </td>
-        <td>
-          <select class="cell-input" data-field="unidad" data-index="${index}">
-            ${unitOptions}
-          </select>
-        </td>
-        <td>
-          <input type="number" step="0.01" min="0" class="cell-input cell-mono text-right"
-            data-field="cantidad" data-index="${index}" value="${item.cantidad}" />
-        </td>
-        <td>
-          <input type="number" step="1" min="0" class="cell-input cell-mono text-right"
-            data-field="veces_periodo" data-index="${index}" value="${item.veces_periodo}" />
-        </td>
-        <td>
-          <input type="number" step="0.01" min="0" class="cell-input cell-mono text-right"
-            data-field="precio" data-index="${index}" value="${item.precio}" />
-        </td>
-        <td class="text-right">
-          <span class="cell-total-value" id="row-total-${index}">${formatCurrency(parcial)}</span>
-        </td>
-        <td>
-          <select class="cell-input" data-field="estado" data-index="${index}">
-            ${estadoOptions}
-          </select>
-        </td>
-        <td>
-          <input type="text" class="cell-input" data-field="observacion" data-index="${index}"
-            value="${escapeHtml(item.observacion)}" placeholder="Observación..." />
-        </td>
-        <td class="text-center no-print">
-          <div class="row-action-group">
-            <button type="button" class="icon-btn" data-action="duplicate" data-index="${index}" title="Duplicar partida">⧉</button>
-            <button type="button" class="icon-btn delete" data-action="delete" data-index="${index}" title="Eliminar partida">✕</button>
-          </div>
-        </td>
-      `;
-
-      els.tbody.appendChild(tr);
-    });
-  }
-
-  function escapeHtml(text) {
-    return String(text || '')
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;');
   }
 
   function calculatePartidaTotal(partida) {
     const cantidad = Number(partida.cantidad) || 0;
     const vecesPeriodo = Number(partida.veces_periodo) || 1;
     const precio = Number(partida.precio) || 0;
-
     return cantidad * vecesPeriodo * precio;
   }
 
-  // Cálculo en tiempo real
+  // Filtrado de reportes diarios según el buscador
+  function getFilteredReportes() {
+    const filterText = (els.searchReportes ? els.searchReportes.value : '').trim().toLowerCase();
+    if (!filterText) return historyRecords.map((rec, idx) => ({ rec, idx }));
+
+    return historyRecords
+      .map((rec, idx) => ({ rec, idx }))
+      .filter(({ rec }) => {
+        const meta = rec.meta || {};
+        const codigo = String(meta.codigoObra || rec.id || '').toLowerCase();
+        const empresa = String(meta.empresaContratista || '').toLowerCase();
+        const ente = String(meta.enteContratante || '').toLowerCase();
+        const objeto = String(meta.objetoObra || '').toLowerCase();
+        const fecha = String(rec.fechaPresupuesto || meta.fechaPresupuesto || '').toLowerCase();
+        return (
+          codigo.includes(filterText) ||
+          empresa.includes(filterText) ||
+          ente.includes(filterText) ||
+          objeto.includes(filterText) ||
+          fecha.includes(filterText)
+        );
+      });
+  }
+
+  // Renderizado de la tabla principal de reportes diarios
+  function renderReportesTable() {
+    if (!els.tbodyReportes) return;
+
+    if (isLoadingHistory) {
+      els.tbodyReportes.innerHTML =
+        '<tr><td colspan="10" class="text-center" style="padding:24px; color:#64748b;">Cargando reportes diarios desde Google Sheets...</td></tr>';
+      return;
+    }
+
+    const filtered = getFilteredReportes();
+
+    if (!filtered.length) {
+      els.tbodyReportes.innerHTML =
+        '<tr><td colspan="10" class="text-center" style="padding:24px; color:#64748b;">No se encontraron reportes diarios registrados.</td></tr>';
+      if (els.reportesFooterInfo) {
+        els.reportesFooterInfo.textContent = 'Mostrando 0 reportes diarios sincronizados.';
+      }
+      return;
+    }
+
+    els.tbodyReportes.innerHTML = filtered
+      .map(({ rec, idx }, displayIndex) => {
+        const meta = rec.meta || {};
+        const codigo = meta.codigoObra || rec.id || `REP-${idx + 1}`;
+        const fecha = formatDateLabel(rec.fechaPresupuesto || meta.fechaPresupuesto || rec.savedAt);
+        const objeto = meta.objetoObra || 'Sin descripción';
+        const empresa = meta.empresaContratista || '—';
+        const ente = meta.enteContratante || '—';
+        const plazo = meta.plazoEjecucion || '—';
+        const currency = meta.moneda === 'USD' ? 'USD' : 'Bs.';
+        const partidasCount = Array.isArray(rec.partidas) ? rec.partidas.length : 0;
+        const montoTotal = Number(rec.grandTotal || 0);
+
+        return `
+          <tr>
+            <td class="text-center">
+              <span class="item-number-badge">${String(displayIndex + 1).padStart(2, '0')}</span>
+            </td>
+            <td class="cell-mono"><strong>${escapeHtml(codigo)}</strong></td>
+            <td>${escapeHtml(fecha)}</td>
+            <td>${escapeHtml(objeto)}</td>
+            <td>${escapeHtml(empresa)}</td>
+            <td>${escapeHtml(ente)}</td>
+            <td class="text-center">${escapeHtml(String(plazo))}</td>
+            <td class="text-center">${partidasCount}</td>
+            <td class="text-right">
+              <span class="cell-total-value">${formatCurrency(montoTotal, currency)}</span>
+            </td>
+            <td class="text-center no-print">
+              <div class="row-action-group">
+                <button type="button" class="btn btn-outline-primary" style="padding:4px 8px; font-size:0.75rem;" data-report-load="${idx}">Cargar</button>
+                <button type="button" class="icon-btn delete" data-report-delete="${idx}" title="Eliminar reporte">✕</button>
+              </div>
+            </td>
+          </tr>
+        `;
+      })
+      .join('');
+
+    if (els.reportesFooterInfo) {
+      els.reportesFooterInfo.textContent = `Mostrando ${filtered.length} de ${historyRecords.length} reportes diarios sincronizados.`;
+    }
+  }
+
+  // Cálculo consolidado de los reportes filtrados
   function recalculateTotals() {
+    const filtered = getFilteredReportes();
     let subtotal = 0;
-    let totalQty = 0;
-    let maxItemAmount = 0;
-    let maxItemLabel = '—';
+    let totalPartidasCount = 0;
+    let lastReportLabel = '—';
 
-    partidas.forEach((item, index) => {
-      const qty = Number(item.cantidad) || 0;
-      const vecesPeriodo = Number(item.veces_periodo) || 1;
-      const rowTotal = calculatePartidaTotal(item);
-
-      subtotal += rowTotal;
-      totalQty += qty * vecesPeriodo;
-
-      if (rowTotal > maxItemAmount) {
-        maxItemAmount = rowTotal;
-        maxItemLabel = item.codigo
-          ? `${item.codigo} (${formatCurrency(rowTotal)})`
-          : `Partida #${index + 1}`;
-      }
-
-      const rowTotalEl = document.getElementById(`row-total-${index}`);
-      if (rowTotalEl) {
-        rowTotalEl.textContent = formatCurrency(rowTotal);
-      }
+    filtered.forEach(({ rec }) => {
+      subtotal += Number(rec.grandTotal || 0);
+      totalPartidasCount += Array.isArray(rec.partidas) ? rec.partidas.length : 0;
     });
+
+    if (filtered.length > 0) {
+      const latest = filtered[0].rec;
+      lastReportLabel = (latest.meta && latest.meta.codigoObra) || latest.id || '—';
+    }
 
     const ivaValue = parseFloat(els.porcentajeIva.value) || 0;
     const ivaRate = Math.min(100, Math.max(0, ivaValue));
     const ivaAmount = subtotal * (ivaRate / 100);
 
     els.porcentajeIva.value = ivaRate;
-    els.statTotalItems.textContent = partidas.length;
-    els.statTotalQty.textContent = formatNumber(totalQty);
-    els.statTopItem.textContent = maxItemLabel;
+    if (els.statTotalReportes) els.statTotalReportes.textContent = filtered.length;
+    if (els.statTotalPartidas) els.statTotalPartidas.textContent = totalPartidasCount;
+    if (els.statLastReport) els.statLastReport.textContent = lastReportLabel;
+
     els.summarySubtotal.textContent = formatCurrency(subtotal);
     els.summaryIvaRate.textContent = ivaRate;
     els.summaryIva.textContent = formatCurrency(ivaAmount);
@@ -419,7 +370,7 @@
     }
   }
 
-  // Validación y Guardado en Google Sheets
+  // Validación del formulario principal
   function validateForm() {
     const requiredFields = [
       els.codigoObra,
@@ -441,18 +392,6 @@
         field.classList.remove('input-error');
       }
     });
-
-    const hasValidPartida = partidas.some((p) =>
-      p.descripcion.trim() !== '' &&
-      Number(p.cantidad) > 0 &&
-      Number(p.veces_periodo) > 0 &&
-      Number(p.precio) > 0
-    );
-
-    if (!hasValidPartida) {
-      showToast('Debe registrar al menos una partida con descripción, cantidad y precio mayor a cero.', 'error');
-      return false;
-    }
 
     if (!valid) {
       showToast('Complete los campos obligatorios marcados en rojo antes de guardar.', 'error');
@@ -484,7 +423,7 @@
       if (data && data.ok) {
         markAsSaved();
         refreshSheetsConnectionIndicator(true);
-        showToast(`Presupuesto ${data.codigoObra || record.id} guardado en Google Sheets.`, 'success');
+        showToast(`Reporte ${data.codigoObra || record.id} guardado en Google Sheets.`, 'success');
         await fetchBudgetsFromGoogleSheets({ silent: true });
         return true;
       } else {
@@ -512,7 +451,6 @@
     const ivaValue = parseFloat(els.porcentajeIva.value) || 0;
     const ivaRate = Math.min(100, Math.max(0, ivaValue));
     const grandTotal = subtotal * (1 + ivaRate / 100);
-
     const normalizedFecha = normalizeDateInputValue(els.fechaPresupuesto.value);
 
     const record = {
@@ -544,7 +482,7 @@
     }
   }
 
-  // Carga del historial y sus partidas directamente desde Google Sheets
+  // Carga del historial directamente desde Google Sheets
   async function fetchBudgetsFromGoogleSheets({ silent = false } = {}) {
     const targetUrl = getActiveScriptUrl();
     if (!targetUrl) {
@@ -553,6 +491,8 @@
     }
 
     isLoadingHistory = true;
+    renderReportesTable();
+
     try {
       const response = await fetch(`${targetUrl}?action=history&_t=${Date.now()}`, {
         method: 'GET'
@@ -583,12 +523,14 @@
       return historyRecords;
     } finally {
       isLoadingHistory = false;
+      renderReportesTable();
+      recalculateTotals();
     }
   }
 
   function renderHistoryLoading() {
     els.historyListContainer.innerHTML =
-      '<p style="color:#64748b; text-align:center; padding:24px 0;">Cargando presupuestos y partidas</p>';
+      '<p style="color:#64748b; text-align:center; padding:24px 0;">Cargando presupuestos y partidas...</p>';
   }
 
   function renderHistoryModal(errorMessage = '') {
@@ -617,8 +559,7 @@
         const ente = meta.enteContratante || '';
         const objeto = meta.objetoObra || 'Sin descripción';
         const currency = meta.moneda === 'USD' ? 'USD' : 'Bs.';
-        const partidasList = Array.isArray(item.partidas) ? item.partidas : [];
-        const partidasCount = partidasList.length;
+        const partidasCount = Array.isArray(item.partidas) ? item.partidas.length : 0;
         const fechaReg = formatDateLabel(item.fechaPresupuesto || meta.fechaPresupuesto);
         const formattedTotal = Number(item.grandTotal || 0).toLocaleString('es-VE', {
           minimumFractionDigits: 2,
@@ -653,8 +594,6 @@
     const record = historyRecords[index];
     if (!record) return;
 
-    console.log('Registro cargado desde historial:', record);
-
     const meta = record.meta || {};
     const fechaOrigen =
       record.fechaPresupuesto ||
@@ -677,19 +616,14 @@
     els.porcentajeIva.value = meta.porcentajeIva ?? 16;
     els.observaciones.value = meta.observaciones || '';
 
-    const rawPartidas = Array.isArray(record.partidas) ? record.partidas : [];
-    if (rawPartidas.length > 0) {
-      partidas = rawPartidas.map((p) => createPartidaObject(p));
-      showToast(`Expediente ${els.codigoObra.value || record.id} (${partidas.length} partidas) cargado desde Google Sheets.`, 'success');
-    } else {
-      partidas = [createPartidaObject()];
-      showToast('Expediente cargado, pero no se encontraron partidas asociadas en Google Sheets.', 'error');
-    }
+    partidas = Array.isArray(record.partidas)
+      ? record.partidas.map((p) => createPartidaObject(p))
+      : [];
 
-    renderTable();
-    recalculateTotals();
     markAsSaved();
     els.historyModal.classList.remove('open');
+    showToast(`Expediente ${els.codigoObra.value || record.id} cargado en el formulario.`, 'success');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
   async function deleteBudgetFromHistory(index) {
@@ -743,84 +677,47 @@
     partidas = [
       createPartidaObject({
         codigo: 'E-311.110.110',
-        descripcion: 'Demolición de pavimentos de concreto asfáltico con equipo liviano (compresor), incluye bote hasta 5 km.',
-        tipo: 'Ejecución',
+        descripcion: 'Demolición de pavimentos de concreto asfáltico con equipo liviano.',
+        tipo: 'Arranque',
         unidad: 'm³',
         cantidad: 85.5,
         veces_periodo: 1,
         precio: 1450.0,
-        estado: 'Pendiente',
+        estado: 'Confirmado',
         observacion: 'Requiere permiso de intervención vial.'
-      }),
-      createPartidaObject({
-        codigo: 'C-121.300.101',
-        descripcion: 'Suministro, transporte y colocación de mezcla asfáltica en caliente tipo IV para bacheo mecanizado.',
-        tipo: 'Suministro',
-        unidad: 'ton',
-        cantidad: 210.0,
-        veces_periodo: 2,
-        precio: 4850.0,
-        estado: 'En ejecución',
-        observacion: 'Control de temperatura en planta y sitio.'
-      }),
-      createPartidaObject({
-        codigo: 'C-120.100.050',
-        descripcion: 'Riego de adherencia con emulsión asfáltica catiónica de rotura rápida (RC-250).',
-        tipo: 'Ejecución',
-        unidad: 'm²',
-        cantidad: 1850.0,
-        veces_periodo: 1,
-        precio: 95.5,
-        estado: 'Pendiente',
-        observacion: ''
-      }),
-      createPartidaObject({
-        codigo: 'C-200.410.012',
-        descripcion: 'Demarcación vial continua y discontinua con pintura de tráfico acrílica reflectorizada (ancho 12 cm).',
-        tipo: 'Servicio',
-        unidad: 'ml',
-        cantidad: 1240.0,
-        veces_periodo: 1,
-        precio: 140.0,
-        estado: 'Pendiente',
-        observacion: 'Aplicar al finalizar el bacheo.'
       })
     ];
 
-    renderTable();
-    recalculateTotals();
     markAsDraft();
-    showToast('Obra de ejemplo cargada para pruebas.', 'success');
+    showToast('Obra de ejemplo cargada en el formulario.', 'success');
   }
 
   function exportToCsv() {
+    const filtered = getFilteredReportes();
     const headers = [
-      'Item',
-      'Codigo_COVENIN',
-      'Descripcion',
-      'Tipo',
-      'Unidad',
-      'Cantidad',
-      'veces_periodo',
-      'Precio_Unitario',
-      'Total_Parcial',
-      'estado',
-      'observacion'
+      'N',
+      'Codigo_Expediente',
+      'Fecha_Reporte',
+      'Objeto_Obra',
+      'Empresa_Contratista',
+      'Ente_Contratante',
+      'Plazo_Dias',
+      'Partidas',
+      'Monto_Total'
     ];
-    const rows = partidas.map((p, i) => {
-      const total = calculatePartidaTotal(p);
+
+    const rows = filtered.map(({ rec }, i) => {
+      const meta = rec.meta || {};
       return [
         i + 1,
-        `"${(p.codigo || '').replace(/"/g, '""')}"`,
-        `"${(p.descripcion || '').replace(/"/g, '""')}"`,
-        `"${(p.tipo || '').replace(/"/g, '""')}"`,
-        `"${p.unidad}"`,
-        Number(p.cantidad) || 0,
-        Number(p.veces_periodo) || 0,
-        Number(p.precio) || 0,
-        total.toFixed(2),
-        `"${(p.estado || '').replace(/"/g, '""')}"`,
-        `"${(p.observacion || '').replace(/"/g, '""')}"`
+        `"${String(meta.codigoObra || rec.id || '').replace(/"/g, '""')}"`,
+        `"${String(rec.fechaPresupuesto || meta.fechaPresupuesto || '').replace(/"/g, '""')}"`,
+        `"${String(meta.objetoObra || '').replace(/"/g, '""')}"`,
+        `"${String(meta.empresaContratista || '').replace(/"/g, '""')}"`,
+        `"${String(meta.enteContratante || '').replace(/"/g, '""')}"`,
+        meta.plazoEjecucion || '',
+        Array.isArray(rec.partidas) ? rec.partidas.length : 0,
+        Number(rec.grandTotal || 0).toFixed(2)
       ].join(';');
     });
 
@@ -828,7 +725,7 @@
     const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
-    const filename = `${els.codigoObra.value.trim() || 'Presupuesto_SIGAC'}.csv`;
+    const filename = `Reportes_Diarios_SIGAC.csv`;
 
     link.href = url;
     link.setAttribute('download', filename);
@@ -839,134 +736,50 @@
     showToast(`Archivo ${filename} descargado.`);
   }
 
-  function handleCsvImport(e) {
-    const file = e.target.files[0];
-    if (!file) return;
-
-    const reader = new FileReader();
-    reader.onload = (event) => {
-      const text = event.target.result;
-      const lines = text.split(/\r?\n/).filter((l) => l.trim() !== '');
-      if (lines.length < 2) {
-        showToast('El archivo CSV no contiene filas de datos válidas.', 'error');
-        return;
-      }
-
-      const separator = lines[0].includes(';') ? ';' : ',';
-      const rawHeaders = lines[0].split(separator).map((h) => h.replace(/^"|"$/g, '').trim().toLowerCase());
-      const hasNamedHeaders = rawHeaders.some((h) =>
-        ['codigo', 'codigo_covenin', 'descripcion', 'tipo', 'unidad', 'cantidad', 'veces_periodo', 'precio', 'precio_unitario', 'estado', 'observacion', 'observación'].includes(h)
-      );
-
-      const imported = [];
-
-      for (let i = 1; i < lines.length; i++) {
-        const cols = lines[i].split(separator).map((c) => c.replace(/^"|"$/g, '').trim());
-        let itemData = {};
-
-        if (hasNamedHeaders) {
-          rawHeaders.forEach((h, idx) => {
-            if (h === 'codigo' || h === 'codigo_covenin') itemData.codigo = cols[idx];
-            else if (h === 'descripcion') itemData.descripcion = cols[idx];
-            else if (h === 'tipo') itemData.tipo = cols[idx];
-            else if (h === 'unidad') itemData.unidad = cols[idx];
-            else if (h === 'cantidad') itemData.cantidad = cols[idx];
-            else if (h === 'veces_periodo' || h === 'vecesperiodo') itemData.veces_periodo = cols[idx];
-            else if (h === 'precio' || h === 'precio_unitario') itemData.precio = cols[idx];
-            else if (h === 'estado') itemData.estado = cols[idx];
-            else if (h === 'observacion' || h === 'observación') itemData.observacion = cols[idx];
-          });
-        } else {
-          const offset = cols.length >= 6 ? 1 : 0;
-          itemData = {
-            codigo: cols[offset] || '',
-            descripcion: cols[offset + 1] || '',
-            unidad: UNIDADES_COVENIN.includes(cols[offset + 2]) ? cols[offset + 2] : 'und',
-            cantidad: parseNumericValue(cols[offset + 3], 0),
-            precio: parseNumericValue(cols[offset + 4], 0)
-          };
-        }
-
-        if (itemData.codigo || itemData.descripcion) {
-          imported.push(createPartidaObject(itemData));
-        }
-      }
-
-      if (imported.length > 0) {
-        partidas = imported;
-        renderTable();
-        recalculateTotals();
-        markAsDraft();
-        showToast(`${imported.length} partidas importadas desde CSV.`, 'success');
-      } else {
-        showToast('No se pudieron interpretar partidas válidas en el CSV.', 'error');
-      }
-      els.csvFileInput.value = '';
-    };
-    reader.readAsText(file, 'UTF-8');
-  }
-
   function clearAllForm() {
     document.getElementById('project-meta-form').reset();
     els.observaciones.value = '';
     els.porcentajeIva.value = '16';
     setTodayDates();
-    partidas = [createPartidaObject()];
-    renderTable();
+    partidas = [];
     recalculateTotals();
     markAsDraft();
     showToast('Formulario reiniciado.');
   }
 
   function bindEvents() {
-    document.getElementById('btn-add-row').addEventListener('click', () => addEmptyRow());
-    document.getElementById('btn-add-row-bottom').addEventListener('click', () => addEmptyRow());
     document.getElementById('btn-load-sample').addEventListener('click', loadSampleProject);
     document.getElementById('btn-export-csv').addEventListener('click', exportToCsv);
-    document.getElementById('btn-import-csv').addEventListener('click', () => els.csvFileInput.click());
-    els.csvFileInput.addEventListener('change', handleCsvImport);
     document.getElementById('btn-print').addEventListener('click', () => window.print());
     document.getElementById('btn-clear-form').addEventListener('click', clearAllForm);
     els.btnSaveBudget.addEventListener('click', saveBudgetToStorage);
 
+    if (els.btnRefreshReportes) {
+      els.btnRefreshReportes.addEventListener('click', async () => {
+        await fetchBudgetsFromGoogleSheets({ silent: false });
+        showToast('Reportes diarios actualizados.', 'info');
+      });
+    }
+
+    if (els.searchReportes) {
+      els.searchReportes.addEventListener('input', () => {
+        renderReportesTable();
+        recalculateTotals();
+      });
+    }
+
+    if (els.tbodyReportes) {
+      els.tbodyReportes.addEventListener('click', async (e) => {
+        const loadBtn = e.target.closest('[data-report-load]');
+        const delBtn = e.target.closest('[data-report-delete]');
+        if (loadBtn) loadBudgetFromHistory(Number(loadBtn.dataset.reportLoad));
+        if (delBtn) await deleteBudgetFromHistory(Number(delBtn.dataset.reportDelete));
+      });
+    }
+
     els.rifContratista.addEventListener('input', handleRifMask);
-    els.moneda.addEventListener('change', () => {
-      renderTable();
-      recalculateTotals();
-    });
+    els.moneda.addEventListener('change', recalculateTotals);
     els.porcentajeIva.addEventListener('input', recalculateTotals);
-    els.searchPartidas.addEventListener('input', renderTable);
-
-    els.tbody.addEventListener('input', (e) => {
-      const target = e.target;
-      const index = Number(target.dataset.index);
-      const field = target.dataset.field;
-      if (Number.isNaN(index) || !field || !partidas[index]) return;
-
-      partidas[index][field] = target.value;
-      recalculateTotals();
-      markAsDraft();
-    });
-
-    els.tbody.addEventListener('change', (e) => {
-      const target = e.target;
-      const index = Number(target.dataset.index);
-      const field = target.dataset.field;
-      if (Number.isNaN(index) || !field || !partidas[index]) return;
-
-      partidas[index][field] = target.value;
-      recalculateTotals();
-    });
-
-    els.tbody.addEventListener('click', (e) => {
-      const btn = e.target.closest('button[data-action]');
-      if (!btn) return;
-      const index = Number(btn.dataset.index);
-      const action = btn.dataset.action;
-
-      if (action === 'duplicate') duplicateRow(index);
-      if (action === 'delete') removeRow(index);
-    });
 
     document.getElementById('btn-open-history').addEventListener('click', async () => {
       els.historyModal.classList.add('open');
