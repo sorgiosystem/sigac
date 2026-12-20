@@ -2,11 +2,11 @@
   'use strict';
 
   // URL de implementación Web App (/exec) de Google Apps Script
-  const APPS_SCRIPT_URL =
-    'https://script.google.com/macros/s/AKfycbxcHaLKLpy-VshRYEFUtslf3QnafiCfywUlt73sCbu4Va1mDYsio4qY6ly2ZKbGRDGknA/exec';
+  const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbxssD0QJRvcnYRScCXyYsj44_NZSVveDVXc_2T0fSlZfhzGwj_tsaQCJhN6fYp_0p6mpQ/exec';
 
   let records = [];
   let isLoading = false;
+  let lastFocusedElement = null;
 
   const els = {
     currentDate: document.getElementById('current-date'),
@@ -64,8 +64,7 @@
 
   function setStatus(online, text) {
     if (els.sheetsStatusText) {
-      els.sheetsStatusText.textContent =
-        text || (online ? 'Conectado a Google Sheets' : 'Sin conexión a Sheets');
+      els.sheetsStatusText.textContent = text || (online ? 'Conectado a Google Sheets' : 'Sin conexión a Sheets');
     }
     if (els.sheetsStatusDot) {
       els.sheetsStatusDot.style.backgroundColor = online ? '#10b981' : '#ef4444';
@@ -86,7 +85,8 @@
       .replace(/&/g, '&amp;')
       .replace(/</g, '&lt;')
       .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;');
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
   }
 
   function toNumber(val) {
@@ -96,6 +96,15 @@
     return Number.isFinite(n) ? n : 0;
   }
 
+  function isAffirmative(val) {
+    const v = String(val ?? '')
+      .trim()
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '');
+    return v === 'si' || v === 'true' || v === '1';
+  }
+
   function normalizeDateInput(val) {
     if (!val) return '';
     const str = String(val).trim();
@@ -103,9 +112,7 @@
     if (iso) return `${iso[1]}-${iso[2]}-${iso[3]}`;
     const dmy = str.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})/);
     if (dmy) return `${dmy[3]}-${dmy[2].padStart(2, '0')}-${dmy[1].padStart(2, '0')}`;
-    const parsed = new Date(str);
-    if (Number.isNaN(parsed.getTime())) return '';
-    return `${parsed.getFullYear()}-${String(parsed.getMonth() + 1).padStart(2, '0')}-${String(parsed.getDate()).padStart(2, '0')}`;
+    return '';
   }
 
   function formatListField(val) {
@@ -121,95 +128,59 @@
   function extractTicketsPayload(data) {
     if (Array.isArray(data)) return data;
     if (!data || typeof data !== 'object') return null;
-    const candidates = [
-      data.tickets,
-      data.records,
-      data.data,
-      data.items,
-      data.reportes,
-      data.rows
-    ];
+    const candidates = [data.tickets, data.records, data.data, data.items, data.reportes, data.rows];
     return candidates.find((arr) => Array.isArray(arr)) || null;
   }
 
   function normalizeTicket(t) {
     const src = t || {};
     return {
-      timestamp: String(src.timestamp ?? src.Timestamp ?? ''),
-      fechaFormato: String(src.fechaFormato ?? src['Fecha Formato'] ?? ''),
-      nControl: String(src.numeroControl ?? src.nControl ?? src['N° Control'] ?? ''),
-      empresa: String(src.empresaContratante ?? src.empresa ?? src.Empresa ?? ''),
-      contrato: String(src.numeroContrato ?? src.contrato ?? src.Contrato ?? ''),
-      ods: String(src.numeroODS ?? src.ods ?? src.ODS ?? ''),
-      lugar: String(src.lugarTrabajo ?? src.lugar ?? src.Lugar ?? ''),
+      timestamp: String(src.timestamp ?? ''),
+      fechaFormato: String(src.fechaFormato ?? ''),
+      nControl: String(src.numeroControl ?? src['N° Control'] ?? ''),
+      empresa: String(src.empresaContratante ?? src.Empresa ?? ''),
+      contrato: String(src.numeroContrato ?? src.Contrato ?? ''),
+      ods: String(src.numeroODS ?? src.ODS ?? ''),
+      lugar: String(src.lugarTrabajo ?? src.Lugar ?? ''),
       dptoSolicitante: String(src.dptoSolicitante ?? src['Dpto. Solicitante'] ?? ''),
       personaSolicitante: String(src.personaSolicitante ?? src['Persona Solicitante'] ?? ''),
       fechaInicio: String(src.fechaInicio ?? src['Fecha Inicio'] ?? ''),
       fechaCulminacion: String(src.fechaCulminacion ?? src['Fecha Culminación'] ?? ''),
       horasOperativas: toNumber(src.horasOperativas ?? src['Horas Operativas']),
       horasEspera: toNumber(src.horasEspera ?? src['Horas Espera']),
-      fueraServicio: toNumber(
-        src.horasFueraServicio ?? src.fueraServicio ?? src['Fuera de Servicio']
-      ),
+      fueraServicio: toNumber(src.horasFueraServicio ?? src['Fuera de Servicio']),
       totalHoras: toNumber(src.totalHoras ?? src['Total Horas']),
-      nViajes: toNumber(src.numViajes ?? src.nViajes ?? src['N° Viajes']),
+      nViajes: toNumber(src.numViajes ?? src['N° Viajes']),
       sitioCarga: String(src.sitioCarga ?? src['Sitio Carga'] ?? ''),
       sitioDescarga: String(src.sitioDescarga ?? src['Sitio Descarga'] ?? ''),
-      novedad: String(src.novedadParada ?? src.novedad ?? src.Novedad ?? ''),
+      novedad: String(src.novedadParada ?? src.Novedad ?? ''),
       charlaSiaho: String(src.charlaSiaho ?? src['Charla SIAHO'] ?? ''),
-      incidente: String(src.incidenteSiaho ?? src.incidente ?? src.Incidente ?? ''),
+      incidente: String(src.incidenteSiaho ?? src.Incidente ?? ''),
       equipos: formatListField(src.equipos ?? src.Equipos),
       personal: formatListField(src.personal ?? src.Personal),
       observaciones: String(src.observaciones ?? src.Observaciones ?? '')
     };
   }
 
-  async function requestTickets(url) {
-    const res = await fetch(url, {
-      method: 'GET',
-      redirect: 'follow'
-    });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-
-    const text = await res.text();
-    let data;
-    try {
-      data = JSON.parse(text);
-    } catch {
-      throw new Error('La respuesta de Apps Script no es JSON válido.');
-    }
-
-    if (data && (data.ok === false || data.status === 'error')) {
-      throw new Error(data.error || data.message || 'Respuesta de error de Apps Script');
-    }
-
-    const rawList = extractTicketsPayload(data);
-    if (!rawList) {
-      throw new Error('La respuesta no contiene el arreglo tickets');
-    }
-
-    return rawList;
-  }
-
   async function fetchSheetData({ silent = false } = {}) {
+    if (isLoading) return;
     isLoading = true;
+    if (els.btnRefreshReportes) els.btnRefreshReportes.disabled = true;
     renderTable();
 
     try {
-      const stamp = Date.now();
-      const primaryUrl = `${APPS_SCRIPT_URL}?action=tickets&_t=${stamp}`;
-      let rawList;
+      const url = `${APPS_SCRIPT_URL}?action=tickets&_t=${Date.now()}`;
+      const res = await fetch(url, { method: 'GET' });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
 
-      try {
-        rawList = await requestTickets(primaryUrl);
-      } catch (primaryErr) {
-        // Respaldo por si el nuevo despliegue responde en la raíz sin ?action=tickets
-        const fallbackUrl = `${APPS_SCRIPT_URL}?_t=${stamp}`;
-        try {
-          rawList = await requestTickets(fallbackUrl);
-        } catch {
-          throw primaryErr;
-        }
+      const data = await res.json();
+      if (data && (data.ok === false || data.status === 'error')) {
+        throw new Error(data.error || 'Respuesta de error de Apps Script');
+      }
+
+      const rawList = extractTicketsPayload(data);
+      if (!rawList) {
+        throw new Error('La respuesta no contiene el arreglo tickets');
       }
 
       records = rawList.map(normalizeTicket);
@@ -222,6 +193,7 @@
       if (!silent) showToast(`Error: ${err.message}`, 'error');
     } finally {
       isLoading = false;
+      if (els.btnRefreshReportes) els.btnRefreshReportes.disabled = false;
       renderTable();
       recalculateSummary();
     }
@@ -248,9 +220,7 @@
           rec.equipos,
           rec.personal,
           rec.observaciones
-        ]
-          .join(' ')
-          .toLowerCase();
+        ].join(' ').toLowerCase();
         return haystack.includes(q);
       });
   }
@@ -273,8 +243,7 @@
     }
 
     els.tbodyReportes.innerHTML = filtered
-      .map(
-        ({ rec, idx }, i) => `
+      .map(({ rec, idx }, i) => `
         <tr>
           <td class="text-center"><span class="item-number-badge">${String(i + 1).padStart(2, '0')}</span></td>
           <td class="cell-mono"><strong>${escapeHtml(rec.nControl)}</strong></td>
@@ -294,8 +263,7 @@
             <button type="button" class="btn btn-outline-primary" style="padding:4px 10px; font-size:0.75rem;" data-load-idx="${idx}">Ver</button>
           </td>
         </tr>
-      `
-      )
+      `)
       .join('');
 
     if (els.reportesFooterInfo) {
@@ -319,8 +287,8 @@
       fueraServicio += rec.fueraServicio;
       totalHoras += rec.totalHoras;
       totalViajes += rec.nViajes;
-      if (String(rec.charlaSiaho).trim().toLowerCase().startsWith('s')) siahoSi += 1;
-      if (String(rec.incidente).trim().toLowerCase().startsWith('s')) incidentes += 1;
+      if (isAffirmative(rec.charlaSiaho)) siahoSi += 1;
+      if (isAffirmative(rec.incidente)) incidentes += 1;
     });
 
     if (els.statTotalReportes) els.statTotalReportes.textContent = filtered.length;
@@ -332,6 +300,25 @@
     if (els.summaryFueraServicio) els.summaryFueraServicio.textContent = `${fueraServicio} h`;
     if (els.summaryViajes) els.summaryViajes.textContent = totalViajes;
     if (els.summaryTotalHoras) els.summaryTotalHoras.textContent = `${totalHoras} h`;
+  }
+
+  function openHistoryModal() {
+    if (!els.historyModal) return;
+    lastFocusedElement = document.activeElement;
+    renderHistoryModal();
+    els.historyModal.classList.add('open');
+    els.historyModal.setAttribute('aria-hidden', 'false');
+    const closeBtn = document.getElementById('btn-close-history');
+    if (closeBtn) closeBtn.focus();
+  }
+
+  function closeHistoryModal() {
+    if (!els.historyModal) return;
+    els.historyModal.classList.remove('open');
+    els.historyModal.setAttribute('aria-hidden', 'true');
+    if (lastFocusedElement && typeof lastFocusedElement.focus === 'function') {
+      lastFocusedElement.focus();
+    }
   }
 
   function loadRecordIntoForm(index) {
@@ -362,13 +349,14 @@
     els.personal.value = rec.personal;
     els.observaciones.value = rec.observaciones;
 
+    const labelControl = rec.nControl ? `Control #${rec.nControl}` : 'Control sin número';
     if (els.statusBadge) {
-      els.statusBadge.textContent = `Control #${rec.nControl}`;
+      els.statusBadge.textContent = labelControl;
       els.statusBadge.classList.add('saved');
     }
 
-    if (els.historyModal) els.historyModal.classList.remove('open');
-    showToast(`Reporte #${rec.nControl} cargado.`, 'success');
+    closeHistoryModal();
+    showToast(`${labelControl} cargado.`, 'success');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
@@ -390,8 +378,7 @@
     }
 
     els.historyListContainer.innerHTML = records
-      .map(
-        (rec, idx) => `
+      .map((rec, idx) => `
         <div class="history-item">
           <div class="history-meta" style="flex:1;">
             <h4>N° Control ${escapeHtml(rec.nControl)} — ${escapeHtml(rec.empresa)}</h4>
@@ -404,8 +391,7 @@
             <button type="button" class="btn btn-primary" data-load-idx="${idx}">Ver</button>
           </div>
         </div>
-      `
-      )
+      `)
       .join('');
   }
 
@@ -420,22 +406,18 @@
     ];
 
     const csvCell = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
-    const rows = filtered.map(({ rec }) =>
-      [
-        csvCell(rec.timestamp), csvCell(rec.fechaFormato), csvCell(rec.nControl), csvCell(rec.empresa),
-        csvCell(rec.contrato), csvCell(rec.ods), csvCell(rec.lugar),
-        csvCell(rec.dptoSolicitante), csvCell(rec.personaSolicitante),
-        csvCell(rec.fechaInicio), csvCell(rec.fechaCulminacion),
-        rec.horasOperativas, rec.horasEspera, rec.fueraServicio, rec.totalHoras,
-        rec.nViajes, csvCell(rec.sitioCarga), csvCell(rec.sitioDescarga),
-        csvCell(rec.novedad), csvCell(rec.charlaSiaho), csvCell(rec.incidente),
-        csvCell(rec.equipos), csvCell(rec.personal), csvCell(rec.observaciones)
-      ].join(';')
-    );
+    const rows = filtered.map(({ rec }) => [
+      csvCell(rec.timestamp), csvCell(rec.fechaFormato), csvCell(rec.nControl), csvCell(rec.empresa),
+      csvCell(rec.contrato), csvCell(rec.ods), csvCell(rec.lugar),
+      csvCell(rec.dptoSolicitante), csvCell(rec.personaSolicitante),
+      csvCell(rec.fechaInicio), csvCell(rec.fechaCulminacion),
+      csvCell(rec.horasOperativas), csvCell(rec.horasEspera), csvCell(rec.fueraServicio), csvCell(rec.totalHoras),
+      csvCell(rec.nViajes), csvCell(rec.sitioCarga), csvCell(rec.sitioDescarga),
+      csvCell(rec.novedad), csvCell(rec.charlaSiaho), csvCell(rec.incidente),
+      csvCell(rec.equipos), csvCell(rec.personal), csvCell(rec.observaciones)
+    ].join(';'));
 
-    const blob = new Blob(['\uFEFF' + [headers.join(';'), ...rows].join('\n')], {
-      type: 'text/csv;charset=utf-8;'
-    });
+    const blob = new Blob(['\uFEFF' + [headers.join(';'), ...rows].join('\n')], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
@@ -470,17 +452,17 @@
       });
     }
 
-    document.getElementById('btn-open-history').addEventListener('click', () => {
-      renderHistoryModal();
-      els.historyModal.classList.add('open');
-    });
-
-    document.getElementById('btn-close-history').addEventListener('click', () => {
-      els.historyModal.classList.remove('open');
-    });
+    document.getElementById('btn-open-history').addEventListener('click', openHistoryModal);
+    document.getElementById('btn-close-history').addEventListener('click', closeHistoryModal);
 
     els.historyModal.addEventListener('click', (e) => {
-      if (e.target === els.historyModal) els.historyModal.classList.remove('open');
+      if (e.target === els.historyModal) closeHistoryModal();
+    });
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && els.historyModal?.classList.contains('open')) {
+        closeHistoryModal();
+      }
     });
 
     els.historyListContainer.addEventListener('click', (e) => {
@@ -492,10 +474,7 @@
   function init() {
     if (els.currentDate) {
       els.currentDate.textContent = new Date().toLocaleDateString('es-VE', {
-        weekday: 'long',
-        year: 'numeric',
-        month: 'long',
-        day: 'numeric'
+        weekday: 'long', year: 'numeric', month: 'long', day: 'numeric'
       });
     }
     bindEvents();
