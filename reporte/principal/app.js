@@ -222,6 +222,70 @@
     return cantidad * vecesPeriodo * precio;
   }
 
+  function extractRecordsPayload(data) {
+    if (Array.isArray(data)) return data;
+    if (!data || typeof data !== 'object') return null;
+
+    const candidates = [data.records, data.data, data.items, data.reportes, data.rows];
+    return candidates.find((arr) => Array.isArray(arr)) || null;
+  }
+
+  function normalizeSheetRecord(rec, idx) {
+    const meta = rec && typeof rec.meta === 'object' && rec.meta !== null ? rec.meta : rec || {};
+    const codigo =
+      meta.codigoObra ||
+      meta.codigo_obra ||
+      meta.Codigo_Obra ||
+      meta.codigo ||
+      rec.id ||
+      `REP-${idx + 1}`;
+
+    const fecha =
+      rec.fechaPresupuesto ||
+      rec.fecha_presupuesto ||
+      meta.fechaPresupuesto ||
+      meta.fecha_presupuesto ||
+      meta.fecha ||
+      rec.savedAt ||
+      '';
+
+    const rawPartidas = Array.isArray(rec.partidas)
+      ? rec.partidas
+      : Array.isArray(meta.partidas)
+        ? meta.partidas
+        : [];
+
+    const montoRaw =
+      rec.grandTotal ??
+      rec.total ??
+      meta.grandTotal ??
+      meta.montoTotal ??
+      meta.monto_total ??
+      0;
+
+    return {
+      ...rec,
+      id: codigo,
+      fechaPresupuesto: fecha,
+      meta: {
+        codigoObra: codigo,
+        fechaPresupuesto: normalizeDateInputValue(fecha),
+        plazoEjecucion: meta.plazoEjecucion ?? meta.plazo_ejecucion ?? meta.plazo ?? '',
+        moneda: meta.moneda || 'Bs.',
+        enteContratante: meta.enteContratante || meta.ente_contratante || meta.ente || '',
+        ubicacionObra: meta.ubicacionObra || meta.ubicacion_obra || meta.ubicacion || '',
+        objetoObra: meta.objetoObra || meta.objeto_obra || meta.objeto || meta.descripcion || '',
+        empresaContratista:
+          meta.empresaContratista || meta.empresa_contratista || meta.empresa || meta.contratista || '',
+        rifContratista: meta.rifContratista || meta.rif_contratista || meta.rif || '',
+        porcentajeIva: meta.porcentajeIva ?? meta.porcentaje_iva ?? meta.iva ?? 16,
+        observaciones: meta.observaciones || meta.observacion || ''
+      },
+      partidas: rawPartidas,
+      grandTotal: parseNumericValue(montoRaw, 0)
+    };
+  }
+
   // Filtrado de reportes diarios según el buscador
   function getFilteredReportes() {
     const filterText = (els.searchReportes ? els.searchReportes.value : '').trim().toLowerCase();
@@ -420,7 +484,7 @@
       });
 
       const data = await response.json();
-      if (data && data.ok) {
+      if (data && data.ok !== false) {
         markAsSaved();
         refreshSheetsConnectionIndicator(true);
         showToast(`Reporte ${data.codigoObra || record.id} guardado en Google Sheets.`, 'success');
@@ -503,14 +567,16 @@
       }
 
       const data = await response.json();
-      if (!data || !data.ok || !Array.isArray(data.records)) {
-        throw new Error((data && data.error) || 'Respuesta inválida de Google Sheets');
+      if (data && data.ok === false) {
+        throw new Error(data.error || 'Respuesta inválida de Google Sheets');
       }
 
-      historyRecords = data.records.map((rec) => ({
-        ...rec,
-        partidas: Array.isArray(rec.partidas) ? rec.partidas : []
-      }));
+      const rawList = extractRecordsPayload(data);
+      if (!rawList) {
+        throw new Error('No se encontró un arreglo de registros en la respuesta de Sheets');
+      }
+
+      historyRecords = rawList.map((rec, idx) => normalizeSheetRecord(rec, idx));
 
       updateSavedCounter();
       refreshSheetsConnectionIndicator(true);
@@ -518,7 +584,7 @@
     } catch (error) {
       refreshSheetsConnectionIndicator(false);
       if (!silent) {
-        showToast('No se pudo cargar el historial desde Google Sheets.', 'error');
+        showToast(`No se pudo cargar desde Google Sheets: ${error.message}`, 'error');
       }
       return historyRecords;
     } finally {
@@ -647,7 +713,7 @@
       });
 
       const data = await response.json();
-      if (!data || !data.ok) {
+      if (!data || data.ok === false) {
         throw new Error((data && data.error) || 'No se pudo eliminar en Google Sheets');
       }
 
@@ -725,7 +791,7 @@
     const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
-    const filename = `Reportes_Diarios_SIGAC.csv`;
+    const filename = 'Reportes_Diarios_SIGAC.csv';
 
     link.href = url;
     link.setAttribute('download', filename);
