@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Registro de Obra</title>
+  <title>Control de Reportes Diarios — SIGAC</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
@@ -16,7 +16,7 @@
     <div class="container topbar-inner">
       <div class="topbar-status">
         <span class="status-dot" id="sheets-status-dot"></span>
-        <span id="sheets-status-text">Sistema en línea</span>
+        <span id="sheets-status-text">Conectando con Google Sheets...</span>
       </div>
       <div class="topbar-meta">
         <span id="current-date"></span>
@@ -41,7 +41,7 @@
         </div>
         <div class="brand-text">
           <h1>Sistema de Gestión y Administración de Contratos</h1>
-          <p>Módulo Técnico de Consulta y Relación de Reportes Diarios</p>
+          <p>Consulta de Reportes Diarios — Hoja: Reportes</p>
         </div>
       </div>
 
@@ -52,7 +52,7 @@
               <path d="M12 8v4l3 3" />
               <circle cx="12" cy="12" r="9" />
             </svg>
-            Historial (<span id="saved-count">0</span>)
+            Registros (<span id="saved-count">0</span>)
           </button>
           <a href="https://sorgiosystem.github.io/sigac/principal/" target="_self" rel="noopener noreferrer" class="btn btn-outline-light">
             Portal Inicio ↗
@@ -69,12 +69,9 @@
     <section class="toolbar-card">
       <div class="toolbar-title">
         <h2>Control de Reportes Diarios de Obra</h2>
-        <span class="badge-draft" id="budget-status-badge">Borrador Activo</span>
+        <span class="badge-draft" id="report-status-badge">Sin selección</span>
       </div>
       <div class="toolbar-buttons">
-        <button type="button" class="btn btn-secondary" id="btn-load-sample">
-          Cargar Obra de Ejemplo
-        </button>
         <button type="button" class="btn btn-secondary" id="btn-export-csv">
           Exportar CSV
         </button>
@@ -82,98 +79,160 @@
           Imprimir / PDF
         </button>
         <button type="button" class="btn btn-danger-ghost" id="btn-clear-form">
-          Limpiar Todo
+          Limpiar Vista
         </button>
       </div>
     </section>
 
-    <!-- Tarjeta 1: Datos Generales del Contrato y Obra -->
+    <!-- Tarjeta 1: Detalle del Reporte Seleccionado -->
     <section class="card">
       <div class="card-header">
         <div class="card-header-title">
           <span class="step-number">01</span>
           <div>
-            <h3>Identificación del Contrato y Datos Generales de la Obra</h3>
-            <p>Complete las especificaciones administrativas o seleccione un reporte de la tabla inferior</p>
+            <h3>Detalle del Reporte Seleccionado</h3>
+            <p>Haga clic en <strong>Ver</strong> en la tabla inferior para cargar toda la información de un N° Control</p>
           </div>
         </div>
       </div>
 
       <div class="card-body">
-        <form id="project-meta-form" class="form-grid" novalidate>
+        <form id="report-detail-form" class="form-grid" novalidate>
           <div class="form-group">
-            <label for="codigo-obra">Código de Obra / Expediente *</label>
-            <input type="text" id="codigo-obra" placeholder="Ej. OBR-2026-048" required />
+            <label for="n-control">N° Control</label>
+            <input type="text" id="n-control" placeholder="Ej. 637" readonly />
           </div>
 
           <div class="form-group">
-            <label for="fecha-presupuesto">Fecha</label>
-            <input type="date" id="fecha-presupuesto" required />
+            <label for="timestamp">Fecha / Hora Registro</label>
+            <input type="text" id="timestamp" placeholder="DD/MM/YYYY HH:mm:ss" readonly />
           </div>
 
           <div class="form-group">
-            <label for="plazo-ejecucion">Plazo de Ejecución (Días) *</label>
-            <input type="number" id="plazo-ejecucion" min="1" placeholder="Ej. 90" required />
+            <label for="fecha-inicio">Fecha Inicio</label>
+            <input type="date" id="fecha-inicio" readonly />
           </div>
 
           <div class="form-group">
-            <label for="moneda">Moneda del Presupuesto</label>
-            <select id="moneda">
-              <option value="Bs.">Bolívares (Bs.)</option>
-              <option value="USD">Dólares Referenciales (USD)</option>
-            </select>
+            <label for="fecha-culminacion">Fecha Culminación</label>
+            <input type="date" id="fecha-culminacion" readonly />
           </div>
 
           <div class="form-group span-2">
-            <label for="ente-contratante">Ente Contratante</label>
-            <input type="text" id="ente-contratante" placeholder="Ej. Alcaldía Bolivariana de Miranda • Dirección de Ingeniería Municipal" required />
+            <label for="empresa">Empresa</label>
+            <input type="text" id="empresa" placeholder="Ej. HAXCON INTERNACIONAL, C.A." readonly />
           </div>
 
-          <div class="form-group span-2">
-            <label for="ubicacion-obra">Ubicación Geográfica</label>
-            <input type="text" id="ubicacion-obra" placeholder="Ej. Av. Principal, Sector Los Puertos de Altagracia, Edo. Zulia" required />
+          <div class="form-group">
+            <label for="contrato">Contrato</label>
+            <input type="text" id="contrato" placeholder="Ej. HAXCON-MSA-3/MO-EQ-26" readonly />
+          </div>
+
+          <div class="form-group">
+            <label for="ods">ODS</label>
+            <input type="text" id="ods" placeholder="Ej. HAXCON-MSA-3/MO-EQ-26/1" readonly />
+          </div>
+
+          <div class="form-group">
+            <label for="lugar">Lugar</label>
+            <input type="text" id="lugar" readonly />
+          </div>
+
+          <div class="form-group">
+            <label for="dpto-solicitante">Dpto. Solicitante</label>
+            <input type="text" id="dpto-solicitante" readonly />
+          </div>
+
+          <div class="form-group">
+            <label for="persona-solicitante">Persona Solicitante</label>
+            <input type="text" id="persona-solicitante" readonly />
+          </div>
+
+          <div class="form-group">
+            <label for="n-viajes">N° Viajes</label>
+            <input type="text" id="n-viajes" readonly />
+          </div>
+
+          <div class="form-group">
+            <label for="sitio-carga">Sitio Carga</label>
+            <input type="text" id="sitio-carga" readonly />
+          </div>
+
+          <div class="form-group">
+            <label for="sitio-descarga">Sitio Descarga</label>
+            <input type="text" id="sitio-descarga" readonly />
+          </div>
+
+          <div class="form-group">
+            <label for="horas-operativas">Horas Operativas</label>
+            <input type="text" id="horas-operativas" readonly />
+          </div>
+
+          <div class="form-group">
+            <label for="horas-espera">Horas Espera</label>
+            <input type="text" id="horas-espera" readonly />
+          </div>
+
+          <div class="form-group">
+            <label for="fuera-servicio">Fuera de Servicio</label>
+            <input type="text" id="fuera-servicio" readonly />
+          </div>
+
+          <div class="form-group">
+            <label for="total-horas">Total Horas</label>
+            <input type="text" id="total-horas" readonly />
+          </div>
+
+          <div class="form-group">
+            <label for="novedad">Novedad</label>
+            <input type="text" id="novedad" readonly />
+          </div>
+
+          <div class="form-group">
+            <label for="charla-siaho">Charla SIAHO</label>
+            <input type="text" id="charla-siaho" readonly />
+          </div>
+
+          <div class="form-group">
+            <label for="incidente">Incidente</label>
+            <input type="text" id="incidente" readonly />
           </div>
 
           <div class="form-group span-4">
-            <label for="objeto-obra">Denominación de la Obra</label>
-            <textarea id="objeto-obra" rows="2" placeholder="Describa el alcance técnico de la obra civil, vial, hidráulica o de infraestructura..." required></textarea>
+            <label for="equipos">Equipos</label>
+            <textarea id="equipos" rows="2" readonly></textarea>
           </div>
 
-          <div class="form-group span-2">
-            <label for="empresa-contratista">Empresa Contratista</label>
-            <input type="text" id="empresa-contratista" placeholder="Ej. Constructora e Inversiones Altagracia, C.A." required />
+          <div class="form-group span-4">
+            <label for="personal">Personal</label>
+            <textarea id="personal" rows="2" readonly></textarea>
           </div>
 
-          <div class="form-group">
-            <label for="rif-contratista">RIF del Contratista</label>
-            <input type="text" id="rif-contratista" maxlength="12" placeholder="J-00000000-0" required />
-          </div>
-
-          <div class="form-group">
-            <label for="porcentaje-iva">Imprevistos (% sobre el gasto)</label>
-            <input type="number" id="porcentaje-iva" min="0" max="100" step="0.5" value="16" />
+          <div class="form-group span-4">
+            <label for="observaciones">Observaciones</label>
+            <textarea id="observaciones" rows="2" readonly></textarea>
           </div>
         </form>
       </div>
     </section>
 
-    <!-- Tarjeta 2: Relación de Reportes Diarios en Google Sheets -->
+    <!-- Tarjeta 2: Tabla de Reportes Diarios -->
     <section class="card">
       <div class="card-header card-header-split">
         <div class="card-header-title">
           <span class="step-number">02</span>
           <div>
-            <h3>Relación de Reportes Diarios Cargados en Sheets</h3>
-            <p>Listado sincronizado en tiempo real con Google Sheets con todos los reportes diarios registrados</p>
+            <h3>Relación de Reportes Diarios en Google Sheets</h3>
+            <p>Datos sincronizados directamente desde la hoja <strong>Reportes</strong></p>
           </div>
         </div>
 
         <div class="table-controls">
           <div class="search-box">
-            <input type="text" id="search-reportes" placeholder="Filtrar código, empresa, ente, fecha..." />
+            <input type="text" id="search-reportes" placeholder="Filtrar N° Control, empresa, contrato, equipo..." />
           </div>
           <button type="button" class="btn btn-primary" id="btn-refresh-reportes">
-            ↻ Actualizar Reportes
+            ↻ Actualizar
           </button>
         </div>
       </div>
@@ -183,61 +242,60 @@
           <thead>
             <tr>
               <th class="col-item">N°</th>
-              <th class="col-code">Código / Expediente</th>
-              <th>Fecha Reporte</th>
-              <th class="col-desc">Objeto / Descripción de Obra</th>
-              <th>Empresa Contratista</th>
-              <th>Ente Contratante</th>
-              <th class="text-center">Plazo (Días)</th>
-              <th class="text-center">Partidas</th>
-              <th class="col-total text-right">Monto Total</th>
-              <th class="col-actions text-center no-print">Acciones</th>
+              <th class="col-code">N° Control</th>
+              <th>Fecha Inicio</th>
+              <th>Empresa</th>
+              <th>Contrato</th>
+              <th>ODS</th>
+              <th>Lugar</th>
+              <th class="text-center">Hrs Op.</th>
+              <th class="text-center">Total Hrs</th>
+              <th class="text-center">Viajes</th>
+              <th>Carga → Descarga</th>
+              <th class="text-center">SIAHO</th>
+              <th class="text-center">Incidente</th>
+              <th>Novedad</th>
+              <th class="col-actions text-center no-print">Acción</th>
             </tr>
           </thead>
           <tbody id="reportes-tbody">
-            <!-- Filas generadas dinámicamente desde Google Sheets por app.js -->
+            <!-- Filas generadas dinámicamente por app.js -->
           </tbody>
         </table>
       </div>
 
       <div class="table-footer-bar no-print">
-        <span class="hint-text" id="reportes-footer-info">Mostrando 0 reportes diarios sincronizados.</span>
-        <span class="hint-text">Haga clic en <strong>Cargar</strong> para visualizar los datos del reporte en el formulario superior.</span>
+        <span class="hint-text" id="reportes-footer-info">Mostrando 0 reportes diarios.</span>
+        <span class="hint-text">Haga clic en <strong>Ver</strong> para inspeccionar equipos, personal y observaciones completas.</span>
       </div>
     </section>
 
-    <!-- Tarjeta 3: Resumen Financiero y Confirmación -->
+    <!-- Tarjeta 3: Resumen Operativo -->
     <section class="summary-grid">
-      <!-- Desglose por Unidades y Observaciones -->
       <div class="card">
         <div class="card-header">
           <div class="card-header-title">
             <span class="step-number">03</span>
             <div>
-              <h3>Observaciones Técnicas y Resumen de Reportes</h3>
-              <p>Notas del ingeniero inspector y consolidado de registros en Sheets</p>
+              <h3>Indicadores de Seguridad y Operación</h3>
+              <p>Resumen consolidado de los reportes filtrados</p>
             </div>
           </div>
         </div>
         <div class="card-body">
           <div class="stats-row">
             <div class="stat-box">
-              <span class="stat-label">Reportes en Sheet</span>
+              <span class="stat-label">Reportes Filtrados</span>
               <strong class="stat-value" id="stat-total-reportes">0</strong>
             </div>
             <div class="stat-box">
-              <span class="stat-label">Total Partidas</span>
-              <strong class="stat-value" id="stat-total-partidas">0</strong>
+              <span class="stat-label">Con Charla SIAHO</span>
+              <strong class="stat-value" id="stat-siaho-si">0</strong>
             </div>
             <div class="stat-box">
-              <span class="stat-label">Último Reporte</span>
-              <strong class="stat-value text-truncate" id="stat-last-report">—</strong>
+              <span class="stat-label">Incidentes</span>
+              <strong class="stat-value" id="stat-incidentes">0</strong>
             </div>
-          </div>
-
-          <div class="form-group mt-16">
-            <label for="observaciones-tecnicas">Observaciones / Condiciones de Ejecución</label>
-            <textarea id="observaciones-tecnicas" rows="3" placeholder="Indique condiciones de anticipo, fuente de financiamiento, disponibilidad presupuestaria o notas técnicas..."></textarea>
           </div>
 
           <div class="signatures-print-only">
@@ -257,39 +315,40 @@
         </div>
       </div>
 
-      <!-- Totales Financieros -->
       <div class="card financial-card">
         <div class="card-header">
           <div class="card-header-title">
             <span class="step-number">04</span>
             <div>
-              <h3>Resumen Financiero Consolidado</h3>
-              <p>Sumatoria de reportes diarios y guardado en Google Sheets</p>
+              <h3>Totales de Horas y Viajes</h3>
+              <p>Sumatoria de los reportes mostrados en la tabla</p>
             </div>
           </div>
         </div>
         <div class="card-body financial-body">
           <div class="financial-row">
-            <span>Subtotal Base (Reportes Filtrados)</span>
-            <strong id="summary-subtotal">Bs. 0,00</strong>
+            <span>Horas Operativas</span>
+            <strong id="summary-horas-op">0 h</strong>
           </div>
           <div class="financial-row">
-            <span>Imprevistos (<span id="summary-iva-rate">16</span>%)</span>
-            <strong id="summary-iva">Bs. 0,00</strong>
+            <span>Horas de Espera</span>
+            <strong id="summary-horas-espera">0 h</strong>
+          </div>
+          <div class="financial-row">
+            <span>Fuera de Servicio</span>
+            <strong id="summary-fuera-servicio">0 h</strong>
+          </div>
+          <div class="financial-row">
+            <span>Total N° Viajes</span>
+            <strong id="summary-viajes">0</strong>
           </div>
           <div class="financial-divider"></div>
           <div class="financial-total-row">
             <div>
-              <span class="total-label">MONTO TOTAL ACUMULADO</span>
-              <small class="total-sub">Suma de los reportes diarios mostrados</small>
+              <span class="total-label">TOTAL HORAS ACUMULADAS</span>
+              <small class="total-sub">Suma de la columna Total Horas</small>
             </div>
-            <div class="total-amount" id="summary-grand-total">Bs. 0,00</div>
-          </div>
-
-          <div class="submit-actions no-print">
-            <button type="button" class="btn btn-primary btn-lg btn-block" id="btn-save-budget">
-              GUARDAR
-            </button>
+            <div class="total-amount" id="summary-total-horas">0 h</div>
           </div>
         </div>
       </div>
@@ -301,23 +360,21 @@
   <footer class="app-footer">
     <div class="container footer-inner">
       <span><strong>SIGAC</strong> • Sistema de Gestión y Administración de Contratos</span>
-      <span>Sorgio Systems • Todos los derechos reservados • 2027</span>
+      <span>Sorgio Systems • Todos los derechos reservados • 2026</span>
     </div>
   </footer>
 
-  <!-- Modal de Historial de Presupuestos Guardados -->
+  <!-- Modal de Lista Rápida de Reportes -->
   <div class="modal-backdrop" id="history-modal" aria-hidden="true">
     <div class="modal-dialog">
       <div class="modal-header">
         <div>
-          <h3>Presupuestos Registrados en el Sistema</h3>
-          <p>Seleccione un expediente guardado para cargarlo o eliminarlo</p>
+          <h3>Reportes Registrados en Google Sheets</h3>
+          <p>Seleccione un N° Control para visualizar todos sus campos</p>
         </div>
         <button type="button" class="modal-close" id="btn-close-history" aria-label="Cerrar">&times;</button>
       </div>
-      <div class="modal-body" id="history-list-container">
-        <!-- Lista generada dinámicamente -->
-      </div>
+      <div class="modal-body" id="history-list-container"></div>
     </div>
   </div>
 
