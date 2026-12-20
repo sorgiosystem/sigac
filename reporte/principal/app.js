@@ -106,80 +106,77 @@
     return `${parsed.getFullYear()}-${String(parsed.getMonth() + 1).padStart(2, '0')}-${String(parsed.getDate()).padStart(2, '0')}`;
   }
 
-  function pick(obj, keys, fallback = '') {
-    for (const k of keys) {
-      if (obj && obj[k] !== undefined && obj[k] !== null && obj[k] !== '') {
-        return obj[k];
-      }
+  function formatListField(val) {
+    if (Array.isArray(val)) {
+      return val
+        .map((item) => (typeof item === 'string' ? item : JSON.stringify(item)))
+        .filter(Boolean)
+        .join(' | ');
     }
-    return fallback;
+    return String(val ?? '');
   }
 
-  function extractRecordsPayload(data) {
+  function extractTicketsPayload(data) {
     if (Array.isArray(data)) return data;
     if (!data || typeof data !== 'object') return null;
-    const candidates = [data.records, data.data, data.items, data.reportes, data.rows];
+    const candidates = [data.tickets, data.records, data.data, data.items, data.reportes, data.rows];
     return candidates.find((arr) => Array.isArray(arr)) || null;
   }
 
-  function normalizeRecord(raw) {
-    const src = raw && typeof raw.meta === 'object' && raw.meta !== null ? { ...raw, ...raw.meta } : (raw || {});
+  function normalizeTicket(t) {
+    const src = t || {};
     return {
-      timestamp: String(pick(src, ['Timestamp', 'timestamp', 'savedAt'])),
-      nControl: String(pick(src, ['N° Control', 'nControl', 'n_control', 'numeroControl', 'codigoObra', 'id'])),
-      empresa: String(pick(src, ['Empresa', 'empresa', 'empresaContratista'])),
-      contrato: String(pick(src, ['Contrato', 'contrato'])),
-      ods: String(pick(src, ['ODS', 'ods'])),
-      lugar: String(pick(src, ['Lugar', 'lugar', 'ubicacionObra'])),
-      dptoSolicitante: String(pick(src, ['Dpto. Solicitante', 'dptoSolicitante', 'dpto_solicitante'])),
-      personaSolicitante: String(pick(src, ['Persona Solicitante', 'personaSolicitante', 'persona_solicitante'])),
-      fechaInicio: String(pick(src, ['Fecha Inicio', 'fechaInicio', 'fecha_inicio', 'fechaPresupuesto'])),
-      fechaCulminacion: String(pick(src, ['Fecha Culminación', 'fechaCulminacion', 'fecha_culminacion'])),
-      horasOperativas: toNumber(pick(src, ['Horas Operativas', 'horasOperativas', 'horas_operativas'], 0)),
-      horasEspera: toNumber(pick(src, ['Horas Espera', 'horasEspera', 'horas_espera'], 0)),
-      fueraServicio: toNumber(pick(src, ['Fuera de Servicio', 'fueraServicio', 'fuera_servicio'], 0)),
-      totalHoras: toNumber(pick(src, ['Total Horas', 'totalHoras', 'total_horas'], 0)),
-      nViajes: toNumber(pick(src, ['N° Viajes', 'nViajes', 'n_viajes', 'viajes'], 0)),
-      sitioCarga: String(pick(src, ['Sitio Carga', 'sitioCarga', 'sitio_carga'])),
-      sitioDescarga: String(pick(src, ['Sitio Descarga', 'sitioDescarga', 'sitio_descarga'])),
-      novedad: String(pick(src, ['Novedad', 'novedad'])),
-      charlaSiaho: String(pick(src, ['Charla SIAHO', 'charlaSiaho', 'charla_siaho'])),
-      incidente: String(pick(src, ['Incidente', 'incidente'])),
-      equipos: String(pick(src, ['Equipos', 'equipos'])),
-      personal: String(pick(src, ['Personal', 'personal'])),
-      observaciones: String(pick(src, ['Observaciones', 'observaciones', 'observacion']))
+      timestamp: String(src.timestamp ?? ''),
+      fechaFormato: String(src.fechaFormato ?? ''),
+      nControl: String(src.numeroControl ?? src['N° Control'] ?? ''),
+      empresa: String(src.empresaContratante ?? src.Empresa ?? ''),
+      contrato: String(src.numeroContrato ?? src.Contrato ?? ''),
+      ods: String(src.numeroODS ?? src.ODS ?? ''),
+      lugar: String(src.lugarTrabajo ?? src.Lugar ?? ''),
+      dptoSolicitante: String(src.dptoSolicitante ?? src['Dpto. Solicitante'] ?? ''),
+      personaSolicitante: String(src.personaSolicitante ?? src['Persona Solicitante'] ?? ''),
+      fechaInicio: String(src.fechaInicio ?? src['Fecha Inicio'] ?? ''),
+      fechaCulminacion: String(src.fechaCulminacion ?? src['Fecha Culminación'] ?? ''),
+      horasOperativas: toNumber(src.horasOperativas ?? src['Horas Operativas']),
+      horasEspera: toNumber(src.horasEspera ?? src['Horas Espera']),
+      fueraServicio: toNumber(src.horasFueraServicio ?? src['Fuera de Servicio']),
+      totalHoras: toNumber(src.totalHoras ?? src['Total Horas']),
+      nViajes: toNumber(src.numViajes ?? src['N° Viajes']),
+      sitioCarga: String(src.sitioCarga ?? src['Sitio Carga'] ?? ''),
+      sitioDescarga: String(src.sitioDescarga ?? src['Sitio Descarga'] ?? ''),
+      novedad: String(src.novedadParada ?? src.Novedad ?? ''),
+      charlaSiaho: String(src.charlaSiaho ?? src['Charla SIAHO'] ?? ''),
+      incidente: String(src.incidenteSiaho ?? src.Incidente ?? ''),
+      equipos: formatListField(src.equipos ?? src.Equipos),
+      personal: formatListField(src.personal ?? src.Personal),
+      observaciones: String(src.observaciones ?? src.Observaciones ?? '')
     };
   }
 
   async function fetchSheetData({ silent = false } = {}) {
-    if (!APPS_SCRIPT_URL) {
-      setStatus(false, 'Falta APPS_SCRIPT_URL');
-      return;
-    }
-
     isLoading = true;
     renderTable();
 
     try {
-      const url = `${APPS_SCRIPT_URL}?action=history&_t=${Date.now()}`;
+      const url = `${APPS_SCRIPT_URL}?action=tickets&_t=${Date.now()}`;
       const res = await fetch(url, { method: 'GET' });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
 
       const data = await res.json();
-      if (data && data.ok === false) {
-        throw new Error(data.error || 'Respuesta inválida de Apps Script');
+      if (data && (data.ok === false || data.status === 'error')) {
+        throw new Error(data.error || 'Respuesta de error de Apps Script');
       }
 
-      const rawList = extractRecordsPayload(data);
+      const rawList = extractTicketsPayload(data);
       if (!rawList) {
-        throw new Error('La respuesta del script no contiene un arreglo de registros');
+        throw new Error('La respuesta no contiene el arreglo tickets');
       }
 
-      records = rawList.map(normalizeRecord);
+      records = rawList.map(normalizeTicket);
 
       if (els.savedCount) els.savedCount.textContent = records.length;
       setStatus(true, `Sincronizado (${records.length} reportes)`);
-      if (!silent) showToast('Reportes actualizados desde Apps Script.', 'success');
+      if (!silent) showToast('Reportes actualizados desde Google Sheets.', 'success');
     } catch (err) {
       setStatus(false, 'Error al conectar con Apps Script');
       if (!silent) showToast(`Error: ${err.message}`, 'error');
@@ -204,6 +201,7 @@
           rec.ods,
           rec.lugar,
           rec.fechaInicio,
+          rec.fechaFormato,
           rec.sitioCarga,
           rec.sitioDescarga,
           rec.novedad,
@@ -237,7 +235,7 @@
         <tr>
           <td class="text-center"><span class="item-number-badge">${String(i + 1).padStart(2, '0')}</span></td>
           <td class="cell-mono"><strong>${escapeHtml(rec.nControl)}</strong></td>
-          <td>${escapeHtml(rec.fechaInicio)}</td>
+          <td>${escapeHtml(rec.fechaFormato || rec.fechaInicio)}</td>
           <td>${escapeHtml(rec.empresa)}</td>
           <td class="cell-mono">${escapeHtml(rec.contrato)}</td>
           <td class="cell-mono">${escapeHtml(rec.ods)}</td>
@@ -354,7 +352,7 @@
             <h4>N° Control ${escapeHtml(rec.nControl)} — ${escapeHtml(rec.empresa)}</h4>
             <p>${escapeHtml(rec.contrato)} • ODS: ${escapeHtml(rec.ods)}</p>
             <p style="font-size:0.75rem; color:#64748b;">
-              Fecha: ${escapeHtml(rec.fechaInicio)} • Total Horas: ${rec.totalHoras} • Viajes: ${rec.nViajes}
+              Fecha: ${escapeHtml(rec.fechaFormato || rec.fechaInicio)} • Total Horas: ${rec.totalHoras} • Viajes: ${rec.nViajes}
             </p>
           </div>
           <div class="history-actions">
@@ -368,7 +366,7 @@
   function exportToCsv() {
     const filtered = getFilteredRecords();
     const headers = [
-      'Timestamp', 'N° Control', 'Empresa', 'Contrato', 'ODS', 'Lugar',
+      'Timestamp', 'Fecha Formato', 'N° Control', 'Empresa', 'Contrato', 'ODS', 'Lugar',
       'Dpto. Solicitante', 'Persona Solicitante', 'Fecha Inicio', 'Fecha Culminación',
       'Horas Operativas', 'Horas Espera', 'Fuera de Servicio', 'Total Horas',
       'N° Viajes', 'Sitio Carga', 'Sitio Descarga', 'Novedad', 'Charla SIAHO',
@@ -377,7 +375,7 @@
 
     const csvCell = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
     const rows = filtered.map(({ rec }) => [
-      csvCell(rec.timestamp), csvCell(rec.nControl), csvCell(rec.empresa),
+      csvCell(rec.timestamp), csvCell(rec.fechaFormato), csvCell(rec.nControl), csvCell(rec.empresa),
       csvCell(rec.contrato), csvCell(rec.ods), csvCell(rec.lugar),
       csvCell(rec.dptoSolicitante), csvCell(rec.personaSolicitante),
       csvCell(rec.fechaInicio), csvCell(rec.fechaCulminacion),
