@@ -2,7 +2,8 @@
   'use strict';
 
   // URL de implementación Web App (/exec) de Google Apps Script
-  const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbxssD0QJRvcnYRScCXyYsj44_NZSVveDVXc_2T0fSlZfhzGwj_tsaQCJhN6fYp_0p6mpQ/exec';
+  const APPS_SCRIPT_URL =
+    'https://script.google.com/macros/s/AKfycbxcHaLKLpy-VshRYEFUtslf3QnafiCfywUlt73sCbu4Va1mDYsio4qY6ly2ZKbGRDGknA/exec';
 
   let records = [];
   let isLoading = false;
@@ -63,7 +64,8 @@
 
   function setStatus(online, text) {
     if (els.sheetsStatusText) {
-      els.sheetsStatusText.textContent = text || (online ? 'Conectado a Google Sheets' : 'Sin conexión a Sheets');
+      els.sheetsStatusText.textContent =
+        text || (online ? 'Conectado a Google Sheets' : 'Sin conexión a Sheets');
     }
     if (els.sheetsStatusDot) {
       els.sheetsStatusDot.style.backgroundColor = online ? '#10b981' : '#ef4444';
@@ -119,38 +121,74 @@
   function extractTicketsPayload(data) {
     if (Array.isArray(data)) return data;
     if (!data || typeof data !== 'object') return null;
-    const candidates = [data.tickets, data.records, data.data, data.items, data.reportes, data.rows];
+    const candidates = [
+      data.tickets,
+      data.records,
+      data.data,
+      data.items,
+      data.reportes,
+      data.rows
+    ];
     return candidates.find((arr) => Array.isArray(arr)) || null;
   }
 
   function normalizeTicket(t) {
     const src = t || {};
     return {
-      timestamp: String(src.timestamp ?? ''),
-      fechaFormato: String(src.fechaFormato ?? ''),
-      nControl: String(src.numeroControl ?? src['N° Control'] ?? ''),
-      empresa: String(src.empresaContratante ?? src.Empresa ?? ''),
-      contrato: String(src.numeroContrato ?? src.Contrato ?? ''),
-      ods: String(src.numeroODS ?? src.ODS ?? ''),
-      lugar: String(src.lugarTrabajo ?? src.Lugar ?? ''),
+      timestamp: String(src.timestamp ?? src.Timestamp ?? ''),
+      fechaFormato: String(src.fechaFormato ?? src['Fecha Formato'] ?? ''),
+      nControl: String(src.numeroControl ?? src.nControl ?? src['N° Control'] ?? ''),
+      empresa: String(src.empresaContratante ?? src.empresa ?? src.Empresa ?? ''),
+      contrato: String(src.numeroContrato ?? src.contrato ?? src.Contrato ?? ''),
+      ods: String(src.numeroODS ?? src.ods ?? src.ODS ?? ''),
+      lugar: String(src.lugarTrabajo ?? src.lugar ?? src.Lugar ?? ''),
       dptoSolicitante: String(src.dptoSolicitante ?? src['Dpto. Solicitante'] ?? ''),
       personaSolicitante: String(src.personaSolicitante ?? src['Persona Solicitante'] ?? ''),
       fechaInicio: String(src.fechaInicio ?? src['Fecha Inicio'] ?? ''),
       fechaCulminacion: String(src.fechaCulminacion ?? src['Fecha Culminación'] ?? ''),
       horasOperativas: toNumber(src.horasOperativas ?? src['Horas Operativas']),
       horasEspera: toNumber(src.horasEspera ?? src['Horas Espera']),
-      fueraServicio: toNumber(src.horasFueraServicio ?? src['Fuera de Servicio']),
+      fueraServicio: toNumber(
+        src.horasFueraServicio ?? src.fueraServicio ?? src['Fuera de Servicio']
+      ),
       totalHoras: toNumber(src.totalHoras ?? src['Total Horas']),
-      nViajes: toNumber(src.numViajes ?? src['N° Viajes']),
+      nViajes: toNumber(src.numViajes ?? src.nViajes ?? src['N° Viajes']),
       sitioCarga: String(src.sitioCarga ?? src['Sitio Carga'] ?? ''),
       sitioDescarga: String(src.sitioDescarga ?? src['Sitio Descarga'] ?? ''),
-      novedad: String(src.novedadParada ?? src.Novedad ?? ''),
+      novedad: String(src.novedadParada ?? src.novedad ?? src.Novedad ?? ''),
       charlaSiaho: String(src.charlaSiaho ?? src['Charla SIAHO'] ?? ''),
-      incidente: String(src.incidenteSiaho ?? src.Incidente ?? ''),
+      incidente: String(src.incidenteSiaho ?? src.incidente ?? src.Incidente ?? ''),
       equipos: formatListField(src.equipos ?? src.Equipos),
       personal: formatListField(src.personal ?? src.Personal),
       observaciones: String(src.observaciones ?? src.Observaciones ?? '')
     };
+  }
+
+  async function requestTickets(url) {
+    const res = await fetch(url, {
+      method: 'GET',
+      redirect: 'follow'
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+
+    const text = await res.text();
+    let data;
+    try {
+      data = JSON.parse(text);
+    } catch {
+      throw new Error('La respuesta de Apps Script no es JSON válido.');
+    }
+
+    if (data && (data.ok === false || data.status === 'error')) {
+      throw new Error(data.error || data.message || 'Respuesta de error de Apps Script');
+    }
+
+    const rawList = extractTicketsPayload(data);
+    if (!rawList) {
+      throw new Error('La respuesta no contiene el arreglo tickets');
+    }
+
+    return rawList;
   }
 
   async function fetchSheetData({ silent = false } = {}) {
@@ -158,18 +196,20 @@
     renderTable();
 
     try {
-      const url = `${APPS_SCRIPT_URL}?action=tickets&_t=${Date.now()}`;
-      const res = await fetch(url, { method: 'GET' });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const stamp = Date.now();
+      const primaryUrl = `${APPS_SCRIPT_URL}?action=tickets&_t=${stamp}`;
+      let rawList;
 
-      const data = await res.json();
-      if (data && (data.ok === false || data.status === 'error')) {
-        throw new Error(data.error || 'Respuesta de error de Apps Script');
-      }
-
-      const rawList = extractTicketsPayload(data);
-      if (!rawList) {
-        throw new Error('La respuesta no contiene el arreglo tickets');
+      try {
+        rawList = await requestTickets(primaryUrl);
+      } catch (primaryErr) {
+        // Respaldo por si el nuevo despliegue responde en la raíz sin ?action=tickets
+        const fallbackUrl = `${APPS_SCRIPT_URL}?_t=${stamp}`;
+        try {
+          rawList = await requestTickets(fallbackUrl);
+        } catch {
+          throw primaryErr;
+        }
       }
 
       records = rawList.map(normalizeTicket);
@@ -208,7 +248,9 @@
           rec.equipos,
           rec.personal,
           rec.observaciones
-        ].join(' ').toLowerCase();
+        ]
+          .join(' ')
+          .toLowerCase();
         return haystack.includes(q);
       });
   }
@@ -231,7 +273,8 @@
     }
 
     els.tbodyReportes.innerHTML = filtered
-      .map(({ rec, idx }, i) => `
+      .map(
+        ({ rec, idx }, i) => `
         <tr>
           <td class="text-center"><span class="item-number-badge">${String(i + 1).padStart(2, '0')}</span></td>
           <td class="cell-mono"><strong>${escapeHtml(rec.nControl)}</strong></td>
@@ -251,7 +294,8 @@
             <button type="button" class="btn btn-outline-primary" style="padding:4px 10px; font-size:0.75rem;" data-load-idx="${idx}">Ver</button>
           </td>
         </tr>
-      `)
+      `
+      )
       .join('');
 
     if (els.reportesFooterInfo) {
@@ -346,7 +390,8 @@
     }
 
     els.historyListContainer.innerHTML = records
-      .map((rec, idx) => `
+      .map(
+        (rec, idx) => `
         <div class="history-item">
           <div class="history-meta" style="flex:1;">
             <h4>N° Control ${escapeHtml(rec.nControl)} — ${escapeHtml(rec.empresa)}</h4>
@@ -359,7 +404,8 @@
             <button type="button" class="btn btn-primary" data-load-idx="${idx}">Ver</button>
           </div>
         </div>
-      `)
+      `
+      )
       .join('');
   }
 
@@ -374,18 +420,22 @@
     ];
 
     const csvCell = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
-    const rows = filtered.map(({ rec }) => [
-      csvCell(rec.timestamp), csvCell(rec.fechaFormato), csvCell(rec.nControl), csvCell(rec.empresa),
-      csvCell(rec.contrato), csvCell(rec.ods), csvCell(rec.lugar),
-      csvCell(rec.dptoSolicitante), csvCell(rec.personaSolicitante),
-      csvCell(rec.fechaInicio), csvCell(rec.fechaCulminacion),
-      rec.horasOperativas, rec.horasEspera, rec.fueraServicio, rec.totalHoras,
-      rec.nViajes, csvCell(rec.sitioCarga), csvCell(rec.sitioDescarga),
-      csvCell(rec.novedad), csvCell(rec.charlaSiaho), csvCell(rec.incidente),
-      csvCell(rec.equipos), csvCell(rec.personal), csvCell(rec.observaciones)
-    ].join(';'));
+    const rows = filtered.map(({ rec }) =>
+      [
+        csvCell(rec.timestamp), csvCell(rec.fechaFormato), csvCell(rec.nControl), csvCell(rec.empresa),
+        csvCell(rec.contrato), csvCell(rec.ods), csvCell(rec.lugar),
+        csvCell(rec.dptoSolicitante), csvCell(rec.personaSolicitante),
+        csvCell(rec.fechaInicio), csvCell(rec.fechaCulminacion),
+        rec.horasOperativas, rec.horasEspera, rec.fueraServicio, rec.totalHoras,
+        rec.nViajes, csvCell(rec.sitioCarga), csvCell(rec.sitioDescarga),
+        csvCell(rec.novedad), csvCell(rec.charlaSiaho), csvCell(rec.incidente),
+        csvCell(rec.equipos), csvCell(rec.personal), csvCell(rec.observaciones)
+      ].join(';')
+    );
 
-    const blob = new Blob(['\uFEFF' + [headers.join(';'), ...rows].join('\n')], { type: 'text/csv;charset=utf-8;' });
+    const blob = new Blob(['\uFEFF' + [headers.join(';'), ...rows].join('\n')], {
+      type: 'text/csv;charset=utf-8;'
+    });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
@@ -442,7 +492,10 @@
   function init() {
     if (els.currentDate) {
       els.currentDate.textContent = new Date().toLocaleDateString('es-VE', {
-        weekday: 'long', year: 'numeric', month: 'long', day: 'numeric'
+        weekday: 'long',
+        year: 'numeric',
+        month: 'long',
+        day: 'numeric'
       });
     }
     bindEvents();
