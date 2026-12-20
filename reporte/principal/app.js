@@ -1,10 +1,8 @@
 (() => {
   'use strict';
 
-  // Configuración del Google Sheet
-  const SHEET_ID = '1tBQjqv-v51louAFraprsxxOsVapaI6eMbD7YCZcQXMU';
-  const SHEET_NAME = 'Reportes';
-  const GVIZ_URL = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:json&sheet=${encodeURIComponent(SHEET_NAME)}`;
+  // URL de implementación Web App (/exec) de Google Apps Script
+  const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbxssD0QJRvcnYRScCXyYsj44_NZSVveDVXc_2T0fSlZfhzGwj_tsaQCJhN6fYp_0p6mpQ/exec';
 
   let records = [];
   let isLoading = false;
@@ -103,72 +101,88 @@
     if (iso) return `${iso[1]}-${iso[2]}-${iso[3]}`;
     const dmy = str.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})/);
     if (dmy) return `${dmy[3]}-${dmy[2].padStart(2, '0')}-${dmy[1].padStart(2, '0')}`;
-    return '';
+    const parsed = new Date(str);
+    if (Number.isNaN(parsed.getTime())) return '';
+    return `${parsed.getFullYear()}-${String(parsed.getMonth() + 1).padStart(2, '0')}-${String(parsed.getDate()).padStart(2, '0')}`;
   }
 
-  function getCellValue(cell) {
-    if (!cell) return '';
-    return cell.f !== undefined && cell.f !== null ? String(cell.f) : (cell.v !== undefined && cell.v !== null ? String(cell.v) : '');
+  function pick(obj, keys, fallback = '') {
+    for (const k of keys) {
+      if (obj && obj[k] !== undefined && obj[k] !== null && obj[k] !== '') {
+        return obj[k];
+      }
+    }
+    return fallback;
   }
 
-  // Parseo de respuesta JSON de Google Visualization API
-  function parseGvizResponse(text) {
-    const start = text.indexOf('{');
-    const end = text.lastIndexOf('}');
-    if (start === -1 || end === -1) {
-      throw new Error('Formato inesperado de Google Sheets');
-    }
-    const json = JSON.parse(text.slice(start, end + 1));
-    if (json.status !== 'ok') {
-      throw new Error('No se pudo leer la hoja Reportes');
-    }
+  function extractRecordsPayload(data) {
+    if (Array.isArray(data)) return data;
+    if (!data || typeof data !== 'object') return null;
+    const candidates = [data.records, data.data, data.items, data.reportes, data.rows];
+    return candidates.find((arr) => Array.isArray(arr)) || null;
+  }
 
-    const rows = json.table.rows || [];
-    return rows.map((row) => {
-      const c = row.c || [];
-      return {
-        timestamp: getCellValue(c[0]),
-        nControl: getCellValue(c[1]),
-        empresa: getCellValue(c[2]),
-        contrato: getCellValue(c[3]),
-        ods: getCellValue(c[4]),
-        lugar: getCellValue(c[5]),
-        dptoSolicitante: getCellValue(c[6]),
-        personaSolicitante: getCellValue(c[7]),
-        fechaInicio: getCellValue(c[8]),
-        fechaCulminacion: getCellValue(c[9]),
-        horasOperativas: toNumber(getCellValue(c[10])),
-        horasEspera: toNumber(getCellValue(c[11])),
-        fueraServicio: toNumber(getCellValue(c[12])),
-        totalHoras: toNumber(getCellValue(c[13])),
-        nViajes: toNumber(getCellValue(c[14])),
-        sitioCarga: getCellValue(c[15]),
-        sitioDescarga: getCellValue(c[16]),
-        novedad: getCellValue(c[17]),
-        charlaSiaho: getCellValue(c[18]),
-        incidente: getCellValue(c[19]),
-        equipos: getCellValue(c[20]),
-        personal: getCellValue(c[21]),
-        observaciones: getCellValue(c[22])
-      };
-    });
+  function normalizeRecord(raw) {
+    const src = raw && typeof raw.meta === 'object' && raw.meta !== null ? { ...raw, ...raw.meta } : (raw || {});
+    return {
+      timestamp: String(pick(src, ['Timestamp', 'timestamp', 'savedAt'])),
+      nControl: String(pick(src, ['N° Control', 'nControl', 'n_control', 'numeroControl', 'codigoObra', 'id'])),
+      empresa: String(pick(src, ['Empresa', 'empresa', 'empresaContratista'])),
+      contrato: String(pick(src, ['Contrato', 'contrato'])),
+      ods: String(pick(src, ['ODS', 'ods'])),
+      lugar: String(pick(src, ['Lugar', 'lugar', 'ubicacionObra'])),
+      dptoSolicitante: String(pick(src, ['Dpto. Solicitante', 'dptoSolicitante', 'dpto_solicitante'])),
+      personaSolicitante: String(pick(src, ['Persona Solicitante', 'personaSolicitante', 'persona_solicitante'])),
+      fechaInicio: String(pick(src, ['Fecha Inicio', 'fechaInicio', 'fecha_inicio', 'fechaPresupuesto'])),
+      fechaCulminacion: String(pick(src, ['Fecha Culminación', 'fechaCulminacion', 'fecha_culminacion'])),
+      horasOperativas: toNumber(pick(src, ['Horas Operativas', 'horasOperativas', 'horas_operativas'], 0)),
+      horasEspera: toNumber(pick(src, ['Horas Espera', 'horasEspera', 'horas_espera'], 0)),
+      fueraServicio: toNumber(pick(src, ['Fuera de Servicio', 'fueraServicio', 'fuera_servicio'], 0)),
+      totalHoras: toNumber(pick(src, ['Total Horas', 'totalHoras', 'total_horas'], 0)),
+      nViajes: toNumber(pick(src, ['N° Viajes', 'nViajes', 'n_viajes', 'viajes'], 0)),
+      sitioCarga: String(pick(src, ['Sitio Carga', 'sitioCarga', 'sitio_carga'])),
+      sitioDescarga: String(pick(src, ['Sitio Descarga', 'sitioDescarga', 'sitio_descarga'])),
+      novedad: String(pick(src, ['Novedad', 'novedad'])),
+      charlaSiaho: String(pick(src, ['Charla SIAHO', 'charlaSiaho', 'charla_siaho'])),
+      incidente: String(pick(src, ['Incidente', 'incidente'])),
+      equipos: String(pick(src, ['Equipos', 'equipos'])),
+      personal: String(pick(src, ['Personal', 'personal'])),
+      observaciones: String(pick(src, ['Observaciones', 'observaciones', 'observacion']))
+    };
   }
 
   async function fetchSheetData({ silent = false } = {}) {
+    if (!APPS_SCRIPT_URL) {
+      setStatus(false, 'Falta APPS_SCRIPT_URL');
+      return;
+    }
+
     isLoading = true;
     renderTable();
+
     try {
-      const res = await fetch(`${GVIZ_URL}&_t=${Date.now()}`);
+      const url = `${APPS_SCRIPT_URL}?action=history&_t=${Date.now()}`;
+      const res = await fetch(url, { method: 'GET' });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const text = await res.text();
-      records = parseGvizResponse(text);
+
+      const data = await res.json();
+      if (data && data.ok === false) {
+        throw new Error(data.error || 'Respuesta inválida de Apps Script');
+      }
+
+      const rawList = extractRecordsPayload(data);
+      if (!rawList) {
+        throw new Error('La respuesta del script no contiene un arreglo de registros');
+      }
+
+      records = rawList.map(normalizeRecord);
 
       if (els.savedCount) els.savedCount.textContent = records.length;
       setStatus(true, `Sincronizado (${records.length} reportes)`);
-      if (!silent) showToast('Reportes actualizados desde Google Sheets.', 'success');
+      if (!silent) showToast('Reportes actualizados desde Apps Script.', 'success');
     } catch (err) {
-      setStatus(false, 'Error al leer Google Sheets');
-      if (!silent) showToast(`Error: ${err.message}. Verifique que el Sheet sea visible con el enlace.`, 'error');
+      setStatus(false, 'Error al conectar con Apps Script');
+      if (!silent) showToast(`Error: ${err.message}`, 'error');
     } finally {
       isLoading = false;
       renderTable();
@@ -206,7 +220,7 @@
 
     if (isLoading) {
       els.tbodyReportes.innerHTML =
-        '<tr><td colspan="15" class="text-center" style="padding:24px; color:#64748b;">Cargando reportes desde Google Sheets...</td></tr>';
+        '<tr><td colspan="15" class="text-center" style="padding:24px; color:#64748b;">Cargando reportes desde Google Apps Script...</td></tr>';
       return;
     }
 
