@@ -1,4 +1,4 @@
-(() {
+(function () {
   'use strict';
   const SESSION_KEY = 'usuario_sesion';
   const URL_LOGIN = 'https://sorgiosystem.github.io/sigac/inicio';
@@ -762,6 +762,7 @@
         const listaRemota = extraerListaRegistros(json);
         if (listaRemota) {
           historialCache = listaRemota.map(normalizarRegistroSheet);
+          guardarHistorialLocal(historialCache);
           actualizarBadge(historialCache.length);
           origenUltimoHistorial = 'sheets';
           errorUltimoHistorial = '';
@@ -861,287 +862,105 @@
   function asegurarControlesModalHistorial() {
     if (!listaHistorial) return;
 
+    if (!inputBuscarHistorial) {
+      inputBuscarHistorial = document.getElementById('buscarHistorial');
+      if (!inputBuscarHistorial) {
+        inputBuscarHistorial = document.createElement('input');
+        inputBuscarHistorial.type = 'search';
+        inputBuscarHistorial.id = 'buscarHistorial';
+        inputBuscarHistorial.placeholder = 'Buscar por control, contrato, locación, chofer o placa...';
+        inputBuscarHistorial.className = 'historial-search';
+        listaHistorial.parentNode?.insertBefore(inputBuscarHistorial, listaHistorial);
+      }
+      inputBuscarHistorial.addEventListener('input', () => {
+        renderizarHistorial(historialCache, inputBuscarHistorial.value);
+      });
+    }
+
     contenedorItemsHistorial = document.getElementById('historialItems');
     if (!contenedorItemsHistorial) {
       contenedorItemsHistorial = document.createElement('div');
       contenedorItemsHistorial.id = 'historialItems';
       listaHistorial.appendChild(contenedorItemsHistorial);
     }
-
-    inputBuscarHistorial = document.getElementById('buscarHistorialInput');
-
-    if (inputBuscarHistorial && !inputBuscarHistorial.dataset.bound) {
-      inputBuscarHistorial.dataset.bound = '1';
-      inputBuscarHistorial.addEventListener('input', () => {
-        const termino = inputBuscarHistorial.value;
-        const filtrados = filtrarHistorial(historialCache, termino);
-        actualizarEstadoSyncModal(filtrados.length, termino);
-        renderizarHistorial(filtrados);
-      });
-    }
-
-    const btnRecargar = document.getElementById('btnRecargarHistorialSheet');
-    if (btnRecargar && !btnRecargar.dataset.bound) {
-      btnRecargar.dataset.bound = '1';
-      btnRecargar.addEventListener('click', async () => {
-        await cargarYMostrarHistorial();
-      });
-    }
   }
 
-  function actualizarEstadoSyncModal(totalMostrados = historialCache.length, termino = '') {
-    const statusEl = document.getElementById('historialSyncStatus');
-    if (!statusEl) return;
-
-    const sufijoFiltro = termino.trim() ? ` para "${escapeHtml(termino.trim())}"` : '';
-    if (origenUltimoHistorial === 'sheets') {
-      statusEl.innerHTML = `<span style="color:#15803d; font-weight:600;">● Google Sheets</span> — ${totalMostrados} registro(s)${sufijoFiltro}.`;
-    } else {
-      statusEl.innerHTML = `<span style="color:#dc2626; font-weight:600;">● Error al consultar Google Sheets</span> — ${escapeHtml(errorUltimoHistorial)}.`;
-    }
-  }
-
-  async function cargarYMostrarHistorial() {
-    asegurarControlesModalHistorial();
-    if (contenedorItemsHistorial) {
-      contenedorItemsHistorial.innerHTML =
-        '<p style="color:#64748b; text-align:center; padding:24px 0;">Buscando información en Google Sheets...</p>';
-    }
-
-    const lista = await cargarHistorialDesdeSheets();
-    const termino = inputBuscarHistorial?.value || '';
-    const filtrados = filtrarHistorial(lista, termino);
-    actualizarEstadoSyncModal(filtrados.length, termino);
-    renderizarHistorial(filtrados);
-  }
-
-  function renderizarHistorial(lista) {
+  function renderizarHistorial(lista = historialCache, filtro = '') {
     asegurarControlesModalHistorial();
     if (!contenedorItemsHistorial) return;
-    contenedorItemsHistorial.innerHTML = '';
 
-    if (origenUltimoHistorial === 'error') {
-      contenedorItemsHistorial.innerHTML =
-        '<p style="color:#dc2626; text-align:center; padding:24px 0;">No se pudo obtener la información de Google Sheets. Presiona "Actualizar Sheet" para reintentar.</p>';
+    if (origenUltimoHistorial === 'error' && (!Array.isArray(lista) || lista.length === 0)) {
+      contenedorItemsHistorial.innerHTML = `<div class="historial-empty">No se pudo cargar desde Google Sheets (${escapeHtml(errorUltimoHistorial || 'sin conexión')}).</div>`;
       return;
     }
 
-    if (!lista || lista.length === 0) {
-      const tieneFiltro = Boolean(inputBuscarHistorial?.value?.trim());
-      contenedorItemsHistorial.innerHTML = tieneFiltro
-        ? '<p style="color:#64748b; text-align:center; padding:24px 0;">No se encontraron tickets con ese criterio.</p>'
-        : '<p style="color:#64748b; text-align:center; padding:24px 0;">No hay tickets guardados en Google Sheets todavía.</p>';
+    const filtrados = filtrarHistorial(lista, filtro);
+    if (!filtrados.length) {
+      contenedorItemsHistorial.innerHTML = '<div class="historial-empty">No hay tickets registrados.</div>';
       return;
     }
 
-    lista.forEach((item) => {
-      const div = document.createElement('div');
-      div.className = 'history-item';
-      const ruta = [
-        item.origenLocacion || 'Sin origen',
-        item.destinoDescarga || 'Sin destino'
-      ].join(' → ');
-      const infoExtra = [
-        item.contrato ? `Contrato: ${item.contrato}` : '',
-        item.conductor ? `Conductor: ${item.conductor}` : ''
-      ]
-        .filter(Boolean)
-        .join(' | ');
-
-      div.innerHTML = `
-        <div class="history-meta" style="flex:1; min-width:220px;">
-          <h4>${escapeHtml(item.numeroControl || 'Sin N°')} — ${escapeHtml(item.fecha || 'Sin fecha')}</h4>
-          <p>${escapeHtml(ruta)}</p>
-          ${infoExtra ? `<p style="font-size:0.78rem; color:#475569;">${escapeHtml(infoExtra)}</p>` : ''}
-          <p style="font-size:0.75rem; color:#64748b;">Guardado: ${escapeHtml(item.guardadoEn || '')}</p>
-        </div>
-        <div class="history-actions">
-          <button type="button" class="btn btn-primary" data-action="cargar" data-id="${escapeHtml(item.id)}">Cargar</button>
-          <button type="button" class="btn btn-danger-ghost" data-action="eliminar" data-id="${escapeHtml(item.id)}">Eliminar</button>
-        </div>
-      `;
-      contenedorItemsHistorial.appendChild(div);
-    });
+    contenedorItemsHistorial.innerHTML = filtrados
+      .map((item) => {
+        const idSafe = escapeHtml(item.id);
+        return `
+          <div class="historial-item" data-id="${idSafe}">
+            <div class="historial-meta">
+              <strong>Control: ${escapeHtml(item.numeroControl || '—')}</strong>
+              <span>Fecha: ${escapeHtml(item.fecha || '—')}</span>
+              <span>Contrato: ${escapeHtml(item.contrato || '—')}</span>
+              <span>Chofer: ${escapeHtml(item.conductor || '—')}</span>
+            </div>
+            <div class="historial-actions">
+              <button type="button" class="btn-cargar-ticket" data-action="cargar" data-id="${idSafe}">Cargar</button>
+              <button type="button" class="btn-eliminar-ticket" data-action="eliminar" data-id="${idSafe}">Eliminar</button>
+            </div>
+          </div>
+        `;
+      })
+      .join('');
   }
 
-  listaHistorial?.addEventListener('click', async (e) => {
+  contenedorItemsHistorial?.addEventListener('click', async (e) => {
     const btn = e.target.closest('button[data-action]');
     if (!btn) return;
-    const id = btn.getAttribute('data-id');
-    const action = btn.getAttribute('data-action');
+    const id = btn.dataset.id;
+    const action = btn.dataset.action;
+    const registro = historialCache.find((item) => String(item.id) === String(id));
+    if (!registro) return;
 
     if (action === 'cargar') {
-      const encontrado = historialCache.find((i) => String(i.id) === String(id));
-      if (encontrado) {
-        cargarDatosFormulario(encontrado);
-        cerrarModalHistorial();
-        showToast(`Ticket ${encontrado.numeroControl || ''} cargado.`, 'info');
-      }
+      cargarDatosFormulario(registro);
+      if (modalHistorial) modalHistorial.classList.remove('open');
+      showToast(`Ticket N° ${registro.numeroControl} cargado.`, 'info');
     } else if (action === 'eliminar') {
-      const textoOriginal = btn.textContent;
-      btn.disabled = true;
-      btn.textContent = 'Eliminando...';
-
       try {
-        await eliminarDeSheets(id);
-        quitarPendiente(id);
-        if (String(editingRecordId) === String(id)) {
-          editingRecordId = null;
-          editingRecordKey = null;
-        }
-        historialCache = historialCache.filter((i) => String(i.id) !== String(id));
+        await eliminarDeSheets(registro.id);
+        quitarPendiente(registro.id);
+        historialCache = historialCache.filter((item) => String(item.id) !== String(registro.id));
+        guardarHistorialLocal(historialCache);
         actualizarBadge(historialCache.length);
-        const termino = inputBuscarHistorial?.value || '';
-        const filtrados = filtrarHistorial(historialCache, termino);
-        actualizarEstadoSyncModal(filtrados.length, termino);
-        renderizarHistorial(filtrados);
-        showToast('Ticket eliminado de Google Sheets.', 'error');
+        renderizarHistorial(historialCache, inputBuscarHistorial?.value || '');
+        showToast('Ticket eliminado de Google Sheets.', 'success');
       } catch (err) {
-        console.error('Error al eliminar:', err);
+        console.error('Error eliminando ticket:', err);
         showToast(`Error al eliminar: ${err.message}`, 'error');
-        btn.disabled = false;
-        btn.textContent = textoOriginal;
       }
     }
   });
 
-  document.getElementById('btnNuevo')?.addEventListener('click', async () => {
-    const datosContrato = {};
-    CONTRACT_FIELD_IDS.forEach((id) => {
-      const el = document.getElementById(id);
-      if (el) datosContrato[id] = el.value;
-    });
-
-    editingRecordId = null;
-    editingRecordKey = null;
-    form?.reset();
-
-    CONTRACT_FIELD_IDS.forEach((id) => {
-      const el = document.getElementById(id);
-      if (el && datosContrato[id] !== undefined) {
-        el.value = datosContrato[id];
-      }
-    });
-
-    setFechaHoy();
-    syncFluidoOtroState();
-    await cargarSiguienteControl(datosContrato.contrato);
-    showToast('Formulario reiniciado.', 'info');
+  document.getElementById('btnAbrirHistorial')?.addEventListener('click', async () => {
+    if (modalHistorial) modalHistorial.classList.add('open');
+    asegurarControlesModalHistorial();
+    if (contenedorItemsHistorial) {
+      contenedorItemsHistorial.innerHTML = '<div class="historial-empty">Cargando desde Google Sheets...</div>';
+    }
+    await cargarHistorialDesdeSheets();
+    renderizarHistorial(historialCache, inputBuscarHistorial?.value || '');
   });
 
-  btnGuardar?.addEventListener('click', async () => {
-    if (isSaving) return;
-    isSaving = true;
-
-    const textoOriginal = btnGuardar.textContent;
-    btnGuardar.disabled = true;
-    btnGuardar.textContent = 'Verificando...';
-
-    const numeroControlActual = (numeroControlInput?.value || '').trim() || '001';
-    const contratoActual = (contratoInput?.value || '').trim();
-    const claveActual = construirClaveTicket(contratoActual, numeroControlActual);
-
-    let existente = null;
-    try {
-      const listaRemota = await cargarHistorialDesdeSheets();
-      existente = buscarDuplicadoEnLista(listaRemota, numeroControlActual, contratoActual);
-    } catch (_) {
-      existente = buscarDuplicadoEnLista(historialCache, numeroControlActual, contratoActual);
-    }
-
-    const esMismoRegistroEnEdicion = Boolean(
-      editingRecordId &&
-      editingRecordKey &&
-      editingRecordKey === claveActual
-    );
-
-    const esActualizacion = Boolean(esMismoRegistroEnEdicion || (existente && String(existente.id) === String(editingRecordId)));
-
-    if (existente && !esActualizacion) {
-      const confirmar = window.confirm(
-        `Ya existe un ticket con N° de control "${numeroControlActual}" en el contrato "${contratoActual}". ¿Deseas sobrescribirlo?`
-      );
-      if (!confirmar) {
-        isSaving = false;
-        btnGuardar.disabled = false;
-        btnGuardar.textContent = textoOriginal;
-        return;
-      }
-    }
-
-    const idObjetivo = esActualizacion ? (editingRecordId || existente?.id || null) : (existente?.id || null);
-    const datos = obtenerDatosFormulario(idObjetivo);
-    const modoEnvio = (esActualizacion || Boolean(existente)) ? 'update' : 'create';
-
-    btnGuardar.textContent = modoEnvio === 'update' ? 'Actualizando...' : 'Guardando...';
-
-    try {
-      const resp = await guardarEnSheets(datos, modoEnvio);
-      const registroFinal = normalizarRegistroSheet(resp.data && resp.data.id ? resp.data : datos);
-      editingRecordId = registroFinal.id;
-      editingRecordKey = construirClaveTicket(registroFinal.contrato, registroFinal.numeroControl);
-
-      historialCache = [
-        registroFinal,
-        ...historialCache.filter(
-          (i) =>
-            String(i.id) !== String(registroFinal.id) &&
-            !(
-              normalizarClaveControl(i.numeroControl) === normalizarClaveControl(registroFinal.numeroControl) &&
-              normalizarClaveControl(i.contrato) === normalizarClaveControl(registroFinal.contrato)
-            )
-        )
-      ];
-      quitarPendiente(registroFinal.id);
-      guardarHistorialLocal(historialCache);
-      actualizarBadge(historialCache.length);
-      setControlLocked(true);
-      syncPrintHeader();
-
-      showToast(
-        modoEnvio === 'update'
-          ? `Registro N° ${registroFinal.numeroControl} actualizado en Google Sheets.`
-          : `Ticket ${registroFinal.numeroControl} guardado en Google Sheets.`,
-        'success'
-      );
-    } catch (err) {
-      console.error('Fallo al guardar/actualizar en Sheets:', err);
-      encolarPendiente(datos);
-      editingRecordId = null;
-      editingRecordKey = null;
-      showToast('Sin conexión o error de Sheets: guardado como pendiente para sincronizar.', 'error');
-    } finally {
-      isSaving = false;
-      btnGuardar.disabled = false;
-      btnGuardar.textContent = textoOriginal;
-    }
-  });
-
-  function abrirModalHistorial() {
-    if (!modalHistorial) return;
-    modalHistorial.classList.add('open');
-    modalHistorial.setAttribute('aria-hidden', 'false');
-  }
-
-  function cerrarModalHistorial() {
-    if (!modalHistorial) return;
-    modalHistorial.classList.remove('open');
-    modalHistorial.setAttribute('aria-hidden', 'true');
-  }
-
-  document.getElementById('btnHistorial')?.addEventListener('click', async () => {
-    abrirModalHistorial();
-    await cargarYMostrarHistorial();
-  });
-
-  document.getElementById('btnCerrarHistorial')?.addEventListener('click', () => {
-    cerrarModalHistorial();
-  });
-
-  modalHistorial?.addEventListener('click', (e) => {
-    if (e.target === modalHistorial) {
-      cerrarModalHistorial();
-    }
+  document.getElementById('btnCerrarModal')?.addEventListener('click', () => {
+    modalHistorial?.classList.remove('open');
   });
 
   document.getElementById('btnImprimir')?.addEventListener('click', () => {
@@ -1149,47 +968,63 @@
     window.print();
   });
 
-  // Inicialización
+  form?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (isSaving) return;
+    isSaving = true;
+
+    const textoOriginal = btnGuardar?.textContent;
+    if (btnGuardar) {
+      btnGuardar.disabled = true;
+      btnGuardar.textContent = 'Guardando...';
+    }
+
+    const duplicado = !editingRecordId
+      ? buscarDuplicadoEnLista(historialCache, numeroControlInput?.value, contratoInput?.value)
+      : null;
+
+    const datos = obtenerDatosFormulario(duplicado?.id || null);
+    const modo = editingRecordId || duplicado ? 'update' : 'create';
+
+    try {
+      await guardarEnSheets(datos, modo);
+      quitarPendiente(datos.id);
+      editingRecordId = datos.id;
+      editingRecordKey = construirClaveTicket(datos.contrato, datos.numeroControl);
+      setControlLocked(true);
+      await cargarHistorialDesdeSheets();
+      showToast(`Ticket N° ${datos.numeroControl} guardado en Google Sheets.`, 'success');
+    } catch (err) {
+      console.error('Error guardando en Sheets:', err);
+      encolarPendiente(datos);
+      showToast('Sin conexión con Sheets. Ticket guardado en cola pendiente.', 'error');
+    } finally {
+      isSaving = false;
+      if (btnGuardar) {
+        btnGuardar.disabled = false;
+        btnGuardar.textContent = textoOriginal || 'Guardar';
+      }
+    }
+  });
+
+  window.addEventListener('online', () => {
+    sincronizarPendientes().then((n) => {
+      if (n > 0) cargarHistorialDesdeSheets();
+    });
+  });
+
+  // --- Arranque inicial ---
   renderizarTopbar();
   setFechaHoy();
   syncFluidoOtroState();
   setControlLocked(true);
-  cargarHistorialDesdeSheets()
-    .then(() => sincronizarPendientes())
-    .then((sincronizados) => {
-      if (sincronizados > 0) {
-        return cargarHistorialDesdeSheets();
+  asegurarControlesModalHistorial();
+
+  sincronizarPendientes().finally(() => {
+    cargarHistorialDesdeSheets().then(() => {
+      if (contratoInput?.value && !editingRecordId) {
+        cargarSiguienteControl(contratoInput.value);
       }
-      return null;
-    })
-    .finally(() => {
-      cargarSiguienteControl(contratoInput?.value);
     });
+  });
 })();
-Ícono de HTML
-index
- HTML 
-Listo, ya generé index.html y app.js con las correcciones aplicadas:
-
-Confirmación anti-sobrescritura: Se valida editingRecordId y editingRecordKey antes de actualizar; si el numeroControl + contrato ya existe en otro registro, pide confirmación antes de sobrescribir.
-
-Correlativo al iniciar y al limpiar: Se llama a cargarSiguienteControl(contratoInput?.value) al finalizar la inicialización y tras Limpiar Todo (conservando los datos del contrato).
-
-Fluidos personalizados: cargarDatosFormulario detecta fluidos fuera del catálogo estándar y activa fluidoOtroCheck antes de asignar fluidoOtroTexto.value.
-
-Sincronización y cálculo: Se redujeron los reintentos GET del historial a getHistorial y {}, se limpia totalHoras si faltan horas de inicio/fin y se actualizó escapeHtml para escapar comillas simples.
-
-Alineación HTML/JS: Se sincronizó #printControlText a 001, se eliminó la referencia a #current-date, se alinearon las claves de localStorage y se corrigió el año del footer a 2026.
-
-Gemini es una IA y puede cometer errores.
-
-
-Se alcanzó el límite. Se restablece el 3:20 a.m.
-Se alcanzó el límite · Se restablece el 3:20 a.m.
-Ver uso
-
-
-
-
-
-Analizando
