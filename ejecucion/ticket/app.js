@@ -4,7 +4,6 @@
   const URL_LOGIN = 'https://sorgiosystem.github.io/sigac/inicio';
   const STORAGE_KEY = 'sigac_invermaraca_haxcon_msa_3_tickets_v1';
   const PENDING_KEY = 'sigac_invermaraca_pending_sync_v1';
-  // URL de tu aplicación web de Google Apps Script
   const GOOGLE_SHEET_URL = 'https://script.google.com/macros/s/AKfycbx7pFI0xuGNqowpq1QyqotfdT2WUMhfmmKGZqLgOYcXnlJCpAI776OIwrMIrOAZI8iyZA/exec';
 
   function leerSessionStorage() {
@@ -13,7 +12,6 @@
       if (!raw) return null;
       const parsed = JSON.parse(raw);
       if (!parsed || typeof parsed !== 'object') return null;
-
       return {
         nombre: String(parsed.nombre || 'Usuario').trim(),
         rol: String(parsed.rol || 'usuario').trim()
@@ -44,7 +42,6 @@
       const prev = leerSessionStorage();
       const nombreRaw = (params.get('nombre') || '').trim();
       const rolRaw = (params.get('rol') || '').trim();
-
       const datosUrl = {
         nombre: nombreRaw || prev?.nombre || 'Usuario',
         rol: rolRaw || prev?.rol || 'usuario'
@@ -53,7 +50,6 @@
       limpiarQueryUrl();
       return datosUrl;
     }
-
     return leerSessionStorage();
   }
 
@@ -67,15 +63,9 @@
     const elRol = document.getElementById('topbar-rol');
     const btnAccion = document.getElementById('btn-topbar-action');
 
-    if (elRol) {
-      elRol.textContent = usuario ? usuario.rol.toUpperCase() : 'SIN SESIÓN';
-    }
-    if (elNombre) {
-      elNombre.textContent = usuario ? usuario.nombre : 'Usuario no identificado';
-    }
-    if (btnAccion) {
-      btnAccion.textContent = usuario ? 'Cerrar Sesión' : 'Iniciar Sesión';
-    }
+    if (elRol) elRol.textContent = usuario ? usuario.rol.toUpperCase() : 'SIN ROL';
+    if (elNombre) elNombre.textContent = usuario ? usuario.nombre : 'Usuario Invitado';
+    if (btnAccion) btnAccion.textContent = usuario ? 'Cerrar Sesión' : 'Iniciar Sesión';
   }
 
   document.getElementById('btn-topbar-action')?.addEventListener('click', () => {
@@ -106,23 +96,26 @@
   const badgeHistorial = document.getElementById('badgeHistorial');
   const modalHistorial = document.getElementById('modalHistorial');
   const listaHistorial = document.getElementById('listaHistorial');
-  const toastContainer = document.getElementById('toastContainer');
+  const historialItems = document.getElementById('historialItems');
+  const buscarHistorialInput = document.getElementById('buscarHistorialInput');
+  const historialSyncStatus = document.getElementById('historialSyncStatus');
+  const btnAbrirHistorial = document.getElementById('btnHistorial') || document.getElementById('btnAbrirHistorial');
+  const btnCerrarHistorial = document.getElementById('btnCerrarHistorial') || document.getElementById('btnCerrarModal');
+  const btnRecargarHistorialSheet = document.getElementById('btnRecargarHistorialSheet');
+  const btnNuevo = document.getElementById('btnNuevo');
   const btnGuardar = document.getElementById('btnGuardar');
+  const toastContainer = document.getElementById('toastContainer');
 
-  // Campos del contrato que SE CONSERVAN al presionar "+"
   const CONTRACT_FIELD_IDS = ['ods', 'contrato', 'contratante'];
 
-  // Caché en memoria sincronizada con Google Sheets para el historial
   let historialCache = [];
   let editingRecordId = null;
   let editingRecordKey = null;
   let isSaving = false;
   let isIncrementandoControl = false;
-  let origenUltimoHistorial = 'sheets'; // 'sheets' | 'error'
+  let origenUltimoHistorial = 'sheets';
   let errorUltimoHistorial = '';
   let cargaHistorialEnCurso = null;
-  let inputBuscarHistorial = null;
-  let contenedorItemsHistorial = null;
 
   function escapeHtml(text) {
     return String(text || '')
@@ -149,9 +142,7 @@
     if (matchIso) return matchIso[1];
     const matchLatam = raw.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
     if (matchLatam) {
-      const dd = matchLatam[1].padStart(2, '0');
-      const mm = matchLatam[2].padStart(2, '0');
-      return `${matchLatam[3]}-${mm}-${dd}`;
+      return `${matchLatam[3]}-${matchLatam[2].padStart(2, '0')}-${matchLatam[1].padStart(2, '0')}`;
     }
     return raw;
   }
@@ -165,14 +156,9 @@
   }
 
   function normalizarFluidos(valor) {
-    if (Array.isArray(valor)) {
-      return valor.map((v) => String(v || '').trim()).filter(Boolean);
-    }
+    if (Array.isArray(valor)) return valor.map((v) => String(v || '').trim()).filter(Boolean);
     if (typeof valor === 'string' && valor.trim()) {
-      return valor
-        .split(/[,;|]/)
-        .map((s) => s.trim())
-        .filter(Boolean);
+      return valor.split(/[,;|]/).map((s) => s.trim()).filter(Boolean);
     }
     return [];
   }
@@ -188,15 +174,12 @@
 
   function normalizarRegistroSheet(item) {
     if (!item || typeof item !== 'object') return item;
-
     const numeroControl = pickField(item, ['numeroControl', 'numero_control', 'control'], '');
     const fecha = normalizarFechaInput(pickField(item, ['fecha', 'fecha_ticket'], ''));
     const contrato = pickField(item, ['contrato', 'n_contrato'], '');
     const rawId = pickField(item, ['id', 'ticketId', 'ticket_id'], '');
     const id = rawId || `${normalizarClaveControl(contrato)}::${normalizarClaveControl(numeroControl || 'sin-num')}`;
-
-    const fluidosRaw = item.fluidos ?? item.fluido ?? '';
-    const fluidos = normalizarFluidos(fluidosRaw);
+    const fluidos = normalizarFluidos(item.fluidos ?? item.fluido ?? '');
 
     return {
       ...item,
@@ -241,7 +224,6 @@
     const ctrlKey = normalizarClaveControl(numeroControl);
     if (!ctrlKey) return null;
     const contratoKey = normalizarClaveControl(contrato);
-
     const candidatos = Array.isArray(lista) ? lista : [];
     if (contratoKey) {
       const exacto = candidatos.find(
@@ -251,7 +233,6 @@
       );
       if (exacto) return exacto;
     }
-
     return candidatos.find((item) => normalizarClaveControl(item.numeroControl) === ctrlKey) || null;
   }
 
@@ -298,24 +279,18 @@
     toast.className = `toast ${tipo}`;
     toast.textContent = mensaje;
     toastContainer.appendChild(toast);
-    setTimeout(() => {
-      toast.remove();
-    }, 3600);
+    setTimeout(() => toast.remove(), 3600);
   }
 
   function syncFluidoOtroState() {
     if (!fluidoOtroCheck || !fluidoOtroTexto) return;
     fluidoOtroTexto.disabled = !fluidoOtroCheck.checked;
-    if (!fluidoOtroCheck.checked) {
-      fluidoOtroTexto.value = '';
-    }
+    if (!fluidoOtroCheck.checked) fluidoOtroTexto.value = '';
   }
 
   fluidoOtroCheck?.addEventListener('change', () => {
     syncFluidoOtroState();
-    if (fluidoOtroCheck.checked) {
-      fluidoOtroTexto?.focus();
-    }
+    if (fluidoOtroCheck.checked) fluidoOtroTexto?.focus();
   });
 
   function parseMinutos(horaStr) {
@@ -329,24 +304,15 @@
     if (!origenLlegadaInput || !destinoLlegadaInput || !destinoSalidaInput || !origenSalidaInput || !totalHorasInput) {
       return;
     }
-    const oLleg = parseMinutos(origenLlegadaInput.value);
-    const dLleg = parseMinutos(destinoLlegadaInput.value);
-    const dSal = parseMinutos(destinoSalidaInput.value);
-    const oSal = parseMinutos(origenSalidaInput.value);
-
-    const inicio = oLleg !== null ? oLleg : dLleg;
-    const fin = dSal !== null ? dSal : oSal;
-
+    const inicio = parseMinutos(origenLlegadaInput.value) ?? parseMinutos(destinoLlegadaInput.value);
+    const fin = parseMinutos(destinoSalidaInput.value) ?? parseMinutos(origenSalidaInput.value);
     if (inicio === null || fin === null) {
       totalHorasInput.value = '';
       return;
     }
-
     let diff = fin - inicio;
     if (diff < 0) diff += 24 * 60;
-
-    const horasDecimales = (diff / 60).toFixed(2).replace(/\.00$/, '');
-    totalHorasInput.value = `${horasDecimales} hrs`;
+    totalHorasInput.value = `${(diff / 60).toFixed(2).replace(/\.00$/, '')} hrs`;
   }
 
   [origenLlegadaInput, origenSalidaInput, destinoLlegadaInput, destinoSalidaInput].forEach((input) => {
@@ -357,9 +323,7 @@
   fechaInput?.addEventListener('change', syncPrintHeader);
 
   async function parseJsonResponse(res) {
-    if (!res.ok) {
-      throw new Error(`HTTP ${res.status}`);
-    }
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const text = await res.text();
     const limpio = text.replace(/^\)\]\}',?\s*/, '').trim();
     try {
@@ -372,30 +336,22 @@
   function extraerNumeroYAncho(valor, anchoMinimo = 3) {
     const match = String(valor || '').trim().match(/(\d+)$/);
     if (!match) return null;
-    return {
-      num: parseInt(match[1], 10),
-      ancho: Math.max(anchoMinimo, match[1].length)
-    };
+    return { num: parseInt(match[1], 10), ancho: Math.max(anchoMinimo, match[1].length) };
   }
 
   function formatearSiguienteControl(ultimoValor, anchoMinimo = 3) {
     const texto = String(ultimoValor || '').trim();
     const parsed = extraerNumeroYAncho(texto, anchoMinimo);
-    if (!parsed) {
-      return texto ? `${texto} 1` : String(1).padStart(anchoMinimo, '0');
-    }
-    const siguienteNum = parsed.num + 1;
-    return texto.replace(/\d+$/, String(siguienteNum).padStart(parsed.ancho, '0'));
+    if (!parsed) return texto ? `${texto} 1` : String(1).padStart(anchoMinimo, '0');
+    return texto.replace(/\d+$/, String(parsed.num + 1).padStart(parsed.ancho, '0'));
   }
 
   function obtenerUltimoControlDesdeLista(lista, numeroContrato) {
     const normalizado = normalizarClaveControl(numeroContrato);
     const candidatos = Array.isArray(lista) ? lista : [];
-
     const filtrados = normalizado
       ? candidatos.filter((item) => normalizarClaveControl(item.contrato) === normalizado)
       : candidatos;
-
     const fuente = filtrados.length > 0 ? filtrados : candidatos;
     let mejorValor = '';
     let maxNum = -1;
@@ -408,24 +364,18 @@
         mejorValor = candidato;
       }
     });
-
     return mejorValor;
   }
 
   function calcularSiguienteDesdeCache(numeroContrato) {
     const ultimo = obtenerUltimoControlDesdeLista(historialCache, numeroContrato);
-    if (!ultimo) return '001';
-    return formatearSiguienteControl(ultimo);
+    return ultimo ? formatearSiguienteControl(ultimo) : '001';
   }
 
   async function consultarSheet(paramsObj = {}) {
     const sep = GOOGLE_SHEET_URL.includes('?') ? '&' : '?';
-    const params = new URLSearchParams({
-      ...paramsObj,
-      t: String(Date.now())
-    });
-    const url = `${GOOGLE_SHEET_URL}${sep}${params.toString()}`;
-    const response = await fetch(url, {
+    const params = new URLSearchParams({ ...paramsObj, t: String(Date.now()) });
+    const response = await fetch(`${GOOGLE_SHEET_URL}${sep}${params.toString()}`, {
       method: 'GET',
       cache: 'no-store',
       redirect: 'follow'
@@ -436,7 +386,6 @@
   function extraerListaRegistros(json) {
     if (Array.isArray(json)) return json;
     if (!json || typeof json !== 'object') return null;
-
     const candidatos = [
       json.data,
       json.registros,
@@ -448,54 +397,35 @@
       json.data?.items,
       json.data?.rows
     ];
-
-    for (const c of candidatos) {
-      if (Array.isArray(c)) return c;
-    }
-    return null;
+    return candidatos.find((c) => Array.isArray(c)) || null;
   }
 
   async function consultarUltimoControlEnSheets(numeroContrato) {
     const contratoLimpio = String(numeroContrato || '').trim();
-
     try {
-      const data = await consultarSheet({
-        action: 'getUltimoControl',
-        contrato: contratoLimpio
-      });
+      const data = await consultarSheet({ action: 'getUltimoControl', contrato: contratoLimpio });
       const esOk = data?.ok === true || data?.status === 'ok' || data?.status === 'success';
-
       if (esOk) {
         const siguienteDirecto = data?.siguiente ?? data?.data?.siguiente;
-        if (siguienteDirecto) {
-          return { siguiente: String(siguienteDirecto).trim(), origen: 'Google Sheets' };
-        }
-
-        const ultimoDirecto =
-          data?.ultimo ??
-          data?.ultimoControl ??
-          data?.data?.ultimo ??
-          data?.data?.ultimoControl;
+        if (siguienteDirecto) return { siguiente: String(siguienteDirecto).trim(), origen: 'Google Sheets' };
+        const ultimoDirecto = data?.ultimo ?? data?.ultimoControl ?? data?.data?.ultimo ?? data?.data?.ultimoControl;
         if (ultimoDirecto !== undefined && ultimoDirecto !== null && String(ultimoDirecto).trim() !== '') {
           return { siguiente: formatearSiguienteControl(ultimoDirecto), origen: 'Google Sheets' };
         }
       }
     } catch (err) {
-      console.warn('getUltimoControl falló, se intentará leer desde historial:', err);
+      console.warn('getUltimoControl falló:', err);
     }
 
     const lista = historialCache.length > 0 ? historialCache : await cargarHistorialDesdeSheets();
     const ultimoEnHistorial = obtenerUltimoControlDesdeLista(lista, contratoLimpio);
-    if (ultimoEnHistorial) {
-      return { siguiente: formatearSiguienteControl(ultimoEnHistorial), origen: 'Sheets (historial)' };
-    }
-
-    return { siguiente: '001', origen: 'por defecto' };
+    return ultimoEnHistorial
+      ? { siguiente: formatearSiguienteControl(ultimoEnHistorial), origen: 'Sheets (historial)' }
+      : { siguiente: '001', origen: 'por defecto' };
   }
 
   async function cargarSiguienteControl(numeroContrato) {
     if (!numeroControlInput) return;
-
     const contratoLimpio = String(numeroContrato || '').trim();
     if (!contratoLimpio) {
       numeroControlInput.value = '001';
@@ -503,13 +433,11 @@
       setControlLocked(true);
       return;
     }
-
     try {
       if (lockStatusLabel) lockStatusLabel.textContent = '(Consultando...)';
       const { siguiente } = await consultarUltimoControlEnSheets(contratoLimpio);
       numeroControlInput.value = siguiente;
-    } catch (error) {
-      console.warn('Error consultando siguiente N° de control en Sheets, usando caché:', error);
+    } catch (_) {
       numeroControlInput.value = calcularSiguienteDesdeCache(contratoLimpio);
     } finally {
       syncPrintHeader();
@@ -526,7 +454,6 @@
   btnIncrementarControl?.addEventListener('click', async () => {
     if (isIncrementandoControl) return;
     isIncrementandoControl = true;
-
     const textoOriginalBtn = btnIncrementarControl.textContent;
     btnIncrementarControl.disabled = true;
     btnIncrementarControl.textContent = '…';
@@ -539,30 +466,22 @@
     });
 
     try {
-      const contratoActual = datosContrato.contrato ?? contratoInput?.value ?? '';
-      const { siguiente, origen } = await consultarUltimoControlEnSheets(contratoActual);
-
+      const { siguiente, origen } = await consultarUltimoControlEnSheets(datosContrato.contrato ?? contratoInput?.value ?? '');
       editingRecordId = null;
       editingRecordKey = null;
       form?.reset();
-
       CONTRACT_FIELD_IDS.forEach((id) => {
         const el = document.getElementById(id);
-        if (el && datosContrato[id] !== undefined) {
-          el.value = datosContrato[id];
-        }
+        if (el && datosContrato[id] !== undefined) el.value = datosContrato[id];
       });
-
       if (numeroControlInput) numeroControlInput.value = siguiente;
       syncFluidoOtroState();
       setFechaHoy();
       setControlLocked(false);
       syncPrintHeader();
-
       numeroControlInput?.focus();
       showToast(`Último control leído (${origen}). Nuevo N°: ${siguiente}.`, 'info');
-    } catch (err) {
-      console.error('Error al consultar último control:', err);
+    } catch (_) {
       editingRecordId = null;
       editingRecordKey = null;
       const fallback = calcularSiguienteDesdeCache(datosContrato.contrato);
@@ -634,55 +553,30 @@
       if (el) el.value = val || '';
     };
 
-    setVal('ods', data.ods);
-    setVal('contrato', data.contrato);
-    setVal('contratante', data.contratante);
-    setVal('placaChuto', data.placaChuto);
-    setVal('numeroUnidad', data.numeroUnidad);
-    setVal('placaVacuum', data.placaVacuum);
-    setVal('codigoEquipo', data.codigoEquipo);
-    setVal('capacidadBbl', data.capacidadBbl);
+    ['ods', 'contrato', 'contratante', 'placaChuto', 'numeroUnidad', 'placaVacuum', 'codigoEquipo', 'capacidadBbl']
+      .forEach((k) => setVal(k, data[k]));
 
     const fluidosGuardados = normalizarFluidos(data.fluidos).map((f) => f.toLowerCase());
-    const otroTextoGuardado = String(data.fluidoOtroTexto || '').trim();
     const conocidos = ['crudo', 'diluente', 'agua', 'otro'];
-    const fluidosNoEstandar = normalizarFluidos(data.fluidos).filter(
-      (f) => !conocidos.includes(String(f).toLowerCase())
-    );
+    const fluidosNoEstandar = normalizarFluidos(data.fluidos).filter((f) => !conocidos.includes(f.toLowerCase()));
 
     document.querySelectorAll('input[name="fluido"]').forEach((el) => {
-      const valLower = String(el.value || '').toLowerCase();
-      el.checked = fluidosGuardados.includes(valLower);
+      el.checked = fluidosGuardados.includes(String(el.value || '').toLowerCase());
     });
 
-    const textoOtroFinal = otroTextoGuardado || fluidosNoEstandar.join(', ');
-    if (fluidoOtroCheck && (textoOtroFinal || fluidosNoEstandar.length > 0)) {
-      fluidoOtroCheck.checked = true;
-    }
-
+    const textoOtroFinal = String(data.fluidoOtroTexto || '').trim() || fluidosNoEstandar.join(', ');
+    if (fluidoOtroCheck && (textoOtroFinal || fluidosNoEstandar.length > 0)) fluidoOtroCheck.checked = true;
     if (fluidoOtroTexto) {
       fluidoOtroTexto.disabled = !fluidoOtroCheck?.checked;
       fluidoOtroTexto.value = fluidoOtroCheck?.checked ? textoOtroFinal : '';
     }
 
-    setVal('origenLocacion', data.origenLocacion);
-    setVal('tanqueFosa', data.tanqueFosa);
-    setVal('destinoDescarga', data.destinoDescarga);
-    setVal('nivelInicial', data.nivelInicial);
-    setVal('nivelFinal', data.nivelFinal);
-    setVal('cantViajes', data.cantViajes);
+    ['origenLocacion', 'tanqueFosa', 'destinoDescarga', 'nivelInicial', 'nivelFinal', 'cantViajes', 'conductor', 'conductorCI', 'ayudante', 'ayudanteCI', 'observaciones', 'despachadoNombre', 'despachadoCI', 'recibidoNombre', 'recibidoCI']
+      .forEach((k) => setVal(k, data[k]));
+
     if (totalHorasInput) totalHorasInput.value = data.totalHoras || '';
-    setVal('conductor', data.conductor);
-    setVal('conductorCI', data.conductorCI);
-    setVal('ayudante', data.ayudante);
-    setVal('ayudanteCI', data.ayudanteCI);
-    setVal('observaciones', data.observaciones);
-    setVal('despachadoNombre', data.despachadoNombre);
-    setVal('despachadoCI', data.despachadoCI);
     if (origenLlegadaInput) origenLlegadaInput.value = normalizarHoraInput(data.origenLlegada);
     if (origenSalidaInput) origenSalidaInput.value = normalizarHoraInput(data.origenSalida);
-    setVal('recibidoNombre', data.recibidoNombre);
-    setVal('recibidoCI', data.recibidoCI);
     if (destinoLlegadaInput) destinoLlegadaInput.value = normalizarHoraInput(data.destinoLlegada);
     if (destinoSalidaInput) destinoSalidaInput.value = normalizarHoraInput(data.destinoSalida);
 
@@ -690,12 +584,19 @@
     syncPrintHeader();
   }
 
-  // --- Funciones de LocalStorage (Cola de pendientes offline al guardar) ---
   function guardarHistorialLocal(lista) {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(lista));
-    } catch (e) {
-      console.warn('No se pudo guardar en localStorage.', e);
+    } catch (_) {}
+  }
+
+  function leerHistorialLocal() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      const parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? parsed.map(normalizarRegistroSheet) : [];
+    } catch (_) {
+      return [];
     }
   }
 
@@ -703,7 +604,7 @@
     try {
       const raw = localStorage.getItem(PENDING_KEY);
       return raw ? JSON.parse(raw) : [];
-    } catch (e) {
+    } catch (_) {
       return [];
     }
   }
@@ -711,47 +612,35 @@
   function guardarPendientes(lista) {
     try {
       localStorage.setItem(PENDING_KEY, JSON.stringify(lista));
-    } catch (e) {
-      console.warn('No se pudieron guardar pendientes en localStorage.', e);
-    }
+    } catch (_) {}
   }
 
   function encolarPendiente(datos) {
-    const pendientes = obtenerPendientes();
-    const filtrados = pendientes.filter((item) => {
-      const mismoId = String(item.id) === String(datos.id);
-      const mismoControl =
-        normalizarClaveControl(item.numeroControl) === normalizarClaveControl(datos.numeroControl) &&
-        normalizarClaveControl(item.contrato) === normalizarClaveControl(datos.contrato);
-      return !mismoId && !mismoControl;
-    });
-    filtrados.unshift(datos);
-    guardarPendientes(filtrados);
-  }
-
-  function quitarPendiente(id) {
-    const pendientes = obtenerPendientes().filter((item) => String(item.id) !== String(id));
+    const pendientes = obtenerPendientes().filter(
+      (item) =>
+        String(item.id) !== String(datos.id) &&
+        !(
+          normalizarClaveControl(item.numeroControl) === normalizarClaveControl(datos.numeroControl) &&
+          normalizarClaveControl(item.contrato) === normalizarClaveControl(datos.contrato)
+        )
+    );
+    pendientes.unshift(datos);
     guardarPendientes(pendientes);
   }
 
-  function actualizarBadge(cantidad) {
-    if (!badgeHistorial) return;
-    const total = cantidad !== undefined ? cantidad : historialCache.length;
-    badgeHistorial.textContent = String(total);
+  function quitarPendiente(id) {
+    guardarPendientes(obtenerPendientes().filter((item) => String(item.id) !== String(id)));
   }
 
-  // --- Conexión con Google Sheets (con deduplicación) ---
+  function actualizarBadge(cantidad) {
+    if (badgeHistorial) badgeHistorial.textContent = String(cantidad ?? historialCache.length);
+  }
+
   async function cargarHistorialDesdeSheets(forzar = false) {
-    if (cargaHistorialEnCurso && !forzar) {
-      return cargaHistorialEnCurso;
-    }
+    if (cargaHistorialEnCurso && !forzar) return cargaHistorialEnCurso;
 
     const ejecutar = async () => {
-      const consultas = [
-        { action: 'getHistorial' },
-        {}
-      ];
-
+      const consultas = [{ action: 'getHistorial' }, {}];
       let ultimoError = null;
 
       for (const params of consultas) {
@@ -784,20 +673,19 @@
         }
       }
 
-      console.warn('Error conectando con Google Sheets:', ultimoError);
-      if (!Array.isArray(historialCache)) {
-        historialCache = [];
-      }
-      actualizarBadge(historialCache.length);
       origenUltimoHistorial = 'error';
       errorUltimoHistorial = ultimoError?.message || 'Sin conexión';
+      const respaldo = leerHistorialLocal();
+      if (historialCache.length === 0 && respaldo.length > 0) {
+        historialCache = respaldo;
+      }
+      actualizarBadge(historialCache.length);
       return historialCache;
     };
 
     cargaHistorialEnCurso = ejecutar().finally(() => {
       cargaHistorialEnCurso = null;
     });
-
     return cargaHistorialEnCurso;
   }
 
@@ -806,11 +694,7 @@
       method: 'POST',
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
       redirect: 'follow',
-      body: JSON.stringify({
-        action: modo,
-        upsertBy: ['id'],
-        data: datos
-      })
+      body: JSON.stringify({ action: modo, upsertBy: ['id'], data: datos })
     });
     const json = await parseJsonResponse(res);
     if (!json || (json.status !== 'ok' && json.status !== 'success' && json.ok !== true)) {
@@ -835,19 +719,15 @@
 
   async function sincronizarPendientes() {
     const pendientes = obtenerPendientes();
-    if (pendientes.length === 0) return 0;
-
+    if (!pendientes.length) return 0;
     let sincronizados = 0;
     for (const item of [...pendientes]) {
       try {
         await guardarEnSheets(item, 'upsert');
         quitarPendiente(item.id);
         sincronizados += 1;
-      } catch (err) {
-        console.warn('Pendiente aún sin sincronizar:', item.id, err);
-      }
+      } catch (_) {}
     }
-
     if (sincronizados > 0) {
       showToast(`Se sincronizaron ${sincronizados} ticket(s) pendiente(s) con Sheets.`, 'success');
     }
@@ -857,9 +737,8 @@
   function filtrarHistorial(lista, termino) {
     const q = String(termino || '').trim().toLowerCase();
     if (!q) return lista;
-
-    return lista.filter((item) => {
-      const texto = [
+    return lista.filter((item) =>
+      [
         item.numeroControl,
         item.fecha,
         item.contrato,
@@ -872,66 +751,42 @@
         item.placaVacuum
       ]
         .join(' ')
-        .toLowerCase();
-      return texto.includes(q);
-    });
-  }
-
-  function asegurarControlesModalHistorial() {
-    if (!listaHistorial) return;
-
-    if (!inputBuscarHistorial) {
-      inputBuscarHistorial = document.getElementById('buscarHistorial');
-      if (!inputBuscarHistorial) {
-        inputBuscarHistorial = document.createElement('input');
-        inputBuscarHistorial.type = 'search';
-        inputBuscarHistorial.id = 'buscarHistorial';
-        inputBuscarHistorial.placeholder = 'Buscar por control, contrato, locación, chofer o placa...';
-        inputBuscarHistorial.className = 'historial-search';
-        listaHistorial.parentNode?.insertBefore(inputBuscarHistorial, listaHistorial);
-      }
-      inputBuscarHistorial.addEventListener('input', () => {
-        renderizarHistorial(historialCache, inputBuscarHistorial.value);
-      });
-    }
-
-    contenedorItemsHistorial = document.getElementById('historialItems');
-    if (!contenedorItemsHistorial) {
-      contenedorItemsHistorial = document.createElement('div');
-      contenedorItemsHistorial.id = 'historialItems';
-      listaHistorial.appendChild(contenedorItemsHistorial);
-    }
+        .toLowerCase()
+        .includes(q)
+    );
   }
 
   function renderizarHistorial(lista = historialCache, filtro = '') {
-    asegurarControlesModalHistorial();
-    if (!contenedorItemsHistorial) return;
+    if (!historialItems) return;
 
-    if (origenUltimoHistorial === 'error' && (!Array.isArray(lista) || lista.length === 0)) {
-      contenedorItemsHistorial.innerHTML = `<div class="historial-empty">No se pudo cargar desde Google Sheets (${escapeHtml(errorUltimoHistorial || 'sin conexión')}).</div>`;
-      return;
+    if (historialSyncStatus) {
+      historialSyncStatus.textContent =
+        origenUltimoHistorial === 'error'
+          ? `Error de Sheets (${errorUltimoHistorial}) — mostrando respaldo local si existe.`
+          : `Sincronizado con Google Sheets (${Array.isArray(lista) ? lista.length : 0} registro(s)).`;
     }
 
     const filtrados = filtrarHistorial(lista, filtro);
     if (!filtrados.length) {
-      contenedorItemsHistorial.innerHTML = '<div class="historial-empty">No hay tickets registrados.</div>';
+      historialItems.innerHTML =
+        origenUltimoHistorial === 'error'
+          ? `<div class="historial-empty">No se pudo cargar desde Google Sheets (${escapeHtml(errorUltimoHistorial)}).</div>`
+          : '<div class="historial-empty">No hay tickets registrados.</div>';
       return;
     }
 
-    contenedorItemsHistorial.innerHTML = filtrados
+    historialItems.innerHTML = filtrados
       .map((item) => {
         const idSafe = escapeHtml(item.id);
         return `
-          <div class="historial-item" data-id="${idSafe}">
-            <div class="historial-meta">
-              <strong>Control: ${escapeHtml(item.numeroControl || '—')}</strong>
-              <span>Fecha: ${escapeHtml(item.fecha || '—')}</span>
-              <span>Contrato: ${escapeHtml(item.contrato || '—')}</span>
-              <span>Chofer: ${escapeHtml(item.conductor || '—')}</span>
+          <div class="history-item" data-id="${idSafe}">
+            <div class="history-meta">
+              <h4>Control: ${escapeHtml(item.numeroControl || '—')}</h4>
+              <p>Fecha: ${escapeHtml(item.fecha || '—')} · Contrato: ${escapeHtml(item.contrato || '—')} · Chofer: ${escapeHtml(item.conductor || '—')}</p>
             </div>
-            <div class="historial-actions">
-              <button type="button" class="btn-cargar-ticket" data-action="cargar" data-id="${idSafe}">Cargar</button>
-              <button type="button" class="btn-eliminar-ticket" data-action="eliminar" data-id="${idSafe}">Eliminar</button>
+            <div class="history-actions">
+              <button type="button" class="btn btn-outline-primary" data-action="cargar" data-id="${idSafe}">Cargar</button>
+              <button type="button" class="btn btn-danger-ghost" data-action="eliminar" data-id="${idSafe}">Eliminar</button>
             </div>
           </div>
         `;
@@ -939,20 +794,54 @@
       .join('');
   }
 
-  // Delegación estable en el contenedor padre del modal
-  listaHistorial?.addEventListener('click', async (e) => {
+  function abrirModalHistorial() {
+    if (!modalHistorial) return;
+    modalHistorial.classList.add('open');
+    modalHistorial.setAttribute('aria-hidden', 'false');
+  }
+
+  function cerrarModalHistorial() {
+    if (!modalHistorial) return;
+    modalHistorial.classList.remove('open');
+    modalHistorial.setAttribute('aria-hidden', 'true');
+  }
+
+  async function refrescarModalHistorial() {
+    if (historialItems) {
+      historialItems.innerHTML = '<div class="historial-empty">Cargando desde Google Sheets...</div>';
+    }
+    await cargarHistorialDesdeSheets(true);
+    renderizarHistorial(historialCache, buscarHistorialInput?.value || '');
+  }
+
+  btnAbrirHistorial?.addEventListener('click', async () => {
+    abrirModalHistorial();
+    await refrescarModalHistorial();
+  });
+
+  btnCerrarHistorial?.addEventListener('click', cerrarModalHistorial);
+
+  modalHistorial?.addEventListener('click', (e) => {
+    if (e.target === modalHistorial) cerrarModalHistorial();
+  });
+
+  btnRecargarHistorialSheet?.addEventListener('click', refrescarModalHistorial);
+
+  buscarHistorialInput?.addEventListener('input', () => {
+    renderizarHistorial(historialCache, buscarHistorialInput.value);
+  });
+
+  (listaHistorial || historialItems)?.addEventListener('click', async (e) => {
     const btn = e.target.closest('button[data-action]');
     if (!btn) return;
-    const id = btn.dataset.id;
-    const action = btn.dataset.action;
-    const registro = historialCache.find((item) => String(item.id) === String(id));
+    const registro = historialCache.find((item) => String(item.id) === String(btn.dataset.id));
     if (!registro) return;
 
-    if (action === 'cargar') {
+    if (btn.dataset.action === 'cargar') {
       cargarDatosFormulario(registro);
-      if (modalHistorial) modalHistorial.classList.remove('open');
+      cerrarModalHistorial();
       showToast(`Ticket N° ${registro.numeroControl} cargado.`, 'info');
-    } else if (action === 'eliminar') {
+    } else if (btn.dataset.action === 'eliminar') {
       btn.disabled = true;
       try {
         await eliminarDeSheets(registro.id);
@@ -960,10 +849,9 @@
         historialCache = historialCache.filter((item) => String(item.id) !== String(registro.id));
         guardarHistorialLocal(historialCache);
         actualizarBadge(historialCache.length);
-        renderizarHistorial(historialCache, inputBuscarHistorial?.value || '');
+        renderizarHistorial(historialCache, buscarHistorialInput?.value || '');
         showToast('Ticket eliminado de Google Sheets.', 'success');
       } catch (err) {
-        console.error('Error eliminando ticket:', err);
         showToast(`Error al eliminar: ${err.message}`, 'error');
       } finally {
         btn.disabled = false;
@@ -971,18 +859,22 @@
     }
   });
 
-  document.getElementById('btnAbrirHistorial')?.addEventListener('click', async () => {
-    if (modalHistorial) modalHistorial.classList.add('open');
-    asegurarControlesModalHistorial();
-    if (contenedorItemsHistorial) {
-      contenedorItemsHistorial.innerHTML = '<div class="historial-empty">Cargando desde Google Sheets...</div>';
-    }
-    await cargarHistorialDesdeSheets(true);
-    renderizarHistorial(historialCache, inputBuscarHistorial?.value || '');
-  });
-
-  document.getElementById('btnCerrarModal')?.addEventListener('click', () => {
-    modalHistorial?.classList.remove('open');
+  btnNuevo?.addEventListener('click', () => {
+    const datosContrato = {};
+    CONTRACT_FIELD_IDS.forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) datosContrato[id] = el.value;
+    });
+    editingRecordId = null;
+    editingRecordKey = null;
+    form?.reset();
+    CONTRACT_FIELD_IDS.forEach((id) => {
+      const el = document.getElementById(id);
+      if (el && datosContrato[id] !== undefined) el.value = datosContrato[id];
+    });
+    syncFluidoOtroState();
+    setFechaHoy();
+    cargarSiguienteControl(datosContrato.contrato);
   });
 
   document.getElementById('btnImprimir')?.addEventListener('click', () => {
@@ -990,11 +882,9 @@
     window.print();
   });
 
-  form?.addEventListener('submit', async (e) => {
-    e.preventDefault();
+  async function guardarTicket() {
     if (isSaving) return;
     isSaving = true;
-
     const textoOriginal = btnGuardar?.textContent;
     if (btnGuardar) {
       btnGuardar.disabled = true;
@@ -1016,8 +906,7 @@
       setControlLocked(true);
       await cargarHistorialDesdeSheets(true);
       showToast(`Ticket N° ${datos.numeroControl} guardado en Google Sheets.`, 'success');
-    } catch (err) {
-      console.error('Error guardando en Sheets:', err);
+    } catch (_) {
       encolarPendiente(datos);
       showToast('Sin conexión con Sheets. Ticket guardado en cola pendiente.', 'error');
     } finally {
@@ -1027,6 +916,12 @@
         btnGuardar.textContent = textoOriginal || 'Guardar';
       }
     }
+  }
+
+  btnGuardar?.addEventListener('click', guardarTicket);
+  form?.addEventListener('submit', (e) => {
+    e.preventDefault();
+    guardarTicket();
   });
 
   window.addEventListener('online', () => {
@@ -1040,7 +935,8 @@
   setFechaHoy();
   syncFluidoOtroState();
   setControlLocked(true);
-  asegurarControlesModalHistorial();
+  historialCache = leerHistorialLocal();
+  actualizarBadge(historialCache.length);
 
   sincronizarPendientes().finally(() => {
     cargarHistorialDesdeSheets().then(() => {
