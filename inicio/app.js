@@ -1,4 +1,4 @@
-const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbx7pFI0xuGNqowpq1QyqotfdT2WUMhfmmKGZqLgOYcXnlJCpAI776OIwrMIrOAZI8iyZA/exec";
+const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbxvfGRNe7R-TrOo-l5AXgFZJXc28n3WQHhMv0B6UlLdp83p4nUyTzSfqCgRItWTjQDG9Q/exec";
 const RUTAS_POR_ROL = {
   administrador: "https://sorgiosystem.github.io/sigac/principal/index.html",
   usuario: "https://sites.google.com/view/sorgiosystem-siac/inicio",
