@@ -1,5 +1,8 @@
 const STORAGE_KEY = 'sigac_gasto_personal_history';
 
+// Pega aquí tu MISMA URL de tu API Unificada (termina en /exec)
+const GOOGLE_SHEET_API_URL = 'https://script.google.com/macros/s/AKfycbxvfGRNe7R-TrOo-l5AXgFZJXc28n3WQHhMv0B6UlLdp83p4nUyTzSfqCgRItWTjQDG9Q/exec';
+
 const CONCEPTOS = [
   'Horas Normales',
   'Horas Extras Diurnas',
@@ -27,6 +30,7 @@ const historyCount = document.getElementById('historyCount');
 document.addEventListener('DOMContentLoaded', () => {
   document.getElementById('fechaRegistro').valueAsDate = new Date();
   loadHistoryFromStorage();
+  loadHistoryFromGoogleSheet();
   addRow();
   bindEvents();
 });
@@ -48,6 +52,7 @@ function bindEvents() {
   document.getElementById('btnOpenHistory').addEventListener('click', () => {
     renderHistory();
     historyModal.classList.add('active');
+    loadHistoryFromGoogleSheet();
   });
   document.getElementById('btnCloseHistory').addEventListener('click', () => {
     historyModal.classList.remove('active');
@@ -311,7 +316,29 @@ function importCSV(e) {
   e.target.value = '';
 }
 
-function saveRecord() {
+// --- CONEXIÓN A GOOGLE SHEETS (API UNIFICADA - BaseDatos_Portal) ---
+
+async function loadHistoryFromGoogleSheet() {
+  if (!GOOGLE_SHEET_API_URL || GOOGLE_SHEET_API_URL.includes('TU_URL_DE_LA_API')) return;
+
+  try {
+    const url = `${GOOGLE_SHEET_API_URL}?modulo=gasto_personal&action=history`;
+    const response = await fetch(url);
+    const data = await response.json();
+    if (data.ok && Array.isArray(data.records)) {
+      historyRecords = data.records;
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(historyRecords));
+      updateHistoryCount();
+      if (historyModal.classList.contains('active')) {
+        renderHistory();
+      }
+    }
+  } catch (err) {
+    console.warn('No se pudo conectar con BaseDatos_Portal, usando caché local:', err);
+  }
+}
+
+async function saveRecord() {
   const codigo = document.getElementById('codigoExpediente').value.trim() || `NOM-${Date.now().toString().slice(-5)}`;
   const record = {
     id: Date.now(),
@@ -333,7 +360,29 @@ function saveRecord() {
   historyRecords.unshift(record);
   localStorage.setItem(STORAGE_KEY, JSON.stringify(historyRecords));
   updateHistoryCount();
-  showToast(`Expediente ${codigo} guardado en el historial.`);
+
+  if (!GOOGLE_SHEET_API_URL || GOOGLE_SHEET_API_URL.includes('TU_URL_DE_LA_API')) {
+    showToast(`Expediente ${codigo} guardado localmente (falta URL de API).`);
+    return;
+  }
+
+  try {
+    showToast(`Sincronizando ${codigo} con BaseDatos_Portal...`);
+    await fetch(GOOGLE_SHEET_API_URL, {
+      method: 'POST',
+      mode: 'no-cors',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({
+        modulo: 'gasto_personal',
+        action: 'save',
+        record
+      })
+    });
+    showToast(`Expediente ${codigo} guardado en BaseDatos_Portal.`);
+  } catch (err) {
+    console.error('Error al guardar en Google Sheet:', err);
+    showToast('Guardado localmente. Error al enviar a Google Sheet.');
+  }
 }
 
 function loadHistoryFromStorage() {
@@ -370,7 +419,7 @@ function renderHistory() {
 }
 
 window.loadRecord = function(id) {
-  const rec = historyRecords.find(r => r.id === id);
+  const rec = historyRecords.find(r => String(r.id) === String(id));
   if (!rec) return;
 
   document.getElementById('codigoExpediente').value = rec.codigo || '';
@@ -391,12 +440,30 @@ window.loadRecord = function(id) {
   showToast(`Expediente ${rec.codigo} cargado.`);
 };
 
-window.deleteRecord = function(id) {
+window.deleteRecord = async function(id) {
   if (!confirm('¿Eliminar este registro del historial?')) return;
-  historyRecords = historyRecords.filter(r => r.id !== id);
+  historyRecords = historyRecords.filter(r => String(r.id) !== String(id));
   localStorage.setItem(STORAGE_KEY, JSON.stringify(historyRecords));
   updateHistoryCount();
   renderHistory();
+
+  if (GOOGLE_SHEET_API_URL && !GOOGLE_SHEET_API_URL.includes('TU_URL_DE_LA_API')) {
+    try {
+      await fetch(GOOGLE_SHEET_API_URL, {
+        method: 'POST',
+        mode: 'no-cors',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({
+          modulo: 'gasto_personal',
+          action: 'delete',
+          id
+        })
+      });
+      showToast('Registro eliminado de BaseDatos_Portal.');
+    } catch (err) {
+      console.error('Error al eliminar en Google Sheet:', err);
+    }
+  }
 };
 
 function escapeAttr(str) {
