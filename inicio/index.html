@@ -1,652 +1,145 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Sistema de Gestión y Administración de Contratos</title>
-<style>
-  :root {
-    --ivss-navy: #0b3b60;
-    --ivss-blue: #155b94;
-    --ivss-blue-hover: #0e436e;
-    --ivss-light-blue: #e8f1f8;
-    --bg-page: #eef2f6;
-    --border-color: #cbd5e1;
-    --text-main: #1e293b;
-    --text-muted: #526071;
-  }
-
-  * {
-    box-sizing: border-box;
-    margin: 0;
-    padding: 0;
-    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-  }
-
-  body {
-    background: linear-gradient(180deg, #dde6f0 0%, #eef2f6 35%);
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-    align-items: center;
-    min-height: 100vh;
-    padding: 20px 15px;
-  }
-
-  /* Contenedor superior para el logo */
-  .brand-header {
-    text-align: center;
-    margin-bottom: 22px;
-    width: 100%;
-    max-width: 440px;
-  }
-
-  .brand-logo {
-    max-width: 220px;
-    height: auto;
-    display: inline-block;
-    /* Combina el fondo blanco de la imagen con el fondo de la página */
-    mix-blend-mode: multiply; 
-  }
-
-  .portal-container {
-    width: 100%;
-    max-width: 440px;
-    background: #fff;
-    border-radius: 5px;
-    box-shadow: 0 6px 18px rgba(11, 59, 96, 0.12);
-    border: 1px solid #d5dfe9;
-    overflow: hidden;
-  }
-
-
-  .portal-header {
-    background: linear-gradient(135deg, var(--ivss-navy), var(--ivss-blue));
-    padding: 18px 22px;
-    text-align: center;
-    color: #fff;
-    border-bottom: 3px solid #082944;
-  }
-
-  .portal-header p {
-    font-size: 1.15rem;
-    font-weight: 600;
-    color: #ffffff;
-  }
-
-  .portal-body {
-    padding: 24px 26px;
-  }
-
-  .section-banner {
-    background: var(--ivss-light-blue);
-    border-left: 4px solid var(--ivss-blue);
-    color: var(--ivss-navy);
-    font-size: 0.82rem;
-    font-weight: 600;
-    padding: 9px 12px;
-    border-radius: 2px;
-    margin-bottom: 18px;
-  }
-
-  .form-group {
-    margin-bottom: 15px;
-  }
-
-  .form-group label {
-    display: block;
-    font-size: 0.82rem;
-    font-weight: 700;
-    color: var(--text-main);
-    margin-bottom: 5px;
-  }
-
-  .input-wrapper {
-    display: flex;
-    border: 1px solid var(--border-color);
-    border-radius: 3px;
-    overflow: hidden;
-    background: #fff;
-  }
-
-  .input-wrapper:focus-within {
-    border-color: var(--ivss-blue);
-    box-shadow: 0 0 0 2px rgba(21, 91, 148, 0.18);
-  }
-
-  .prefix-select {
-    background: #f1f5f9;
-    border: 0;
-    border-right: 1px solid var(--border-color);
-    padding: 0 11px;
-    font-weight: 700;
-    color: var(--ivss-navy);
-    outline: none;
-    cursor: pointer;
-  }
-
-  input[type="text"],
-  input[type="password"] {
-    width: 100%;
-    padding: 9px 12px;
-    border: 0;
-    outline: none;
-    font-size: 0.91rem;
-    color: var(--text-main);
-  }
-
-  .captcha-box {
-    background: #f8fafc;
-    border: 1px solid #cbd5e1;
-    border-radius: 3px;
-    padding: 8px 12px;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 10px;
-  }
-
-  .captcha-code {
-    font-family: 'Courier New', monospace;
-    font-size: 1.15rem;
-    font-weight: bold;
-    letter-spacing: 4px;
-    color: var(--ivss-navy);
-    background: repeating-linear-gradient(45deg, #e2e8f0, #e2e8f0 5px, #f1f5f9 5px, #f1f5f9 10px);
-    padding: 4px 10px;
-    border-radius: 3px;
-    border: 1px dashed #94a3b8;
-    user-select: none;
-  }
-
-  .captcha-input {
-    width: 110px !important;
-    border: 1px solid var(--border-color) !important;
-    border-radius: 3px;
-    text-align: center;
-    font-weight: 700;
-    text-transform: uppercase;
-  }
-
-  .btn-submit {
-    width: 100%;
-    background: linear-gradient(180deg, var(--ivss-blue), var(--ivss-navy));
-    color: #fff;
-    border: 1px solid #082944;
-    padding: 11px;
-    font-size: 0.9rem;
-    font-weight: 700;
-    letter-spacing: 0.5px;
-    border-radius: 3px;
-    cursor: pointer;
-    margin-top: 6px;
-  }
-
-  .btn-submit:hover {
-    background: var(--ivss-blue-hover);
-  }
-
-  .btn-submit:disabled {
-    background: #94a3b8;
-    border-color: #94a3b8;
-    cursor: not-allowed;
-  }
-
-  .links-container {
-    margin-top: 16px;
-    display: flex;
-    justify-content: space-between;
-    font-size: 0.82rem;
-    border-top: 1px solid #e2e8f0;
-    padding-top: 14px;
-  }
-
-  .nav-link {
-    color: var(--ivss-blue);
-    font-weight: 600;
-    cursor: pointer;
-  }
-
-  .nav-link:hover {
-    color: var(--ivss-navy);
-    text-decoration: underline;
-  }
-
-  .alert {
-    padding: 10px 12px;
-    border-radius: 3px;
-    font-size: 0.83rem;
-    margin-bottom: 15px;
-    display: none;
-    text-align: center;
-    font-weight: 500;
-  }
-
-  .alert-error {
-    background: #fef2f2;
-    color: #991b1b;
-    border: 1px solid #fca5a5;
-  }
-
-  .alert-success {
-    background: #eff6ff;
-    color: #1e40af;
-    border: 1px solid #93c5fd;
-  }
-
-  .portal-footer {
-    background: #f1f5f9;
-    padding: 12px 15px;
-    text-align: center;
-    font-size: 0.75rem;
-    color: var(--text-muted);
-    border-top: 1px solid #dce4ee;
-  }
-
-  .view-section {
-    display: none;
-  }
-
-  .view-section.active {
-    display: block;
-  }
-
-  #dashboard-view {
-    text-align: center;
-    padding: 20px 15px;
-  }
-
-  .user-badge {
-    display: inline-block;
-    background: var(--ivss-light-blue);
-    color: var(--ivss-navy);
-    padding: 4px 14px;
-    border-radius: 3px;
-    font-size: 0.78rem;
-    font-weight: 700;
-    letter-spacing: 0.6px;
-    margin-bottom: 12px;
-    border: 1px solid #bfd7ed;
-  }
-
-  .data-card {
-    background: #f8fafc;
-    border: 1px solid #dbe4ee;
-    border-radius: 4px;
-    padding: 14px;
-    margin: 14px 0;
-    text-align: left;
-    font-size: 0.85rem;
-  }
-
-  .data-card p {
-    margin-bottom: 6px;
-  }
-
-  .btn-logout {
-    margin-top: 12px;
-    background: #475569;
-    color: #fff;
-    border: 0;
-    padding: 9px 20px;
-    border-radius: 3px;
-    cursor: pointer;
-  }
-
-  @media (max-width: 480px) {
-    .brand-logo {
-      max-width: 180px;
-    }
-    .portal-body {
-      padding: 20px 18px;
-    }
-    .links-container {
-      gap: 12px;
-    }
-  }
-</style>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Sistema de Gestión y Administración de Contratos</title>
+  <link rel="stylesheet" href="styles.css">
 </head>
 <body>
 
-<!-- Logo superior -->
-<div class="brand-header">
-  <!-- Asegúrate de cambiar "522075.jpg" por la ruta real de tu imagen si está en otra carpeta -->
-  <img src="1796536229734.jpg" alt="Sorgio Systems" class="brand-logo">
-</div>
-
-<div class="portal-container">
-  <div class="tricolor-bar"></div>
-  <div class="portal-header">
-    <p id="header-subtitle">Autenticación de Usuario</p>
+  <!-- Logo superior -->
+  <div class="brand-header">
+    <img src="1796536229734.jpg" alt="Sorgio Systems" class="brand-logo">
   </div>
 
-  <div class="portal-body">
-    <div id="alert-box" class="alert" role="alert" aria-live="polite"></div>
+  <div class="portal-container">
+    <div class="tricolor-bar"></div>
+    <div class="portal-header">
+      <p id="header-subtitle">Autenticación de Usuario</p>
+    </div>
 
-    <div id="login-view" class="view-section active">
-      <div class="section-banner">Ingrese su nacionalidad, número de cédula y clave de acceso</div>
-      <form id="login-form">
-        <div class="form-group">
-          <label for="login-cedula">Cédula de Identidad</label>
-          <div class="input-wrapper">
-            <select id="login-nac" class="prefix-select" aria-label="Nacionalidad">
-              <option value="V">V</option><option value="E">E</option>
-            </select>
-            <input type="text" id="login-cedula" placeholder="Ej: 12345678" inputmode="numeric" pattern="[0-9]{5,9}" maxlength="9" required autocomplete="username">
+    <div class="portal-body">
+      <div id="alert-box" class="alert" role="alert" aria-live="polite"></div>
+
+      <div id="login-view" class="view-section active">
+        <div class="section-banner">Ingrese su nacionalidad, número de cédula y clave de acceso</div>
+        <form id="login-form">
+          <div class="form-group">
+            <label for="login-cedula">Cédula de Identidad</label>
+            <div class="input-wrapper">
+              <select id="login-nac" class="prefix-select" aria-label="Nacionalidad">
+                <option value="V">V</option>
+                <option value="E">E</option>
+              </select>
+              <input type="text" id="login-cedula" placeholder="Ej: 12345678" inputmode="numeric" pattern="[0-9]{5,9}" maxlength="9" required autocomplete="username">
+            </div>
           </div>
-        </div>
-        <div class="form-group">
-          <label for="login-pass">Contraseña</label>
-          <div class="input-wrapper"><input type="password" id="login-pass" placeholder="Ingrese su contraseña" required autocomplete="current-password"></div>
-        </div>
-        <div class="form-group">
-          <label for="captcha-input">Código de Seguridad</label>
-          <div class="captcha-box">
-            <span id="captcha-display" class="captcha-code" aria-label="Código CAPTCHA"></span>
-            <input type="text" id="captcha-input" class="captcha-input" placeholder="Código" maxlength="5" required autocomplete="off">
+          <div class="form-group">
+            <label for="login-pass">Contraseña</label>
+            <div class="input-wrapper">
+              <input type="password" id="login-pass" placeholder="Ingrese su contraseña" required autocomplete="current-password">
+            </div>
           </div>
+          <div class="form-group">
+            <label for="captcha-input">Código de Seguridad</label>
+            <div class="captcha-box">
+              <span id="captcha-display" class="captcha-code" aria-label="Código CAPTCHA"></span>
+              <input type="text" id="captcha-input" class="captcha-input" placeholder="Código" maxlength="5" required autocomplete="off">
+            </div>
+          </div>
+          <button type="submit" id="btn-login" class="btn-submit">ENTRAR</button>
+        </form>
+        <div class="links-container">
+          <span class="nav-link" role="button" tabindex="0" onclick="cambiarVista('registro-view','Registro de Nuevo Usuario')" onkeydown="activarConEnter(event,this)">Registrar Usuario</span>
+          <span class="nav-link" role="button" tabindex="0" onclick="cambiarVista('recuperar-view','Recuperar Contraseña')" onkeydown="activarConEnter(event,this)">¿Olvidó su contraseña?</span>
         </div>
-        <button type="submit" id="btn-login" class="btn-submit">ENTRAR</button>
-      </form>
-      <div class="links-container">
-        <span class="nav-link" role="button" tabindex="0" onclick="cambiarVista('registro-view','Registro de Nuevo Usuario')" onkeydown="activarConEnter(event,this)">Registrar Usuario</span>
-        <span class="nav-link" role="button" tabindex="0" onclick="cambiarVista('recuperar-view','Recuperar Contraseña')" onkeydown="activarConEnter(event,this)">¿Olvidó su contraseña?</span>
+      </div>
+
+      <div id="registro-view" class="view-section">
+        <div class="section-banner">Complete los datos para crear su credencial de acceso</div>
+        <form id="registro-form">
+          <div class="form-group">
+            <label for="reg-cedula">Cédula de Identidad</label>
+            <div class="input-wrapper">
+              <select id="reg-nac" class="prefix-select" aria-label="Nacionalidad">
+                <option value="V">V</option>
+                <option value="E">E</option>
+              </select>
+              <input type="text" id="reg-cedula" placeholder="Ej: 12345678" inputmode="numeric" pattern="[0-9]{5,9}" maxlength="9" required autocomplete="username">
+            </div>
+          </div>
+          <div class="form-group">
+            <label for="reg-nombre">Nombres y Apellidos</label>
+            <div class="input-wrapper">
+              <input type="text" id="reg-nombre" placeholder="Ej: María Rodríguez" maxlength="100" required>
+            </div>
+          </div>
+          <div class="form-group">
+            <label for="reg-pass">Crear Contraseña</label>
+            <div class="input-wrapper">
+              <input type="password" id="reg-pass" placeholder="Mínimo 6 caracteres" minlength="6" maxlength="128" required autocomplete="new-password">
+            </div>
+          </div>
+          <div class="form-group">
+            <label for="reg-secreta">Palabra Clave de Seguridad</label>
+            <div class="input-wrapper">
+              <input type="text" id="reg-secreta" placeholder="Ej: Nombre de mascota o ciudad" maxlength="100" required autocomplete="off">
+            </div>
+          </div>
+          <button type="submit" id="btn-registro" class="btn-submit">COMPLETAR REGISTRO</button>
+        </form>
+        <div class="links-container" style="justify-content:center">
+          <span class="nav-link" role="button" tabindex="0" onclick="cambiarVista('login-view','Autenticación de Usuario')" onkeydown="activarConEnter(event,this)">&larr; Volver al inicio de sesión</span>
+        </div>
+      </div>
+
+      <div id="recuperar-view" class="view-section">
+        <div class="section-banner">Restablecimiento de clave mediante palabra de seguridad</div>
+        <form id="recuperar-form">
+          <div class="form-group">
+            <label for="rec-cedula">Cédula de Identidad</label>
+            <div class="input-wrapper">
+              <select id="rec-nac" class="prefix-select" aria-label="Nacionalidad">
+                <option value="V">V</option>
+                <option value="E">E</option>
+              </select>
+              <input type="text" id="rec-cedula" placeholder="Ej: 12345678" inputmode="numeric" pattern="[0-9]{5,9}" maxlength="9" required autocomplete="username">
+            </div>
+          </div>
+          <div class="form-group">
+            <label for="rec-secreta">Palabra Clave de Seguridad</label>
+            <div class="input-wrapper">
+              <input type="text" id="rec-secreta" placeholder="La palabra registrada al crear la cuenta" maxlength="100" required autocomplete="off">
+            </div>
+          </div>
+          <div class="form-group">
+            <label for="rec-nueva-pass">Nueva Contraseña</label>
+            <div class="input-wrapper">
+              <input type="password" id="rec-nueva-pass" placeholder="Ingrese su nueva contraseña" minlength="6" maxlength="128" required autocomplete="new-password">
+            </div>
+          </div>
+          <button type="submit" id="btn-recuperar" class="btn-submit">RESTABLECER CONTRASEÑA</button>
+        </form>
+        <div class="links-container" style="justify-content:center">
+          <span class="nav-link" role="button" tabindex="0" onclick="cambiarVista('login-view','Autenticación de Usuario')" onkeydown="activarConEnter(event,this)">&larr; Volver al inicio de sesión</span>
+        </div>
+      </div>
+
+      <div id="dashboard-view" class="view-section">
+        <div class="user-badge" id="user-rol">ROL</div>
+        <h2 style="color:var(--ivss-navy);margin-bottom:4px;font-size:1.2rem" id="user-name">Bienvenido</h2>
+        <div class="data-card">
+          <p><strong style="color:var(--ivss-navy)" id="user-id">Identificación: V-00000000</strong></p>
+          <p><strong>Estatus:</strong> Sesión activa y verificada en el sistema.</p>
+        </div>
+        <button class="btn-logout" type="button" onclick="cerrarSesion()">Cerrar Sesión</button>
       </div>
     </div>
 
-    <div id="registro-view" class="view-section">
-      <div class="section-banner">Complete los datos para crear su credencial de acceso</div>
-      <form id="registro-form">
-        <div class="form-group">
-          <label for="reg-cedula">Cédula de Identidad</label>
-          <div class="input-wrapper">
-            <select id="reg-nac" class="prefix-select" aria-label="Nacionalidad"><option value="V">V</option><option value="E">E</option></select>
-            <input type="text" id="reg-cedula" placeholder="Ej: 12345678" inputmode="numeric" pattern="[0-9]{5,9}" maxlength="9" required autocomplete="username">
-          </div>
-        </div>
-        <div class="form-group">
-          <label for="reg-nombre">Nombres y Apellidos</label>
-          <div class="input-wrapper"><input type="text" id="reg-nombre" placeholder="Ej: María Rodríguez" maxlength="100" required></div>
-        </div>
-        <div class="form-group">
-          <label for="reg-pass">Crear Contraseña</label>
-          <div class="input-wrapper"><input type="password" id="reg-pass" placeholder="Mínimo 6 caracteres" minlength="6" maxlength="128" required autocomplete="new-password"></div>
-        </div>
-        <div class="form-group">
-          <label for="reg-secreta">Palabra Clave de Seguridad</label>
-          <div class="input-wrapper"><input type="text" id="reg-secreta" placeholder="Ej: Nombre de mascota o ciudad" maxlength="100" required autocomplete="off"></div>
-        </div>
-        <button type="submit" id="btn-registro" class="btn-submit">COMPLETAR REGISTRO</button>
-      </form>
-      <div class="links-container" style="justify-content:center"><span class="nav-link" role="button" tabindex="0" onclick="cambiarVista('login-view','Autenticación de Usuario')" onkeydown="activarConEnter(event,this)">&larr; Volver al inicio de sesión</span></div>
-    </div>
-
-    <div id="recuperar-view" class="view-section">
-      <div class="section-banner">Restablecimiento de clave mediante palabra de seguridad</div>
-      <form id="recuperar-form">
-        <div class="form-group">
-          <label for="rec-cedula">Cédula de Identidad</label>
-          <div class="input-wrapper">
-            <select id="rec-nac" class="prefix-select" aria-label="Nacionalidad"><option value="V">V</option><option value="E">E</option></select>
-            <input type="text" id="rec-cedula" placeholder="Ej: 12345678" inputmode="numeric" pattern="[0-9]{5,9}" maxlength="9" required autocomplete="username">
-          </div>
-        </div>
-        <div class="form-group">
-          <label for="rec-secreta">Palabra Clave de Seguridad</label>
-          <div class="input-wrapper"><input type="text" id="rec-secreta" placeholder="La palabra registrada al crear la cuenta" maxlength="100" required autocomplete="off"></div>
-        </div>
-        <div class="form-group">
-          <label for="rec-nueva-pass">Nueva Contraseña</label>
-          <div class="input-wrapper"><input type="password" id="rec-nueva-pass" placeholder="Ingrese su nueva contraseña" minlength="6" maxlength="128" required autocomplete="new-password"></div>
-        </div>
-        <button type="submit" id="btn-recuperar" class="btn-submit">RESTABLECER CONTRASEÑA</button>
-      </form>
-      <div class="links-container" style="justify-content:center"><span class="nav-link" role="button" tabindex="0" onclick="cambiarVista('login-view','Autenticación de Usuario')" onkeydown="activarConEnter(event,this)">&larr; Volver al inicio de sesión</span></div>
-    </div>
-
-    <div id="dashboard-view" class="view-section">
-      <div class="user-badge" id="user-rol">ROL</div>
-      <h2 style="color:var(--ivss-navy);margin-bottom:4px;font-size:1.2rem" id="user-name">Bienvenido</h2>
-      <div class="data-card">
-        <p><strong style="color:var(--ivss-navy)" id="user-id">Identificación: V-00000000</strong></p>
-        <p><strong>Estatus:</strong> Sesión activa y verificada en el sistema.</p>
-      </div>
-      <button class="btn-logout" type="button" onclick="cerrarSesion()">Cerrar Sesión</button>
-    </div>
+    <div class="portal-footer">Todos los derechos reservados &bull; 2027</div>
   </div>
 
-  <div class="portal-footer">Todos los derechos reservados &bull; 2027</div>
-</div>
-
-<script>
-  const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbyHno7VLNMLXbxSNDjRPPq7f4Qz68ceuaP8Ow2KuoI5I4Cje-WI-PyqClLRSwK3VbQOBA/exec";
-  const RUTAS_POR_ROL = {
-    administrador: "https://sorgiosystem.github.io/sigac/principal/index.html",
-    usuario: "https://sites.google.com/view/sorgiosystem-siac/inicio",
-    default: ""
-  };
-
-  let codigoCaptchaActual = "";
-
-  function activarConEnter(event, elemento) {
-    if (event.key === "Enter" || event.key === " ") elemento.click();
-  }
-
-  function obtenerUrlPorRol(rol) {
-    const clave = String(rol || "").trim().toLowerCase();
-    return RUTAS_POR_ROL[clave] || RUTAS_POR_ROL.default;
-  }
-
-  function generarCaptcha() {
-    const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-    let resultado = "";
-    const valores = new Uint32Array(5);
-    if (window.crypto && window.crypto.getRandomValues) {
-      window.crypto.getRandomValues(valores);
-      for (let i = 0; i < valores.length; i++) resultado += chars[valores[i] % chars.length];
-    } else {
-      for (let i = 0; i < 5; i++) resultado += chars[Math.floor(Math.random() * chars.length)];
-    }
-    codigoCaptchaActual = resultado;
-    document.getElementById("captcha-display").textContent = resultado;
-  }
-
-  function mostrarAlerta(mensaje, tipo) {
-    const box = document.getElementById("alert-box");
-    box.textContent = String(mensaje || "Ocurrió un error.");
-    box.className = "alert " + (tipo === "error" ? "alert-error" : "alert-success");
-    box.style.display = "block";
-  }
-
-  function ocultarAlerta() {
-    document.getElementById("alert-box").style.display = "none";
-  }
-
-  function cambiarVista(vistaId, subtitulo) {
-    ocultarAlerta();
-    const vista = document.getElementById(vistaId);
-    if (!vista) return;
-    document.querySelectorAll(".view-section").forEach(el => el.classList.remove("active"));
-    vista.classList.add("active");
-    document.getElementById("header-subtitle").textContent = subtitulo;
-    if (vistaId === "login-view") generarCaptcha();
-  }
-
-  function guardarSesionUsuario(usuario) {
-    try {
-      sessionStorage.setItem("usuario_sesion", JSON.stringify(usuario));
-    } catch (_) {}
-  }
-
-  function construirUrlConUsuario(destino, usuario) {
-    try {
-      const url = new URL(destino, window.location.href);
-      const id = usuario.cedula || usuario.usuario || "";
-      if (usuario.nombre) url.searchParams.set("nombre", String(usuario.nombre));
-      if (id) url.searchParams.set("cedula", String(id));
-      if (usuario.rol) url.searchParams.set("rol", String(usuario.rol));
-      return url.toString();
-    } catch (_) {
-      return destino;
-    }
-  }
-
-  function navegarDestino(destino) {
-    if (!/^https:\/\//i.test(destino)) return;
-    try {
-      if (window.top && window.top !== window.self) window.top.location.assign(destino);
-      else window.location.assign(destino);
-    } catch (_) {
-      window.location.assign(destino);
-    }
-  }
-
-  function redirigirPorRol(usuario) {
-    if (!usuario || typeof usuario !== "object") {
-      mostrarAlerta("Respuesta de usuario inválida.", "error");
-      return;
-    }
-    guardarSesionUsuario(usuario);
-
-    const destino = obtenerUrlPorRol(usuario.rol);
-    if (destino) {
-      const destinoFinal = construirUrlConUsuario(destino, usuario);
-      mostrarAlerta("Acceso autorizado. Redirigiendo...", "success");
-      setTimeout(() => navegarDestino(destinoFinal), 250);
-    } else {
-      mostrarDashboard(usuario);
-    }
-  }
-
-  async function enviarPeticion(payload, boton, textoOriginal, onSuccess) {
-    boton.disabled = true;
-    boton.textContent = "PROCESANDO...";
-    ocultarAlerta();
-
-    try {
-      const response = await fetch(SCRIPT_URL, {
-        method: "POST",
-        headers: { "Content-Type": "text/plain;charset=utf-8" },
-        body: JSON.stringify(payload)
-      });
-
-      if (!response.ok) throw new Error("HTTP " + response.status);
-      const texto = await response.text();
-      let data;
-      try { data = JSON.parse(texto); }
-      catch (_) { throw new Error("Respuesta no JSON del servidor"); }
-      onSuccess(data);
-    } catch (error) {
-      mostrarAlerta("Error de conexión con el servidor.", "error");
-      console.error(error);
-    } finally {
-      boton.disabled = false;
-      boton.textContent = textoOriginal;
-    }
-  }
-
-  function obtenerCedula(prefixId, cedulaId) {
-    const nacionalidad = document.getElementById(prefixId).value;
-    const cedula = document.getElementById(cedulaId).value.trim().replace(/\D/g, "");
-    if (cedula.length < 5 || cedula.length > 9) return null;
-    return nacionalidad + cedula;
-  }
-
-  document.getElementById("login-form").addEventListener("submit", function(event) {
-    event.preventDefault();
-    const captcha = document.getElementById("captcha-input");
-    if (captcha.value.trim().toUpperCase() !== codigoCaptchaActual) {
-      mostrarAlerta("El código de seguridad no coincide.", "error");
-      generarCaptcha();
-      captcha.value = "";
-      captcha.focus();
-      return;
-    }
-
-    const usuario = obtenerCedula("login-nac", "login-cedula");
-    if (!usuario) {
-      mostrarAlerta("Ingrese una cédula válida.", "error");
-      return;
-    }
-
-    const contrasena = document.getElementById("login-pass").value;
-    enviarPeticion({ accion: "login", usuario, contrasena }, document.getElementById("btn-login"), "ENTRAR", function(data) {
-      if (data && data.status === "success" && data.usuario) {
-        redirigirPorRol(data.usuario);
-      } else {
-        mostrarAlerta(data && data.mensaje ? data.mensaje : "No fue posible iniciar sesión.", "error");
-        generarCaptcha();
-        captcha.value = "";
-      }
-    });
-  });
-
-  document.getElementById("registro-form").addEventListener("submit", function(event) {
-    event.preventDefault();
-    const usuario = obtenerCedula("reg-nac", "reg-cedula");
-    if (!usuario) {
-      mostrarAlerta("Ingrese una cédula válida.", "error");
-      return;
-    }
-
-    const nombre = document.getElementById("reg-nombre").value.trim();
-    const contrasena = document.getElementById("reg-pass").value;
-    const claveSecreta = document.getElementById("reg-secreta").value.trim();
-
-    if (!nombre || !contrasena || !claveSecreta) {
-      mostrarAlerta("Complete todos los campos.", "error");
-      return;
-    }
-
-    enviarPeticion({ accion: "registro", usuario, nombre, contrasena, claveSecreta }, document.getElementById("btn-registro"), "COMPLETAR REGISTRO", function(data) {
-      if (data && data.status === "success") {
-        event.target.reset();
-        cambiarVista("login-view", "Autenticación de Usuario");
-        mostrarAlerta(data.mensaje || "Registro completado.", "success");
-      } else {
-        mostrarAlerta(data && data.mensaje ? data.mensaje : "No fue posible completar el registro.", "error");
-      }
-    });
-  });
-
-  document.getElementById("recuperar-form").addEventListener("submit", function(event) {
-    event.preventDefault();
-    const usuario = obtenerCedula("rec-nac", "rec-cedula");
-    if (!usuario) {
-      mostrarAlerta("Ingrese una cédula válida.", "error");
-      return;
-    }
-
-    const claveSecreta = document.getElementById("rec-secreta").value.trim();
-    const nuevaContrasena = document.getElementById("rec-nueva-pass").value;
-
-    enviarPeticion({ accion: "recuperar", usuario, claveSecreta, nuevaContrasena }, document.getElementById("btn-recuperar"), "RESTABLECER CONTRASEÑA", function(data) {
-      if (data && data.status === "success") {
-        event.target.reset();
-        cambiarVista("login-view", "Autenticación de Usuario");
-        mostrarAlerta(data.mensaje || "Contraseña restablecida.", "success");
-      } else {
-        mostrarAlerta(data && data.mensaje ? data.mensaje : "No fue posible restablecer la contraseña.", "error");
-      }
-    });
-  });
-
-  function mostrarDashboard(usuario) {
-    cambiarVista("dashboard-view", "Panel de Usuario");
-    document.getElementById("user-name").textContent = String(usuario.nombre || "Usuario");
-    document.getElementById("user-id").textContent = "Identificación: " + String(usuario.cedula || usuario.usuario || "No disponible");
-    document.getElementById("user-rol").textContent = String(usuario.rol || "usuario").toUpperCase();
-  }
-
-  function cerrarSesion() {
-    try {
-      sessionStorage.removeItem("usuario_sesion");
-    } catch (_) {}
-    document.getElementById("login-form").reset();
-    cambiarVista("login-view", "Autenticación de Usuario");
-  }
-
-  document.addEventListener("DOMContentLoaded", generarCaptcha);
-</script>
+  <script src="app.js" defer></script>
 </body>
 </html>
