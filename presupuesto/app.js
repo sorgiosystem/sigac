@@ -2,7 +2,7 @@
   'use strict';
 
   // URL de implementación Web App (/exec) de Google Apps Script
-  const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbx7pFI0xuGNqowpq1QyqotfdT2WUMhfmmKGZqLgOYcXnlJCpAI776OIwrMIrOAZI8iyZA/exec';
+  const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbxvfGRNe7R-TrOo-l5AXgFZJXc28n3WQHhMv0B6UlLdp83p4nUyTzSfqCgRItWTjQDG9Q/exec';
   const UNIDADES_COVENIN = ['m²', 'm³', 'ml', 'Litro', 'kgf', 'ton', 'und', 'pza', 'pto', 'Global', 'Día', 'Mes', 'hr', 'Persona', 'Global', 'Cama', 'Equipo', 'Par'];
   const TIPOS_PARTIDA = ['Arranque', 'Diario', 'Mensual', 'Otro'];
   const ESTADOS_PARTIDA = ['Cancelada', 'Confirmado', 'Por confirmar', 'Propuesta', 'Suspendida'];
