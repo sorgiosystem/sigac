@@ -316,19 +316,31 @@
     return formatearSiguienteControl(ultimo);
   }
 
+  // Consulta compartida por el botón "+" y por el historial
+  async function consultarSheet(paramsObj = {}) {
+    const sep = GOOGLE_SHEET_URL.includes('?') ? '&' : '?';
+    const params = new URLSearchParams({
+      ...paramsObj,
+      t: String(Date.now())
+    });
+    const url = `${GOOGLE_SHEET_URL}${sep}${params.toString()}`;
+    const response = await fetch(url, {
+      method: 'GET',
+      cache: 'no-store',
+      redirect: 'follow'
+    });
+    return parseJsonResponse(response);
+  }
+
   async function consultarUltimoControlEnSheets(numeroContrato) {
     const contratoLimpio = String(numeroContrato || '').trim();
-    const sep = GOOGLE_SHEET_URL.includes('?') ? '&' : '?';
 
-    // 1. Consulta directa por acción dedicada en Apps Script
+    // 1. Consulta directa por acción dedicada en Apps Script (misma llamada del botón "+")
     try {
-      const url = `${GOOGLE_SHEET_URL}${sep}action=getUltimoControl&contrato=${encodeURIComponent(contratoLimpio)}&t=${Date.now()}`;
-      const response = await fetch(url, {
-        method: 'GET',
-        cache: 'no-store',
-        redirect: 'follow'
+      const data = await consultarSheet({
+        action: 'getUltimoControl',
+        contrato: contratoLimpio
       });
-      const data = await parseJsonResponse(response);
       const esOk = data?.ok === true || data?.status === 'ok';
 
       if (esOk) {
@@ -594,24 +606,10 @@
     badgeHistorial.textContent = pendientesCount > 0 ? `${total} (${pendientesCount} pend.)` : String(total);
   }
 
-  // --- Conexión con Google Sheets ---
-  async function cargarHistorialDesdeSheets(terminoBusqueda = '') {
-    const q = String(terminoBusqueda || '').trim();
-    const sep = GOOGLE_SHEET_URL.includes('?') ? '&' : '?';
-    const params = new URLSearchParams({ t: String(Date.now()) });
-    if (q) {
-      params.set('action', 'buscar');
-      params.set('q', q);
-    }
-    const urlConCacheBuster = `${GOOGLE_SHEET_URL}${sep}${params.toString()}`;
-
+  // --- Conexión con Google Sheets (mismo GET base que el botón "+") ---
+  async function cargarHistorialDesdeSheets() {
     try {
-      const res = await fetch(urlConCacheBuster, {
-        method: 'GET',
-        cache: 'no-store',
-        redirect: 'follow'
-      });
-      const json = await parseJsonResponse(res);
+      const json = await consultarSheet();
       const esOk = json?.status === 'ok' || json?.ok === true;
       const listaRemota = Array.isArray(json?.data)
         ? json.data
@@ -626,28 +624,22 @@
           .map(normalizarRegistroSheet)
           .filter((item) => !idsPendientes.has(String(item.id)));
 
-        const combinados = [...pendientes, ...remotosFiltrados];
-        if (!q) {
-          historialCache = combinados;
-          guardarHistorialLocal(historialCache);
-          actualizarBadge(historialCache.length);
-        }
+        historialCache = [...pendientes, ...remotosFiltrados];
+        guardarHistorialLocal(historialCache);
+        actualizarBadge(historialCache.length);
         origenUltimoHistorial = 'sheets';
         errorUltimoHistorial = '';
-        return combinados;
+        return historialCache;
       }
 
       throw new Error(json?.message || 'Respuesta inválida de Google Sheets');
     } catch (err) {
       console.warn('Error conectando con Google Sheets, usando caché local:', err);
-      const local = obtenerHistorialLocal().map(normalizarRegistroSheet);
-      if (!q) {
-        historialCache = local;
-        actualizarBadge(historialCache.length);
-      }
+      historialCache = obtenerHistorialLocal().map(normalizarRegistroSheet);
+      actualizarBadge(historialCache.length);
       origenUltimoHistorial = 'local';
       errorUltimoHistorial = err.message || 'Sin conexión';
-      return q ? filtrarHistorial(local, q) : local;
+      return historialCache;
     }
   }
 
@@ -738,7 +730,7 @@
         <input
           type="search"
           id="buscarHistorialInput"
-          placeholder="Buscar en Sheet por N° control, contrato, fecha, ruta o conductor..."
+          placeholder="Buscar por N° control, contrato, fecha, ruta o conductor..."
           style="flex:1; min-width:220px; padding:8px 12px; border:1px solid #cbd5e1; border-radius:6px; font-size:0.9rem;"
         />
         <button type="button" id="btnRecargarHistorialSheet" class="btn btn-primary" style="white-space:nowrap;">
@@ -751,19 +743,11 @@
     listaHistorial.parentNode.insertBefore(toolbar, listaHistorial);
     inputBuscarHistorial = document.getElementById('buscarHistorialInput');
 
-    let debounceTimer = null;
     inputBuscarHistorial?.addEventListener('input', () => {
-      clearTimeout(debounceTimer);
       const termino = inputBuscarHistorial.value;
-      // Filtro inmediato sobre caché local
-      renderizarHistorial(filtrarHistorial(historialCache, termino));
-
-      // Consulta en Sheet con debounce para traer coincidencias de toda la hoja
-      debounceTimer = setTimeout(async () => {
-        const resultadosSheet = await cargarHistorialDesdeSheets(termino);
-        actualizarEstadoSyncModal(resultadosSheet.length, termino);
-        renderizarHistorial(resultadosSheet);
-      }, 350);
+      const filtrados = filtrarHistorial(historialCache, termino);
+      actualizarEstadoSyncModal(filtrados.length, termino);
+      renderizarHistorial(filtrados);
     });
 
     document.getElementById('btnRecargarHistorialSheet')?.addEventListener('click', async () => {
@@ -791,10 +775,11 @@
     }
 
     await sincronizarPendientes();
+    const lista = await cargarHistorialDesdeSheets();
     const termino = inputBuscarHistorial?.value || '';
-    const lista = await cargarHistorialDesdeSheets(termino);
-    actualizarEstadoSyncModal(lista.length, termino);
-    renderizarHistorial(lista);
+    const filtrados = filtrarHistorial(lista, termino);
+    actualizarEstadoSyncModal(filtrados.length, termino);
+    renderizarHistorial(filtrados);
   }
 
   function renderizarHistorial(lista) {
@@ -804,7 +789,7 @@
     if (!lista || lista.length === 0) {
       const tieneFiltro = Boolean(inputBuscarHistorial?.value?.trim());
       listaHistorial.innerHTML = tieneFiltro
-        ? '<p style="color:#64748b; text-align:center; padding:24px 0;">No se encontraron tickets en Google Sheets con ese criterio.</p>'
+        ? '<p style="color:#64748b; text-align:center; padding:24px 0;">No se encontraron tickets con ese criterio.</p>'
         : '<p style="color:#64748b; text-align:center; padding:24px 0;">No hay tickets guardados todavía.</p>';
       return;
     }
@@ -872,7 +857,9 @@
         guardarHistorialLocal(historialCache);
         actualizarBadge(historialCache.length);
         const termino = inputBuscarHistorial?.value || '';
-        renderizarHistorial(filtrarHistorial(historialCache, termino));
+        const filtrados = filtrarHistorial(historialCache, termino);
+        actualizarEstadoSyncModal(filtrados.length, termino);
+        renderizarHistorial(filtrados);
         showToast('Ticket eliminado correctamente.', 'error');
       } catch (err) {
         console.error('Error al eliminar:', err);
