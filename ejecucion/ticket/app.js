@@ -221,11 +221,18 @@
     };
   }
 
-  function buscarDuplicadoEnLista(lista, numeroControl, contrato) {
+  function buscarRegistroExistenteEnLista(lista, { id = null, numeroControl = '', contrato = '' } = {}) {
+    const candidatos = Array.isArray(lista) ? lista : [];
+    const idLimpio = String(id || '').trim();
+    if (idLimpio) {
+      const porId = candidatos.find((item) => String(item.id || '').trim() === idLimpio);
+      if (porId) return porId;
+    }
+
     const ctrlKey = normalizarClaveControl(numeroControl);
     if (!ctrlKey) return null;
     const contratoKey = normalizarClaveControl(contrato);
-    const candidatos = Array.isArray(lista) ? lista : [];
+
     if (contratoKey) {
       const exacto = candidatos.find(
         (item) =>
@@ -234,7 +241,12 @@
       );
       if (exacto) return exacto;
     }
+
     return candidatos.find((item) => normalizarClaveControl(item.numeroControl) === ctrlKey) || null;
+  }
+
+  function buscarDuplicadoEnLista(lista, numeroControl, contrato) {
+    return buscarRegistroExistenteEnLista(lista, { numeroControl, contrato });
   }
 
   function setFechaHoy() {
@@ -682,7 +694,12 @@
       method: 'POST',
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
       redirect: 'follow',
-      body: JSON.stringify({ modulo: API_MODULO, action: modo, upsertBy: ['id'], data: datos })
+      body: JSON.stringify({
+        modulo: API_MODULO,
+        action: modo,
+        upsertBy: ['id', 'contrato', 'numeroControl'],
+        data: datos
+      })
     });
     const json = await parseJsonResponse(res);
     if (!json || (json.status !== 'ok' && json.status !== 'success' && json.ok !== true)) {
@@ -839,6 +856,10 @@
       try {
         await eliminarDeSheets(registro.id);
         quitarPendiente(registro.id);
+        if (String(editingRecordId) === String(registro.id)) {
+          editingRecordId = null;
+          editingRecordKey = null;
+        }
         await cargarHistorialDesdeSheets(true);
         renderizarHistorial(historialCache, buscarHistorialInput?.value || '');
         showToast('Ticket eliminado de Google Sheets.', 'success');
@@ -882,12 +903,27 @@
       btnGuardar.textContent = 'Guardando...';
     }
 
-    const duplicado = !editingRecordId
-      ? buscarDuplicadoEnLista(historialCache, numeroControlInput?.value, contratoInput?.value)
-      : null;
+    const numeroControlActual = (numeroControlInput?.value || '').trim() || '001';
+    const contratoActual = (contratoInput?.value || '').trim();
 
-    const datos = obtenerDatosFormulario(duplicado?.id || null);
-    const modo = editingRecordId || duplicado ? 'update' : 'create';
+    // Verifica contra Sheets antes de guardar para detectar duplicados o registros existentes
+    let listaReferencia = historialCache;
+    if (!editingRecordId || listaReferencia.length === 0) {
+      try {
+        listaReferencia = await cargarHistorialDesdeSheets(true);
+      } catch (_) {}
+    }
+
+    const existente = buscarRegistroExistenteEnLista(listaReferencia, {
+      id: editingRecordId,
+      numeroControl: numeroControlActual,
+      contrato: contratoActual
+    });
+
+    const idAUsar = existente?.id || editingRecordId || null;
+    const datos = obtenerDatosFormulario(idAUsar);
+    const esActualizacion = Boolean(existente || editingRecordId);
+    const modo = esActualizacion ? 'update' : 'create';
 
     try {
       await guardarEnSheets(datos, modo);
@@ -896,7 +932,15 @@
       editingRecordKey = construirClaveTicket(datos.contrato, datos.numeroControl);
       setControlLocked(true);
       await cargarHistorialDesdeSheets(true);
-      showToast(`Ticket N° ${datos.numeroControl} guardado en Google Sheets.`, 'success');
+      if (modalHistorial?.classList.contains('open')) {
+        renderizarHistorial(historialCache, buscarHistorialInput?.value || '');
+      }
+      showToast(
+        esActualizacion
+          ? `Ticket N° ${datos.numeroControl} actualizado en Google Sheets.`
+          : `Ticket N° ${datos.numeroControl} guardado en Google Sheets.`,
+        'success'
+      );
     } catch (_) {
       encolarPendiente(datos);
       showToast('Sin conexión con Sheets. Ticket guardado en cola pendiente.', 'error');
