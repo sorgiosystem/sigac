@@ -5,7 +5,7 @@
   const STORAGE_KEY = 'sigac_inverazulca_fo_maz_3_001';
   const PENDING_KEY = 'sigac_inverazulca_pending_sync_v1';
   // URL de tu aplicación web de Google Apps Script
-  const GOOGLE_SHEET_URL = 'https://script.google.com/macros/s/AKfycbwm1WOUHZIIw2L9oc6vR92hy5lfSB9Qm-J7s6287fgu1QhvfNKCw5aysKU9PlvManBSkA/exec';
+  const GOOGLE_SHEET_URL = 'https://script.google.com/macros/s/AKfycbx7pFI0xuGNqowpq1QyqotfdT2WUMhfmmKGZqLgOYcXnlJCpAI776OIwrMIrOAZI8iyZA/exec';
 
   function leerSessionStorage() {
     try {
