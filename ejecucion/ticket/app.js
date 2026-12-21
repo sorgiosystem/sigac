@@ -2,8 +2,8 @@
   'use strict';
   const SESSION_KEY = 'usuario_sesion';
   const URL_LOGIN = 'https://sorgiosystem.github.io/sigac/inicio';
-  const STORAGE_KEY = 'sigac_inverazulca_fo_maz_3_001';
-  const PENDING_KEY = 'sigac_inverazulca_pending_sync_v1';
+  const STORAGE_KEY = 'sigac_invermaraca_haxcon_msa_3_tickets_v1';
+  const PENDING_KEY = 'sigac_invermaraca_pending_sync_v1';
   // URL de tu aplicación web de Google Apps Script
   const GOOGLE_SHEET_URL = 'https://script.google.com/macros/s/AKfycbx7pFI0xuGNqowpq1QyqotfdT2WUMhfmmKGZqLgOYcXnlJCpAI776OIwrMIrOAZI8iyZA/exec';
 
@@ -86,7 +86,6 @@
   });
 
   const form = document.getElementById('ticketForm');
-  const currentDateEl = document.getElementById('current-date');
   const fechaInput = document.getElementById('fecha');
   const contratoInput = document.getElementById('contrato');
   const numeroControlInput = document.getElementById('numeroControl');
@@ -116,6 +115,7 @@
   // Caché en memoria sincronizada EXCLUSIVAMENTE con Google Sheets para el historial
   let historialCache = [];
   let editingRecordId = null;
+  let editingRecordKey = null;
   let isSaving = false;
   let isIncrementandoControl = false;
   let origenUltimoHistorial = 'sheets'; // 'sheets' | 'error'
@@ -128,11 +128,16 @@
       .replace(/&/g, '&amp;')
       .replace(/</g, '&lt;')
       .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;');
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
   }
 
   function normalizarClaveControl(valor) {
     return String(valor || '').replace(/\s+/g, ' ').trim().toLowerCase();
+  }
+
+  function construirClaveTicket(contrato, numeroControl) {
+    return `${normalizarClaveControl(contrato)}::${normalizarClaveControl(numeroControl)}`;
   }
 
   function normalizarFechaInput(valor) {
@@ -255,11 +260,6 @@
     const mm = String(hoy.getMonth() + 1).padStart(2, '0');
     const dd = String(hoy.getDate()).padStart(2, '0');
     if (fechaInput) fechaInput.value = `${yyyy}-${mm}-${dd}`;
-
-    if (currentDateEl) {
-      const options = { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' };
-      currentDateEl.textContent = hoy.toLocaleDateString('es-VE', options);
-    }
     syncPrintHeader();
   }
 
@@ -336,7 +336,10 @@
     const inicio = oLleg !== null ? oLleg : dLleg;
     const fin = dSal !== null ? dSal : oSal;
 
-    if (inicio === null || fin === null) return;
+    if (inicio === null || fin === null) {
+      totalHorasInput.value = '';
+      return;
+    }
 
     let diff = fin - inicio;
     if (diff < 0) diff += 24 * 60;
@@ -480,7 +483,7 @@
       console.warn('getUltimoControl falló, se intentará leer desde historial:', err);
     }
 
-    const lista = await cargarHistorialDesdeSheets();
+    const lista = historialCache.length > 0 ? historialCache : await cargarHistorialDesdeSheets();
     const ultimoEnHistorial = obtenerUltimoControlDesdeLista(lista, contratoLimpio);
     if (ultimoEnHistorial) {
       return { siguiente: formatearSiguienteControl(ultimoEnHistorial), origen: 'Sheets (historial)' };
@@ -515,6 +518,7 @@
 
   contratoInput?.addEventListener('change', (e) => {
     editingRecordId = null;
+    editingRecordKey = null;
     cargarSiguienteControl(e.target.value);
   });
 
@@ -538,6 +542,7 @@
       const { siguiente, origen } = await consultarUltimoControlEnSheets(contratoActual);
 
       editingRecordId = null;
+      editingRecordKey = null;
       form?.reset();
 
       CONTRACT_FIELD_IDS.forEach((id) => {
@@ -558,6 +563,7 @@
     } catch (err) {
       console.error('Error al consultar último control:', err);
       editingRecordId = null;
+      editingRecordKey = null;
       const fallback = calcularSiguienteDesdeCache(datosContrato.contrato);
       if (numeroControlInput) numeroControlInput.value = fallback;
       setControlLocked(false);
@@ -617,6 +623,7 @@
   function cargarDatosFormulario(rawData) {
     const data = normalizarRegistroSheet(rawData);
     editingRecordId = data.id || null;
+    editingRecordKey = construirClaveTicket(data.contrato, data.numeroControl);
 
     if (numeroControlInput) numeroControlInput.value = data.numeroControl || '001';
     if (fechaInput) fechaInput.value = normalizarFechaInput(data.fecha);
@@ -637,19 +644,24 @@
 
     const fluidosGuardados = normalizarFluidos(data.fluidos).map((f) => f.toLowerCase());
     const otroTextoGuardado = String(data.fluidoOtroTexto || '').trim();
+    const conocidos = ['crudo', 'diluente', 'agua', 'otro'];
+    const fluidosNoEstandar = normalizarFluidos(data.fluidos).filter(
+      (f) => !conocidos.includes(String(f).toLowerCase())
+    );
 
     document.querySelectorAll('input[name="fluido"]').forEach((el) => {
       const valLower = String(el.value || '').toLowerCase();
       el.checked = fluidosGuardados.includes(valLower);
     });
 
-    if (fluidoOtroCheck && otroTextoGuardado && !fluidoOtroCheck.checked) {
+    const textoOtroFinal = otroTextoGuardado || fluidosNoEstandar.join(', ');
+    if (fluidoOtroCheck && (textoOtroFinal || fluidosNoEstandar.length > 0)) {
       fluidoOtroCheck.checked = true;
     }
 
     if (fluidoOtroTexto) {
       fluidoOtroTexto.disabled = !fluidoOtroCheck?.checked;
-      fluidoOtroTexto.value = fluidoOtroCheck?.checked ? otroTextoGuardado : '';
+      fluidoOtroTexto.value = fluidoOtroCheck?.checked ? textoOtroFinal : '';
     }
 
     setVal('origenLocacion', data.origenLocacion);
@@ -727,14 +739,11 @@
     badgeHistorial.textContent = String(total);
   }
 
-  // --- Conexión con Google Sheets (compatible con múltiples formatos de doGet) ---
+  // --- Conexión con Google Sheets ---
   async function cargarHistorialDesdeSheets() {
     const consultas = [
-      {},
       { action: 'getHistorial' },
-      { action: 'listar' },
-      { action: 'getAll' },
-      { action: 'read' }
+      {}
     ];
 
     let ultimoError = null;
@@ -780,7 +789,7 @@
       redirect: 'follow',
       body: JSON.stringify({
         action: modo,
-        upsertBy: ['contrato', 'numeroControl'],
+        upsertBy: ['id'],
         data: datos
       })
     });
@@ -851,28 +860,6 @@
 
   function asegurarControlesModalHistorial() {
     if (!listaHistorial) return;
-
-    let toolbar = document.getElementById('historialToolbar');
-    if (!toolbar) {
-      toolbar = document.createElement('div');
-      toolbar.id = 'historialToolbar';
-      toolbar.className = 'historial-toolbar';
-      toolbar.innerHTML = `
-        <div class="historial-search-row">
-          <input
-            type="search"
-            id="buscarHistorialInput"
-            class="historial-search-input"
-            placeholder="Buscar por N° control, contrato, fecha, ruta o conductor..."
-          />
-          <button type="button" id="btnRecargarHistorialSheet" class="btn btn-primary">
-            Actualizar Sheet
-          </button>
-        </div>
-        <div id="historialSyncStatus" class="historial-sync-status"></div>
-      `;
-      listaHistorial.prepend(toolbar);
-    }
 
     contenedorItemsHistorial = document.getElementById('historialItems');
     if (!contenedorItemsHistorial) {
@@ -1000,6 +987,7 @@
         quitarPendiente(id);
         if (String(editingRecordId) === String(id)) {
           editingRecordId = null;
+          editingRecordKey = null;
         }
         historialCache = historialCache.filter((i) => String(i.id) !== String(id));
         actualizarBadge(historialCache.length);
@@ -1017,13 +1005,27 @@
     }
   });
 
-  document.getElementById('btnNuevo')?.addEventListener('click', () => {
+  document.getElementById('btnNuevo')?.addEventListener('click', async () => {
+    const datosContrato = {};
+    CONTRACT_FIELD_IDS.forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) datosContrato[id] = el.value;
+    });
+
     editingRecordId = null;
+    editingRecordKey = null;
     form?.reset();
+
+    CONTRACT_FIELD_IDS.forEach((id) => {
+      const el = document.getElementById(id);
+      if (el && datosContrato[id] !== undefined) {
+        el.value = datosContrato[id];
+      }
+    });
+
     setFechaHoy();
     syncFluidoOtroState();
-    setControlLocked(true);
-    syncPrintHeader();
+    await cargarSiguienteControl(datosContrato.contrato);
     showToast('Formulario reiniciado.', 'info');
   });
 
@@ -1037,6 +1039,7 @@
 
     const numeroControlActual = (numeroControlInput?.value || '').trim() || '001';
     const contratoActual = (contratoInput?.value || '').trim();
+    const claveActual = construirClaveTicket(contratoActual, numeroControlActual);
 
     let existente = null;
     try {
@@ -1046,17 +1049,37 @@
       existente = buscarDuplicadoEnLista(historialCache, numeroControlActual, contratoActual);
     }
 
-    const esActualizacion = Boolean(existente || editingRecordId);
-    const idObjetivo = existente?.id || editingRecordId || null;
-    const datos = obtenerDatosFormulario(idObjetivo);
-    const modoEnvio = esActualizacion ? 'update' : 'create';
+    const esMismoRegistroEnEdicion = Boolean(
+      editingRecordId &&
+      editingRecordKey &&
+      editingRecordKey === claveActual
+    );
 
-    btnGuardar.textContent = esActualizacion ? 'Actualizando...' : 'Guardando...';
+    const esActualizacion = Boolean(esMismoRegistroEnEdicion || (existente && String(existente.id) === String(editingRecordId)));
+
+    if (existente && !esActualizacion) {
+      const confirmar = window.confirm(
+        `Ya existe un ticket con N° de control "${numeroControlActual}" en el contrato "${contratoActual}". ¿Deseas sobrescribirlo?`
+      );
+      if (!confirmar) {
+        isSaving = false;
+        btnGuardar.disabled = false;
+        btnGuardar.textContent = textoOriginal;
+        return;
+      }
+    }
+
+    const idObjetivo = esActualizacion ? (editingRecordId || existente?.id || null) : (existente?.id || null);
+    const datos = obtenerDatosFormulario(idObjetivo);
+    const modoEnvio = (esActualizacion || Boolean(existente)) ? 'update' : 'create';
+
+    btnGuardar.textContent = modoEnvio === 'update' ? 'Actualizando...' : 'Guardando...';
 
     try {
       const resp = await guardarEnSheets(datos, modoEnvio);
       const registroFinal = normalizarRegistroSheet(resp.data && resp.data.id ? resp.data : datos);
       editingRecordId = registroFinal.id;
+      editingRecordKey = construirClaveTicket(registroFinal.contrato, registroFinal.numeroControl);
 
       historialCache = [
         registroFinal,
@@ -1076,14 +1099,16 @@
       syncPrintHeader();
 
       showToast(
-        esActualizacion
-          ? `Registro N° ${registroFinal.numeroControl} ya existía en Sheet: información actualizada.`
+        modoEnvio === 'update'
+          ? `Registro N° ${registroFinal.numeroControl} actualizado en Google Sheets.`
           : `Ticket ${registroFinal.numeroControl} guardado en Google Sheets.`,
         'success'
       );
     } catch (err) {
       console.error('Fallo al guardar/actualizar en Sheets:', err);
       encolarPendiente(datos);
+      editingRecordId = null;
+      editingRecordKey = null;
       showToast('Sin conexión o error de Sheets: guardado como pendiente para sincronizar.', 'error');
     } finally {
       isSaving = false;
@@ -1136,5 +1161,35 @@
         return cargarHistorialDesdeSheets();
       }
       return null;
+    })
+    .finally(() => {
+      cargarSiguienteControl(contratoInput?.value);
     });
 })();
+Ícono de HTML
+index
+ HTML 
+Listo, ya generé index.html y app.js con las correcciones aplicadas:
+
+Confirmación anti-sobrescritura: Se valida editingRecordId y editingRecordKey antes de actualizar; si el numeroControl + contrato ya existe en otro registro, pide confirmación antes de sobrescribir.
+
+Correlativo al iniciar y al limpiar: Se llama a cargarSiguienteControl(contratoInput?.value) al finalizar la inicialización y tras Limpiar Todo (conservando los datos del contrato).
+
+Fluidos personalizados: cargarDatosFormulario detecta fluidos fuera del catálogo estándar y activa fluidoOtroCheck antes de asignar fluidoOtroTexto.value.
+
+Sincronización y cálculo: Se redujeron los reintentos GET del historial a getHistorial y {}, se limpia totalHoras si faltan horas de inicio/fin y se actualizó escapeHtml para escapar comillas simples.
+
+Alineación HTML/JS: Se sincronizó #printControlText a 001, se eliminó la referencia a #current-date, se alinearon las claves de localStorage y se corrigió el año del footer a 2026.
+
+Gemini es una IA y puede cometer errores.
+
+
+Se alcanzó el límite. Se restablece el 3:20 a.m.
+Se alcanzó el límite · Se restablece el 3:20 a.m.
+Ver uso
+
+
+
+
+
+Analizando
