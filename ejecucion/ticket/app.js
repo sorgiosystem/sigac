@@ -113,12 +113,12 @@
   // Campos del contrato que SE CONSERVAN al presionar "+"
   const CONTRACT_FIELD_IDS = ['ods', 'contrato', 'contratante'];
 
-  // Caché en memoria sincronizada con Google Sheets
+  // Caché en memoria sincronizada EXCLUSIVAMENTE con Google Sheets para el historial
   let historialCache = [];
   let editingRecordId = null;
   let isSaving = false;
   let isIncrementandoControl = false;
-  let origenUltimoHistorial = 'local'; // 'sheets' | 'local'
+  let origenUltimoHistorial = 'sheets'; // 'sheets' | 'error'
   let errorUltimoHistorial = '';
   let inputBuscarHistorial = null;
 
@@ -653,16 +653,7 @@
     syncPrintHeader();
   }
 
-  // --- Funciones de LocalStorage (Respaldo y cola de pendientes) ---
-  function obtenerHistorialLocal() {
-    try {
-      const raw = localStorage.getItem(STORAGE_KEY);
-      return raw ? JSON.parse(raw) : [];
-    } catch (e) {
-      return [];
-    }
-  }
-
+  // --- Funciones de LocalStorage (Solo cola de pendientes offline al guardar) ---
   function guardarHistorialLocal(lista) {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(lista));
@@ -708,12 +699,11 @@
 
   function actualizarBadge(cantidad) {
     if (!badgeHistorial) return;
-    const pendientesCount = obtenerPendientes().length;
     const total = cantidad !== undefined ? cantidad : historialCache.length;
-    badgeHistorial.textContent = pendientesCount > 0 ? `${total} (${pendientesCount} pend.)` : String(total);
+    badgeHistorial.textContent = String(total);
   }
 
-  // --- Conexión con Google Sheets ---
+  // --- Conexión con Google Sheets (sin mezclar pendientes ni caché local en historial) ---
   async function cargarHistorialDesdeSheets() {
     try {
       const json = await consultarSheet();
@@ -725,14 +715,7 @@
           : null;
 
       if (esOk && listaRemota) {
-        const pendientes = obtenerPendientes().map(normalizarRegistroSheet);
-        const idsPendientes = new Set(pendientes.map((p) => String(p.id)));
-        const remotosFiltrados = listaRemota
-          .map(normalizarRegistroSheet)
-          .filter((item) => !idsPendientes.has(String(item.id)));
-
-        historialCache = [...pendientes, ...remotosFiltrados];
-        guardarHistorialLocal(historialCache);
+        historialCache = listaRemota.map(normalizarRegistroSheet);
         actualizarBadge(historialCache.length);
         origenUltimoHistorial = 'sheets';
         errorUltimoHistorial = '';
@@ -741,10 +724,10 @@
 
       throw new Error(json?.message || 'Respuesta inválida de Google Sheets');
     } catch (err) {
-      console.warn('Error conectando con Google Sheets, usando caché local:', err);
-      historialCache = obtenerHistorialLocal().map(normalizarRegistroSheet);
-      actualizarBadge(historialCache.length);
-      origenUltimoHistorial = 'local';
+      console.warn('Error conectando con Google Sheets:', err);
+      historialCache = [];
+      actualizarBadge(0);
+      origenUltimoHistorial = 'error';
       errorUltimoHistorial = err.message || 'Sin conexión';
       return historialCache;
     }
@@ -874,7 +857,7 @@
     if (origenUltimoHistorial === 'sheets') {
       statusEl.innerHTML = `<span style="color:#15803d; font-weight:600;">● Conectado a Google Sheets</span> — ${totalMostrados} registro(s)${sufijoFiltro}.`;
     } else {
-      statusEl.innerHTML = `<span style="color:#b45309; font-weight:600;">● Respaldo local</span> — No se pudo leer Sheets (${escapeHtml(errorUltimoHistorial)}).`;
+      statusEl.innerHTML = `<span style="color:#dc2626; font-weight:600;">● Error de conexión con Google Sheets</span> — ${escapeHtml(errorUltimoHistorial)}.`;
     }
   }
 
@@ -885,11 +868,7 @@
         '<p style="color:#64748b; text-align:center; padding:24px 0;">Buscando información en Google Sheets...</p>';
     }
 
-    const syncCount = await sincronizarPendientes();
     const lista = await cargarHistorialDesdeSheets();
-    if (syncCount > 0) {
-      actualizarBadge(lista.length);
-    }
     const termino = inputBuscarHistorial?.value || '';
     const filtrados = filtrarHistorial(lista, termino);
     actualizarEstadoSyncModal(filtrados.length, termino);
@@ -900,15 +879,19 @@
     if (!listaHistorial) return;
     listaHistorial.innerHTML = '';
 
+    if (origenUltimoHistorial === 'error') {
+      listaHistorial.innerHTML =
+        '<p style="color:#dc2626; text-align:center; padding:24px 0;">No se pudo obtener la información de Google Sheets. Presiona "Actualizar Sheet" para reintentar.</p>';
+      return;
+    }
+
     if (!lista || lista.length === 0) {
       const tieneFiltro = Boolean(inputBuscarHistorial?.value?.trim());
       listaHistorial.innerHTML = tieneFiltro
         ? '<p style="color:#64748b; text-align:center; padding:24px 0;">No se encontraron tickets con ese criterio.</p>'
-        : '<p style="color:#64748b; text-align:center; padding:24px 0;">No hay tickets guardados todavía.</p>';
+        : '<p style="color:#64748b; text-align:center; padding:24px 0;">No hay tickets guardados en Google Sheets todavía.</p>';
       return;
     }
-
-    const pendientesIds = new Set(obtenerPendientes().map((p) => String(p.id)));
 
     lista.forEach((item) => {
       const div = document.createElement('div');
@@ -917,7 +900,6 @@
         item.origenLocacion || 'Sin origen',
         item.destinoDescarga || 'Sin destino'
       ].join(' → ');
-      const esPendiente = pendientesIds.has(String(item.id));
       const infoExtra = [
         item.contrato ? `Contrato: ${item.contrato}` : '',
         item.conductor ? `Conductor: ${item.conductor}` : ''
@@ -927,9 +909,7 @@
 
       div.innerHTML = `
         <div class="history-meta" style="flex:1; min-width:220px;">
-          <h4>${escapeHtml(item.numeroControl || 'Sin N°')} — ${escapeHtml(item.fecha || 'Sin fecha')} ${
-            esPendiente ? '<span style="color:#d97706; font-size:0.75rem;">(Pendiente sync)</span>' : ''
-          }</h4>
+          <h4>${escapeHtml(item.numeroControl || 'Sin N°')} — ${escapeHtml(item.fecha || 'Sin fecha')}</h4>
           <p>${escapeHtml(ruta)}</p>
           ${infoExtra ? `<p style="font-size:0.78rem; color:#475569;">${escapeHtml(infoExtra)}</p>` : ''}
           <p style="font-size:0.75rem; color:#64748b;">Guardado: ${escapeHtml(item.guardadoEn || '')}</p>
@@ -961,23 +941,19 @@
       btn.disabled = true;
       btn.textContent = 'Eliminando...';
 
-      const eraPendiente = obtenerPendientes().some((p) => String(p.id) === String(id));
       try {
-        if (!eraPendiente) {
-          await eliminarDeSheets(id);
-        }
+        await eliminarDeSheets(id);
         quitarPendiente(id);
         if (String(editingRecordId) === String(id)) {
           editingRecordId = null;
         }
         historialCache = historialCache.filter((i) => String(i.id) !== String(id));
-        guardarHistorialLocal(historialCache);
         actualizarBadge(historialCache.length);
         const termino = inputBuscarHistorial?.value || '';
         const filtrados = filtrarHistorial(historialCache, termino);
         actualizarEstadoSyncModal(filtrados.length, termino);
         renderizarHistorial(filtrados);
-        showToast('Ticket eliminado correctamente.', 'error');
+        showToast('Ticket eliminado de Google Sheets.', 'error');
       } catch (err) {
         console.error('Error al eliminar:', err);
         showToast(`Error al eliminar: ${err.message}`, 'error');
@@ -1054,20 +1030,7 @@
     } catch (err) {
       console.error('Fallo al guardar/actualizar en Sheets:', err);
       encolarPendiente(datos);
-      historialCache = [
-        datos,
-        ...historialCache.filter(
-          (i) =>
-            String(i.id) !== String(datos.id) &&
-            !(
-              normalizarClaveControl(i.numeroControl) === normalizarClaveControl(datos.numeroControl) &&
-              normalizarClaveControl(i.contrato) === normalizarClaveControl(datos.contrato)
-            )
-        )
-      ];
-      guardarHistorialLocal(historialCache);
-      actualizarBadge(historialCache.length);
-      showToast('Sin conexión o error de Sheets: guardado como pendiente.', 'error');
+      showToast('Sin conexión o error de Sheets: guardado como pendiente para sincronizar.', 'error');
     } finally {
       isSaving = false;
       btnGuardar.disabled = false;
