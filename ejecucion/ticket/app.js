@@ -2,7 +2,6 @@
   'use strict';
   const SESSION_KEY = 'usuario_sesion';
   const URL_LOGIN = 'https://sorgiosystem.github.io/sigac/inicio';
-  const STORAGE_KEY = 'sigac_invermaraca_haxcon_msa_3_tickets_v1';
   const PENDING_KEY = 'sigac_invermaraca_pending_sync_v1';
   const GOOGLE_SHEET_URL = 'https://script.google.com/macros/s/AKfycbx7pFI0xuGNqowpq1QyqotfdT2WUMhfmmKGZqLgOYcXnlJCpAI776OIwrMIrOAZI8iyZA/exec';
 
@@ -108,12 +107,13 @@
 
   const CONTRACT_FIELD_IDS = ['ods', 'contrato', 'contratante'];
 
+  // Exclusivamente en memoria desde Google Sheets
   let historialCache = [];
   let editingRecordId = null;
   let editingRecordKey = null;
   let isSaving = false;
   let isIncrementandoControl = false;
-  let origenUltimoHistorial = 'sheets';
+  let origenUltimoHistorial = 'sheets'; // 'sheets' | 'error'
   let errorUltimoHistorial = '';
   let cargaHistorialEnCurso = null;
 
@@ -488,7 +488,7 @@
       if (numeroControlInput) numeroControlInput.value = fallback;
       setControlLocked(false);
       syncPrintHeader();
-      showToast(`Sin conexión con Sheets; usando respaldo local: ${fallback}.`, 'error');
+      showToast(`Sin conexión con Sheets; usando respaldo en caché: ${fallback}.`, 'error');
     } finally {
       isIncrementandoControl = false;
       btnIncrementarControl.disabled = false;
@@ -584,22 +584,7 @@
     syncPrintHeader();
   }
 
-  function guardarHistorialLocal(lista) {
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(lista));
-    } catch (_) {}
-  }
-
-  function leerHistorialLocal() {
-    try {
-      const raw = localStorage.getItem(STORAGE_KEY);
-      const parsed = raw ? JSON.parse(raw) : [];
-      return Array.isArray(parsed) ? parsed.map(normalizarRegistroSheet) : [];
-    } catch (_) {
-      return [];
-    }
-  }
-
+  // Cola de pendientes offline solo para reintentos de escritura
   function obtenerPendientes() {
     try {
       const raw = localStorage.getItem(PENDING_KEY);
@@ -636,11 +621,15 @@
     if (badgeHistorial) badgeHistorial.textContent = String(cantidad ?? historialCache.length);
   }
 
-  async function cargarHistorialDesdeSheets(forzar = false) {
+  // --- Conexión EXCLUSIVA con Google Sheets (sin respaldo local) ---
+  async function cargarHistorialDesdeSheets(forzar = false, filtroTexto = '') {
     if (cargaHistorialEnCurso && !forzar) return cargaHistorialEnCurso;
 
     const ejecutar = async () => {
-      const consultas = [{ action: 'getHistorial' }, {}];
+      const consultas = [
+        filtroTexto ? { action: 'getHistorial', q: filtroTexto, buscar: filtroTexto } : { action: 'getHistorial' },
+        filtroTexto ? { q: filtroTexto } : {}
+      ];
       let ultimoError = null;
 
       for (const params of consultas) {
@@ -660,7 +649,6 @@
 
           if (listaRemota) {
             historialCache = listaRemota.map(normalizarRegistroSheet);
-            guardarHistorialLocal(historialCache);
             actualizarBadge(historialCache.length);
             origenUltimoHistorial = 'sheets';
             errorUltimoHistorial = '';
@@ -673,13 +661,10 @@
         }
       }
 
+      historialCache = [];
+      actualizarBadge(0);
       origenUltimoHistorial = 'error';
-      errorUltimoHistorial = ultimoError?.message || 'Sin conexión';
-      const respaldo = leerHistorialLocal();
-      if (historialCache.length === 0 && respaldo.length > 0) {
-        historialCache = respaldo;
-      }
-      actualizarBadge(historialCache.length);
+      errorUltimoHistorial = ultimoError?.message || 'Sin conexión con Google Sheets';
       return historialCache;
     };
 
@@ -759,19 +744,21 @@
   function renderizarHistorial(lista = historialCache, filtro = '') {
     if (!historialItems) return;
 
-    if (historialSyncStatus) {
-      historialSyncStatus.textContent =
-        origenUltimoHistorial === 'error'
-          ? `Error de Sheets (${errorUltimoHistorial}) — mostrando respaldo local si existe.`
-          : `Sincronizado con Google Sheets (${Array.isArray(lista) ? lista.length : 0} registro(s)).`;
+    if (origenUltimoHistorial === 'error') {
+      if (historialSyncStatus) {
+        historialSyncStatus.textContent = `Error al cargar desde Google Sheets: ${errorUltimoHistorial}`;
+      }
+      historialItems.innerHTML = `<div class="historial-empty">No se pudo cargar desde Google Sheets (${escapeHtml(errorUltimoHistorial)}).</div>`;
+      return;
     }
 
     const filtrados = filtrarHistorial(lista, filtro);
+    if (historialSyncStatus) {
+      historialSyncStatus.textContent = `Google Sheets · ${filtrados.length} de ${lista.length} registro(s).`;
+    }
+
     if (!filtrados.length) {
-      historialItems.innerHTML =
-        origenUltimoHistorial === 'error'
-          ? `<div class="historial-empty">No se pudo cargar desde Google Sheets (${escapeHtml(errorUltimoHistorial)}).</div>`
-          : '<div class="historial-empty">No hay tickets registrados.</div>';
+      historialItems.innerHTML = '<div class="historial-empty">No hay tickets en Google Sheets para este criterio.</div>';
       return;
     }
 
@@ -808,10 +795,14 @@
 
   async function refrescarModalHistorial() {
     if (historialItems) {
-      historialItems.innerHTML = '<div class="historial-empty">Cargando desde Google Sheets...</div>';
+      historialItems.innerHTML = '<div class="historial-empty">Consultando Google Sheets...</div>';
     }
-    await cargarHistorialDesdeSheets(true);
-    renderizarHistorial(historialCache, buscarHistorialInput?.value || '');
+    if (historialSyncStatus) {
+      historialSyncStatus.textContent = 'Consultando Google Sheets...';
+    }
+    const filtro = buscarHistorialInput?.value || '';
+    await cargarHistorialDesdeSheets(true, filtro);
+    renderizarHistorial(historialCache, filtro);
   }
 
   btnAbrirHistorial?.addEventListener('click', async () => {
@@ -827,8 +818,13 @@
 
   btnRecargarHistorialSheet?.addEventListener('click', refrescarModalHistorial);
 
+  let buscarDebounce = null;
   buscarHistorialInput?.addEventListener('input', () => {
     renderizarHistorial(historialCache, buscarHistorialInput.value);
+    clearTimeout(buscarDebounce);
+    buscarDebounce = setTimeout(() => {
+      refrescarModalHistorial();
+    }, 450);
   });
 
   (listaHistorial || historialItems)?.addEventListener('click', async (e) => {
@@ -840,15 +836,13 @@
     if (btn.dataset.action === 'cargar') {
       cargarDatosFormulario(registro);
       cerrarModalHistorial();
-      showToast(`Ticket N° ${registro.numeroControl} cargado.`, 'info');
+      showToast(`Ticket N° ${registro.numeroControl} cargado desde Sheets.`, 'info');
     } else if (btn.dataset.action === 'eliminar') {
       btn.disabled = true;
       try {
         await eliminarDeSheets(registro.id);
         quitarPendiente(registro.id);
-        historialCache = historialCache.filter((item) => String(item.id) !== String(registro.id));
-        guardarHistorialLocal(historialCache);
-        actualizarBadge(historialCache.length);
+        await cargarHistorialDesdeSheets(true, buscarHistorialInput?.value || '');
         renderizarHistorial(historialCache, buscarHistorialInput?.value || '');
         showToast('Ticket eliminado de Google Sheets.', 'success');
       } catch (err) {
@@ -930,16 +924,15 @@
     });
   });
 
-  // --- Arranque inicial ---
+  // --- Arranque inicial (100% Sheets) ---
   renderizarTopbar();
   setFechaHoy();
   syncFluidoOtroState();
   setControlLocked(true);
-  historialCache = leerHistorialLocal();
-  actualizarBadge(historialCache.length);
+  actualizarBadge(0);
 
   sincronizarPendientes().finally(() => {
-    cargarHistorialDesdeSheets().then(() => {
+    cargarHistorialDesdeSheets(true).then(() => {
       if (contratoInput?.value && !editingRecordId) {
         cargarSiguienteControl(contratoInput.value);
       }
