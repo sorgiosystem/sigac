@@ -121,6 +121,7 @@
   let origenUltimoHistorial = 'sheets'; // 'sheets' | 'error'
   let errorUltimoHistorial = '';
   let inputBuscarHistorial = null;
+  let contenedorItemsHistorial = null;
 
   function escapeHtml(text) {
     return String(text || '')
@@ -810,43 +811,56 @@
   }
 
   function asegurarControlesModalHistorial() {
-    if (!listaHistorial || !listaHistorial.parentNode) return;
-    if (document.getElementById('historialToolbar')) {
-      inputBuscarHistorial = document.getElementById('buscarHistorialInput');
-      return;
+    if (!listaHistorial) return;
+
+    let toolbar = document.getElementById('historialToolbar');
+    if (!toolbar) {
+      toolbar = document.createElement('div');
+      toolbar.id = 'historialToolbar';
+      toolbar.className = 'historial-toolbar';
+      toolbar.innerHTML = `
+        <div class="historial-search-row">
+          <input
+            type="search"
+            id="buscarHistorialInput"
+            class="historial-search-input"
+            placeholder="Buscar por N° control, contrato, fecha, ruta o conductor..."
+          />
+          <button type="button" id="btnRecargarHistorialSheet" class="btn btn-primary">
+            Actualizar Sheet
+          </button>
+        </div>
+        <div id="historialSyncStatus" class="historial-sync-status"></div>
+      `;
+      listaHistorial.prepend(toolbar);
     }
 
-    const toolbar = document.createElement('div');
-    toolbar.id = 'historialToolbar';
-    toolbar.style.cssText = 'display:flex; flex-direction:column; gap:8px; margin-bottom:14px;';
-    toolbar.innerHTML = `
-      <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
-        <input
-          type="search"
-          id="buscarHistorialInput"
-          placeholder="Buscar por N° control, contrato, fecha, ruta o conductor..."
-          style="flex:1; min-width:220px; padding:8px 12px; border:1px solid #cbd5e1; border-radius:6px; font-size:0.9rem;"
-        />
-        <button type="button" id="btnRecargarHistorialSheet" class="btn btn-primary" style="white-space:nowrap;">
-          Actualizar Sheet
-        </button>
-      </div>
-      <div id="historialSyncStatus" style="font-size:0.78rem; color:#64748b;"></div>
-    `;
+    contenedorItemsHistorial = document.getElementById('historialItems');
+    if (!contenedorItemsHistorial) {
+      contenedorItemsHistorial = document.createElement('div');
+      contenedorItemsHistorial.id = 'historialItems';
+      listaHistorial.appendChild(contenedorItemsHistorial);
+    }
 
-    listaHistorial.parentNode.insertBefore(toolbar, listaHistorial);
     inputBuscarHistorial = document.getElementById('buscarHistorialInput');
 
-    inputBuscarHistorial?.addEventListener('input', () => {
-      const termino = inputBuscarHistorial.value;
-      const filtrados = filtrarHistorial(historialCache, termino);
-      actualizarEstadoSyncModal(filtrados.length, termino);
-      renderizarHistorial(filtrados);
-    });
+    if (inputBuscarHistorial && !inputBuscarHistorial.dataset.bound) {
+      inputBuscarHistorial.dataset.bound = '1';
+      inputBuscarHistorial.addEventListener('input', () => {
+        const termino = inputBuscarHistorial.value;
+        const filtrados = filtrarHistorial(historialCache, termino);
+        actualizarEstadoSyncModal(filtrados.length, termino);
+        renderizarHistorial(filtrados);
+      });
+    }
 
-    document.getElementById('btnRecargarHistorialSheet')?.addEventListener('click', async () => {
-      await cargarYMostrarHistorial();
-    });
+    const btnRecargar = document.getElementById('btnRecargarHistorialSheet');
+    if (btnRecargar && !btnRecargar.dataset.bound) {
+      btnRecargar.dataset.bound = '1';
+      btnRecargar.addEventListener('click', async () => {
+        await cargarYMostrarHistorial();
+      });
+    }
   }
 
   function actualizarEstadoSyncModal(totalMostrados = historialCache.length, termino = '') {
@@ -855,16 +869,16 @@
 
     const sufijoFiltro = termino.trim() ? ` para "${escapeHtml(termino.trim())}"` : '';
     if (origenUltimoHistorial === 'sheets') {
-      statusEl.innerHTML = `<span style="color:#15803d; font-weight:600;">● Conectado a Google Sheets</span> — ${totalMostrados} registro(s)${sufijoFiltro}.`;
+      statusEl.innerHTML = `<span style="color:#15803d; font-weight:600;">● Google Sheets</span> — ${totalMostrados} registro(s)${sufijoFiltro}.`;
     } else {
-      statusEl.innerHTML = `<span style="color:#dc2626; font-weight:600;">● Error de conexión con Google Sheets</span> — ${escapeHtml(errorUltimoHistorial)}.`;
+      statusEl.innerHTML = `<span style="color:#dc2626; font-weight:600;">● Error al consultar Google Sheets</span> — ${escapeHtml(errorUltimoHistorial)}.`;
     }
   }
 
   async function cargarYMostrarHistorial() {
     asegurarControlesModalHistorial();
-    if (listaHistorial) {
-      listaHistorial.innerHTML =
+    if (contenedorItemsHistorial) {
+      contenedorItemsHistorial.innerHTML =
         '<p style="color:#64748b; text-align:center; padding:24px 0;">Buscando información en Google Sheets...</p>';
     }
 
@@ -876,18 +890,19 @@
   }
 
   function renderizarHistorial(lista) {
-    if (!listaHistorial) return;
-    listaHistorial.innerHTML = '';
+    asegurarControlesModalHistorial();
+    if (!contenedorItemsHistorial) return;
+    contenedorItemsHistorial.innerHTML = '';
 
     if (origenUltimoHistorial === 'error') {
-      listaHistorial.innerHTML =
+      contenedorItemsHistorial.innerHTML =
         '<p style="color:#dc2626; text-align:center; padding:24px 0;">No se pudo obtener la información de Google Sheets. Presiona "Actualizar Sheet" para reintentar.</p>';
       return;
     }
 
     if (!lista || lista.length === 0) {
       const tieneFiltro = Boolean(inputBuscarHistorial?.value?.trim());
-      listaHistorial.innerHTML = tieneFiltro
+      contenedorItemsHistorial.innerHTML = tieneFiltro
         ? '<p style="color:#64748b; text-align:center; padding:24px 0;">No se encontraron tickets con ese criterio.</p>'
         : '<p style="color:#64748b; text-align:center; padding:24px 0;">No hay tickets guardados en Google Sheets todavía.</p>';
       return;
@@ -919,7 +934,7 @@
           <button type="button" class="btn btn-danger-ghost" data-action="eliminar" data-id="${escapeHtml(item.id)}">Eliminar</button>
         </div>
       `;
-      listaHistorial.appendChild(div);
+      contenedorItemsHistorial.appendChild(div);
     });
   }
 
@@ -933,7 +948,7 @@
       const encontrado = historialCache.find((i) => String(i.id) === String(id));
       if (encontrado) {
         cargarDatosFormulario(encontrado);
-        modalHistorial?.classList.remove('open');
+        cerrarModalHistorial();
         showToast(`Ticket ${encontrado.numeroControl || ''} cargado.`, 'info');
       }
     } else if (action === 'eliminar') {
@@ -1038,18 +1053,30 @@
     }
   });
 
+  function abrirModalHistorial() {
+    if (!modalHistorial) return;
+    modalHistorial.classList.add('open');
+    modalHistorial.setAttribute('aria-hidden', 'false');
+  }
+
+  function cerrarModalHistorial() {
+    if (!modalHistorial) return;
+    modalHistorial.classList.remove('open');
+    modalHistorial.setAttribute('aria-hidden', 'true');
+  }
+
   document.getElementById('btnHistorial')?.addEventListener('click', async () => {
-    modalHistorial?.classList.add('open');
+    abrirModalHistorial();
     await cargarYMostrarHistorial();
   });
 
   document.getElementById('btnCerrarHistorial')?.addEventListener('click', () => {
-    modalHistorial?.classList.remove('open');
+    cerrarModalHistorial();
   });
 
   modalHistorial?.addEventListener('click', (e) => {
     if (e.target === modalHistorial) {
-      modalHistorial.classList.remove('open');
+      cerrarModalHistorial();
     }
   });
 
