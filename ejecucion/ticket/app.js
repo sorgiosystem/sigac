@@ -58,7 +58,7 @@
   }
 
   function obtenerUsuarioActual() {
-    return obtenerUsuarioSesion() || leerSessionStorage() || { nombre: 'Sin sesión', rol: 'sin sesión' };
+    return leerSessionStorage() || { nombre: 'Sin sesión', rol: 'sin sesión' };
   }
 
   function renderizarTopbar() {
@@ -115,6 +115,7 @@
 
   // Caché en memoria sincronizada con Google Sheets
   let historialCache = [];
+  let editingRecordId = null;
   let isSaving = false;
   let isIncrementandoControl = false;
   let origenUltimoHistorial = 'local'; // 'sheets' | 'local'
@@ -129,25 +130,122 @@
       .replace(/"/g, '&quot;');
   }
 
+  function normalizarClaveControl(valor) {
+    return String(valor || '').replace(/\s+/g, ' ').trim().toLowerCase();
+  }
+
+  function normalizarFechaInput(valor) {
+    const raw = String(valor || '').trim();
+    if (!raw) return '';
+    if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) return raw;
+    const matchIso = raw.match(/^(\d{4}-\d{2}-\d{2})[T\s]/);
+    if (matchIso) return matchIso[1];
+    const matchLatam = raw.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+    if (matchLatam) {
+      const dd = matchLatam[1].padStart(2, '0');
+      const mm = matchLatam[2].padStart(2, '0');
+      return `${matchLatam[3]}-${mm}-${dd}`;
+    }
+    return raw;
+  }
+
+  function normalizarHoraInput(valor) {
+    const raw = String(valor || '').trim();
+    if (!raw) return '';
+    const match = raw.match(/(\d{1,2}):(\d{2})/);
+    if (!match) return '';
+    return `${match[1].padStart(2, '0')}:${match[2]}`;
+  }
+
+  function normalizarFluidos(valor) {
+    if (Array.isArray(valor)) {
+      return valor.map((v) => String(v || '').trim()).filter(Boolean);
+    }
+    if (typeof valor === 'string' && valor.trim()) {
+      return valor
+        .split(/[,;|]/)
+        .map((s) => s.trim())
+        .filter(Boolean);
+    }
+    return [];
+  }
+
+  function pickField(item, keys, fallback = '') {
+    for (const k of keys) {
+      if (item[k] !== undefined && item[k] !== null && String(item[k]).trim() !== '') {
+        return String(item[k]).trim();
+      }
+    }
+    return fallback;
+  }
+
   function normalizarRegistroSheet(item) {
     if (!item || typeof item !== 'object') return item;
-    const numeroControl = String(item.numeroControl ?? item.numero_control ?? '').trim();
-    const fecha = String(item.fecha ?? '').trim();
+
+    const numeroControl = pickField(item, ['numeroControl', 'numero_control', 'control'], '');
+    const fecha = normalizarFechaInput(pickField(item, ['fecha', 'fecha_ticket'], ''));
+    const contrato = pickField(item, ['contrato', 'n_contrato'], '');
+    const rawId = pickField(item, ['id', 'ticketId', 'ticket_id'], '');
+    const id = rawId || `${normalizarClaveControl(contrato)}::${normalizarClaveControl(numeroControl || 'sin-num')}`;
+
+    const fluidosRaw = item.fluidos ?? item.fluido ?? '';
+    const fluidos = normalizarFluidos(fluidosRaw);
+
     return {
       ...item,
-      id: item.id ?? `${numeroControl}-${fecha}-${Math.random().toString(36).slice(2, 6)}`,
+      id,
       numeroControl,
       fecha,
-      contrato: String(item.contrato ?? '').trim(),
-      ods: String(item.ods ?? '').trim(),
-      contratante: String(item.contratante ?? '').trim(),
-      origenLocacion: String(item.origenLocacion ?? item.origen_locacion ?? '').trim(),
-      destinoDescarga: String(item.destinoDescarga ?? item.destino_descarga ?? '').trim(),
-      conductor: String(item.conductor ?? '').trim(),
-      placaChuto: String(item.placaChuto ?? item.placa_chuto ?? '').trim(),
-      placaVacuum: String(item.placaVacuum ?? item.placa_vacuum ?? '').trim(),
-      guardadoEn: String(item.guardadoEn ?? item.guardado_en ?? '').trim()
+      ods: pickField(item, ['ods', 'n_ods'], ''),
+      contrato,
+      contratante: pickField(item, ['contratante', 'cliente'], ''),
+      placaChuto: pickField(item, ['placaChuto', 'placa_chuto'], ''),
+      numeroUnidad: pickField(item, ['numeroUnidad', 'numero_unidad', 'unidad'], ''),
+      placaVacuum: pickField(item, ['placaVacuum', 'placa_vacuum'], ''),
+      codigoEquipo: pickField(item, ['codigoEquipo', 'codigo_equipo', 'codigo'], ''),
+      capacidadBbl: pickField(item, ['capacidadBbl', 'capacidad_bbl', 'capacidad'], ''),
+      fluidos,
+      fluidoOtroTexto: pickField(item, ['fluidoOtroTexto', 'fluido_otro_texto', 'otroFluido', 'otro_fluido'], ''),
+      origenLocacion: pickField(item, ['origenLocacion', 'origen_locacion', 'origen'], ''),
+      tanqueFosa: pickField(item, ['tanqueFosa', 'tanque_fosa'], ''),
+      destinoDescarga: pickField(item, ['destinoDescarga', 'destino_descarga', 'destino'], ''),
+      nivelInicial: pickField(item, ['nivelInicial', 'nivel_inicial'], ''),
+      nivelFinal: pickField(item, ['nivelFinal', 'nivel_final'], ''),
+      cantViajes: pickField(item, ['cantViajes', 'cant_viajes', 'viajes'], ''),
+      totalHoras: pickField(item, ['totalHoras', 'total_horas', 'horas'], ''),
+      conductor: pickField(item, ['conductor', 'chofer'], ''),
+      conductorCI: pickField(item, ['conductorCI', 'conductor_ci', 'ci_conductor'], ''),
+      ayudante: pickField(item, ['ayudante'], ''),
+      ayudanteCI: pickField(item, ['ayudanteCI', 'ayudante_ci', 'ci_ayudante'], ''),
+      observaciones: pickField(item, ['observaciones', 'observacion', 'notas'], ''),
+      despachadoNombre: pickField(item, ['despachadoNombre', 'despachado_nombre'], ''),
+      despachadoCI: pickField(item, ['despachadoCI', 'despachado_ci'], ''),
+      origenLlegada: normalizarHoraInput(pickField(item, ['origenLlegada', 'origen_llegada'], '')),
+      origenSalida: normalizarHoraInput(pickField(item, ['origenSalida', 'origen_salida'], '')),
+      recibidoNombre: pickField(item, ['recibidoNombre', 'recibido_nombre'], ''),
+      recibidoCI: pickField(item, ['recibidoCI', 'recibido_ci'], ''),
+      destinoLlegada: normalizarHoraInput(pickField(item, ['destinoLlegada', 'destino_llegada'], '')),
+      destinoSalida: normalizarHoraInput(pickField(item, ['destinoSalida', 'destino_salida'], '')),
+      guardadoEn: pickField(item, ['guardadoEn', 'guardado_en', 'timestamp'], '')
     };
+  }
+
+  function buscarDuplicadoEnLista(lista, numeroControl, contrato) {
+    const ctrlKey = normalizarClaveControl(numeroControl);
+    if (!ctrlKey) return null;
+    const contratoKey = normalizarClaveControl(contrato);
+
+    const candidatos = Array.isArray(lista) ? lista : [];
+    if (contratoKey) {
+      const exacto = candidatos.find(
+        (item) =>
+          normalizarClaveControl(item.numeroControl) === ctrlKey &&
+          normalizarClaveControl(item.contrato) === contratoKey
+      );
+      if (exacto) return exacto;
+    }
+
+    return candidatos.find((item) => normalizarClaveControl(item.numeroControl) === ctrlKey) || null;
   }
 
   function setFechaHoy() {
@@ -260,7 +358,7 @@
     const text = await res.text();
     try {
       return JSON.parse(text);
-    } catch (err) {
+    } catch (_) {
       throw new Error('Respuesta no JSON de Apps Script (revisa permisos o URL de despliegue).');
     }
   }
@@ -285,13 +383,11 @@
   }
 
   function obtenerUltimoControlDesdeLista(lista, numeroContrato) {
-    const normalizado = String(numeroContrato || '').replace(/\s+/g, ' ').trim().toLowerCase();
+    const normalizado = normalizarClaveControl(numeroContrato);
     const candidatos = Array.isArray(lista) ? lista : [];
 
     const filtrados = normalizado
-      ? candidatos.filter(
-          (item) => String(item.contrato || '').replace(/\s+/g, ' ').trim().toLowerCase() === normalizado
-        )
+      ? candidatos.filter((item) => normalizarClaveControl(item.contrato) === normalizado)
       : candidatos;
 
     const fuente = filtrados.length > 0 ? filtrados : candidatos;
@@ -316,7 +412,6 @@
     return formatearSiguienteControl(ultimo);
   }
 
-  // Consulta compartida por el botón "+" y por el historial
   async function consultarSheet(paramsObj = {}) {
     const sep = GOOGLE_SHEET_URL.includes('?') ? '&' : '?';
     const params = new URLSearchParams({
@@ -335,7 +430,6 @@
   async function consultarUltimoControlEnSheets(numeroContrato) {
     const contratoLimpio = String(numeroContrato || '').trim();
 
-    // 1. Consulta directa por acción dedicada en Apps Script (misma llamada del botón "+")
     try {
       const data = await consultarSheet({
         action: 'getUltimoControl',
@@ -362,7 +456,6 @@
       console.warn('getUltimoControl falló, se intentará leer desde historial:', err);
     }
 
-    // 2. Respaldo: recargar historial completo desde Sheets y buscar el mayor numeroControl
     const lista = await cargarHistorialDesdeSheets();
     const ultimoEnHistorial = obtenerUltimoControlDesdeLista(lista, contratoLimpio);
     if (ultimoEnHistorial) {
@@ -397,10 +490,10 @@
   }
 
   contratoInput?.addEventListener('change', (e) => {
+    editingRecordId = null;
     cargarSiguienteControl(e.target.value);
   });
 
-  // Botón "+": lee el último valor guardado en Google Sheets y prepara el siguiente control
   btnIncrementarControl?.addEventListener('click', async () => {
     if (isIncrementandoControl) return;
     isIncrementandoControl = true;
@@ -420,6 +513,7 @@
       const contratoActual = datosContrato.contrato ?? contratoInput?.value ?? '';
       const { siguiente, origen } = await consultarUltimoControlEnSheets(contratoActual);
 
+      editingRecordId = null;
       form?.reset();
 
       CONTRACT_FIELD_IDS.forEach((id) => {
@@ -439,6 +533,7 @@
       showToast(`Último control leído (${origen}). Nuevo N°: ${siguiente}.`, 'info');
     } catch (err) {
       console.error('Error al consultar último control:', err);
+      editingRecordId = null;
       const fallback = calcularSiguienteDesdeCache(datosContrato.contrato);
       if (numeroControlInput) numeroControlInput.value = fallback;
       setControlLocked(false);
@@ -451,9 +546,9 @@
     }
   });
 
-  function obtenerDatosFormulario() {
+  function obtenerDatosFormulario(forzarId = null) {
     const fluidos = Array.from(document.querySelectorAll('input[name="fluido"]:checked')).map((el) => el.value);
-    const idUnico = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+    const idUnico = forzarId || editingRecordId || `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
     const sesionActual = obtenerUsuarioActual();
     return {
       id: idUnico,
@@ -461,7 +556,7 @@
       usuarioNombre: sesionActual.nombre,
       usuarioRol: sesionActual.rol,
       numeroControl: (numeroControlInput?.value || '').trim() || '001',
-      fecha: fechaInput?.value || '',
+      fecha: normalizarFechaInput(fechaInput?.value || ''),
       ods: document.getElementById('ods')?.value || '',
       contrato: document.getElementById('contrato')?.value || '',
       contratante: document.getElementById('contratante')?.value || '',
@@ -486,18 +581,22 @@
       observaciones: document.getElementById('observaciones')?.value || '',
       despachadoNombre: document.getElementById('despachadoNombre')?.value || '',
       despachadoCI: document.getElementById('despachadoCI')?.value || '',
-      origenLlegada: origenLlegadaInput?.value || '',
-      origenSalida: origenSalidaInput?.value || '',
+      origenLlegada: normalizarHoraInput(origenLlegadaInput?.value || ''),
+      origenSalida: normalizarHoraInput(origenSalidaInput?.value || ''),
       recibidoNombre: document.getElementById('recibidoNombre')?.value || '',
       recibidoCI: document.getElementById('recibidoCI')?.value || '',
-      destinoLlegada: destinoLlegadaInput?.value || '',
-      destinoSalida: destinoSalidaInput?.value || ''
+      destinoLlegada: normalizarHoraInput(destinoLlegadaInput?.value || ''),
+      destinoSalida: normalizarHoraInput(destinoSalidaInput?.value || '')
     };
   }
 
-  function cargarDatosFormulario(data) {
+  function cargarDatosFormulario(rawData) {
+    const data = normalizarRegistroSheet(rawData);
+    editingRecordId = data.id || null;
+
     if (numeroControlInput) numeroControlInput.value = data.numeroControl || '001';
-    if (fechaInput) fechaInput.value = data.fecha || '';
+    if (fechaInput) fechaInput.value = normalizarFechaInput(data.fecha);
+
     const setVal = (id, val) => {
       const el = document.getElementById(id);
       if (el) el.value = val || '';
@@ -512,18 +611,21 @@
     setVal('codigoEquipo', data.codigoEquipo);
     setVal('capacidadBbl', data.capacidadBbl);
 
-    const fluidosGuardados = Array.isArray(data.fluidos)
-      ? data.fluidos
-      : typeof data.fluidos === 'string' && data.fluidos.trim()
-        ? data.fluidos.split(',').map((s) => s.trim())
-        : [];
+    const fluidosGuardados = normalizarFluidos(data.fluidos).map((f) => f.toLowerCase());
+    const otroTextoGuardado = String(data.fluidoOtroTexto || '').trim();
 
     document.querySelectorAll('input[name="fluido"]').forEach((el) => {
-      el.checked = fluidosGuardados.includes(el.value);
+      const valLower = String(el.value || '').toLowerCase();
+      el.checked = fluidosGuardados.includes(valLower);
     });
-    syncFluidoOtroState();
+
+    if (fluidoOtroCheck && otroTextoGuardado && !fluidoOtroCheck.checked) {
+      fluidoOtroCheck.checked = true;
+    }
+
     if (fluidoOtroTexto) {
-      fluidoOtroTexto.value = fluidoOtroCheck?.checked ? (data.fluidoOtroTexto || '') : '';
+      fluidoOtroTexto.disabled = !fluidoOtroCheck?.checked;
+      fluidoOtroTexto.value = fluidoOtroCheck?.checked ? otroTextoGuardado : '';
     }
 
     setVal('origenLocacion', data.origenLocacion);
@@ -540,12 +642,12 @@
     setVal('observaciones', data.observaciones);
     setVal('despachadoNombre', data.despachadoNombre);
     setVal('despachadoCI', data.despachadoCI);
-    if (origenLlegadaInput) origenLlegadaInput.value = data.origenLlegada || '';
-    if (origenSalidaInput) origenSalidaInput.value = data.origenSalida || '';
+    if (origenLlegadaInput) origenLlegadaInput.value = normalizarHoraInput(data.origenLlegada);
+    if (origenSalidaInput) origenSalidaInput.value = normalizarHoraInput(data.origenSalida);
     setVal('recibidoNombre', data.recibidoNombre);
     setVal('recibidoCI', data.recibidoCI);
-    if (destinoLlegadaInput) destinoLlegadaInput.value = data.destinoLlegada || '';
-    if (destinoSalidaInput) destinoSalidaInput.value = data.destinoSalida || '';
+    if (destinoLlegadaInput) destinoLlegadaInput.value = normalizarHoraInput(data.destinoLlegada);
+    if (destinoSalidaInput) destinoSalidaInput.value = normalizarHoraInput(data.destinoSalida);
 
     setControlLocked(true);
     syncPrintHeader();
@@ -588,10 +690,15 @@
 
   function encolarPendiente(datos) {
     const pendientes = obtenerPendientes();
-    if (!pendientes.some((item) => String(item.id) === String(datos.id))) {
-      pendientes.unshift(datos);
-      guardarPendientes(pendientes);
-    }
+    const filtrados = pendientes.filter((item) => {
+      const mismoId = String(item.id) === String(datos.id);
+      const mismoControl =
+        normalizarClaveControl(item.numeroControl) === normalizarClaveControl(datos.numeroControl) &&
+        normalizarClaveControl(item.contrato) === normalizarClaveControl(datos.contrato);
+      return !mismoId && !mismoControl;
+    });
+    filtrados.unshift(datos);
+    guardarPendientes(filtrados);
   }
 
   function quitarPendiente(id) {
@@ -606,7 +713,7 @@
     badgeHistorial.textContent = pendientesCount > 0 ? `${total} (${pendientesCount} pend.)` : String(total);
   }
 
-  // --- Conexión con Google Sheets (mismo GET base que el botón "+") ---
+  // --- Conexión con Google Sheets ---
   async function cargarHistorialDesdeSheets() {
     try {
       const json = await consultarSheet();
@@ -643,12 +750,16 @@
     }
   }
 
-  async function guardarEnSheets(datos) {
+  async function guardarEnSheets(datos, modo = 'create') {
     const res = await fetch(GOOGLE_SHEET_URL, {
       method: 'POST',
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
       redirect: 'follow',
-      body: JSON.stringify({ action: 'create', data: datos })
+      body: JSON.stringify({
+        action: modo,
+        upsertBy: ['contrato', 'numeroControl'],
+        data: datos
+      })
     });
     const json = await parseJsonResponse(res);
     if (!json || (json.status !== 'ok' && json.ok !== true)) {
@@ -678,7 +789,7 @@
     let sincronizados = 0;
     for (const item of [...pendientes]) {
       try {
-        await guardarEnSheets(item);
+        await guardarEnSheets(item, 'upsert');
         quitarPendiente(item.id);
         sincronizados += 1;
       } catch (err) {
@@ -774,8 +885,11 @@
         '<p style="color:#64748b; text-align:center; padding:24px 0;">Buscando información en Google Sheets...</p>';
     }
 
-    await sincronizarPendientes();
+    const syncCount = await sincronizarPendientes();
     const lista = await cargarHistorialDesdeSheets();
+    if (syncCount > 0) {
+      actualizarBadge(lista.length);
+    }
     const termino = inputBuscarHistorial?.value || '';
     const filtrados = filtrarHistorial(lista, termino);
     actualizarEstadoSyncModal(filtrados.length, termino);
@@ -853,6 +967,9 @@
           await eliminarDeSheets(id);
         }
         quitarPendiente(id);
+        if (String(editingRecordId) === String(id)) {
+          editingRecordId = null;
+        }
         historialCache = historialCache.filter((i) => String(i.id) !== String(id));
         guardarHistorialLocal(historialCache);
         actualizarBadge(historialCache.length);
@@ -871,6 +988,7 @@
   });
 
   document.getElementById('btnNuevo')?.addEventListener('click', () => {
+    editingRecordId = null;
     form?.reset();
     setFechaHoy();
     syncFluidoOtroState();
@@ -883,31 +1001,69 @@
     if (isSaving) return;
     isSaving = true;
 
-    const datos = obtenerDatosFormulario();
     const textoOriginal = btnGuardar.textContent;
     btnGuardar.disabled = true;
-    btnGuardar.textContent = 'Guardando...';
+    btnGuardar.textContent = 'Verificando...';
+
+    const numeroControlActual = (numeroControlInput?.value || '').trim() || '001';
+    const contratoActual = (contratoInput?.value || '').trim();
+
+    let existente = null;
+    try {
+      const listaRemota = await cargarHistorialDesdeSheets();
+      existente = buscarDuplicadoEnLista(listaRemota, numeroControlActual, contratoActual);
+    } catch (_) {
+      existente = buscarDuplicadoEnLista(historialCache, numeroControlActual, contratoActual);
+    }
+
+    const esActualizacion = Boolean(existente || editingRecordId);
+    const idObjetivo = existente?.id || editingRecordId || null;
+    const datos = obtenerDatosFormulario(idObjetivo);
+    const modoEnvio = esActualizacion ? 'update' : 'create';
+
+    btnGuardar.textContent = esActualizacion ? 'Actualizando...' : 'Guardando...';
 
     try {
-      const resp = await guardarEnSheets(datos);
+      const resp = await guardarEnSheets(datos, modoEnvio);
       const registroFinal = normalizarRegistroSheet(resp.data && resp.data.id ? resp.data : datos);
+      editingRecordId = registroFinal.id;
 
       historialCache = [
         registroFinal,
-        ...historialCache.filter((i) => String(i.id) !== String(datos.id))
+        ...historialCache.filter(
+          (i) =>
+            String(i.id) !== String(registroFinal.id) &&
+            !(
+              normalizarClaveControl(i.numeroControl) === normalizarClaveControl(registroFinal.numeroControl) &&
+              normalizarClaveControl(i.contrato) === normalizarClaveControl(registroFinal.contrato)
+            )
+        )
       ];
-      quitarPendiente(datos.id);
+      quitarPendiente(registroFinal.id);
       guardarHistorialLocal(historialCache);
       actualizarBadge(historialCache.length);
       setControlLocked(true);
       syncPrintHeader();
-      showToast(`Ticket ${registroFinal.numeroControl} guardado en Google Sheets.`, 'success');
+
+      showToast(
+        esActualizacion
+          ? `Registro N° ${registroFinal.numeroControl} ya existía en Sheet: información actualizada.`
+          : `Ticket ${registroFinal.numeroControl} guardado en Google Sheets.`,
+        'success'
+      );
     } catch (err) {
-      console.error('Fallo al guardar en Sheets:', err);
+      console.error('Fallo al guardar/actualizar en Sheets:', err);
       encolarPendiente(datos);
       historialCache = [
         datos,
-        ...historialCache.filter((i) => String(i.id) !== String(datos.id))
+        ...historialCache.filter(
+          (i) =>
+            String(i.id) !== String(datos.id) &&
+            !(
+              normalizarClaveControl(i.numeroControl) === normalizarClaveControl(datos.numeroControl) &&
+              normalizarClaveControl(i.contrato) === normalizarClaveControl(datos.contrato)
+            )
+        )
       ];
       guardarHistorialLocal(historialCache);
       actualizarBadge(historialCache.length);
@@ -944,5 +1100,12 @@
   setFechaHoy();
   syncFluidoOtroState();
   setControlLocked(true);
-  cargarHistorialDesdeSheets().then(() => sincronizarPendientes());
+  cargarHistorialDesdeSheets()
+    .then(() => sincronizarPendientes())
+    .then((sincronizados) => {
+      if (sincronizados > 0) {
+        return cargarHistorialDesdeSheets();
+      }
+      return null;
+    });
 })();
