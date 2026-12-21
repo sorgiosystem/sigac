@@ -12,35 +12,36 @@
 <body>
 
   <!-- Barra Superior de Estado -->
-<div class="tricolor-bar" aria-hidden="true"></div>
-<div class="user-topbar" id="user-topbar">
-   <div class="user-topbar-inner">
-    <div class="user-session-info">
-     <span class="user-welcome">Bienvenido -</span>
-      <strong id="topbar-nombre">Usuario Invitado</strong>
-      <span class="user-welcome" id="topbar-rol">SIN ROL</span>
+  <div class="tricolor-bar" aria-hidden="true"></div>
+  <div class="user-topbar" id="user-topbar">
+    <div class="user-topbar-inner">
+      <div class="user-session-info">
+        <span class="user-welcome">Bienvenido -</span>
+        <strong id="topbar-nombre">Usuario Invitado</strong>
+        <span class="user-welcome" id="topbar-rol">SIN ROL</span>
       </div>
       <button type="button" class="btn-topbar-logout" id="btn-topbar-action">
-      Cerrar Sesión
-    </button>
-  </div>
-</div>
- <!-- Encabezado Institucional SIGAC -->
-<header class="portal-header">
-  <div class="header-inner">
-    <div>
-      <div class="inst-tag">Servicio en Línea &bull; Sistema Integrado de Gestión y Administración de Contratos</div>
-      <h1>Módulo Operativo de Emisión y Control de Tickets de Servicio</h1>
+        Cerrar Sesión
+      </button>
     </div>
-    <div class="header-actions">
+  </div>
+
+  <!-- Encabezado Institucional SIGAC -->
+  <header class="portal-header">
+    <div class="header-inner">
+      <div>
+        <div class="inst-tag">Servicio en Línea &bull; Sistema Integrado de Gestión y Administración de Contratos</div>
+        <h1>Módulo Operativo de Emisión y Control de Tickets de Servicio</h1>
+      </div>
+      <div class="header-actions">
         <div class="nav-buttons">
           <a href="https://sorgiosystem.github.io/sigac/ejecucion/" class="btn btn-outline-light">
             Portal Inicio ↗
           </a>
         </div>
       </div>
-   </div>
-</header>
+    </div>
+  </header>
 
   <!-- Contenido Principal -->
   <main class="container main-content print-container">
@@ -51,16 +52,16 @@
         <h2>Ticket de Servicio</h2>
       </div>
       <div class="toolbar-buttons">
-         <button type="button" class="btn btn-primary" id="btnGuardar">
+        <button type="button" class="btn btn-primary" id="btnGuardar">
           Guardar
         </button>
         <button type="button" class="btn btn-primary" id="btnHistorial">
-            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
-              <path d="M12 8v4l3 3" />
-              <circle cx="12" cy="12" r="9" />
-            </svg>
-            Historial (<span id="badgeHistorial">0</span>)
-          </button>
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M12 8v4l3 3" />
+            <circle cx="12" cy="12" r="9" />
+          </svg>
+          Historial (<span id="badgeHistorial">0</span>)
+        </button>
         <button type="button" class="btn btn-primary" id="btnNuevo">
           Limpiar Todo
         </button>
@@ -68,7 +69,6 @@
           Imprimir / PDF
         </button>
       </div>
-      
     </section>
 
     <form id="ticketForm" class="ticket-paper" autocomplete="off">
@@ -89,64 +89,64 @@
 
       <!-- Tarjeta 01: Datos del Contrato y Control -->
       <section class="card">
-  <div class="card-header">
-    <div class="card-header-title">
-      <div>
-        <h3>Identificación del Contrato y Control del Ticket</h3>
-      </div>
-    </div>
-  </div>
-
-  <div class="card-body">
-    <div class="form-grid">
-      <div class="form-group">
-        <label for="numeroControl">
-          N° de Control <span class="lock-hint no-print" id="lockStatusLabel">(Bloqueado)</span>
-        </label>
-        <div class="control-input-group">
-          <input
-            type="text"
-            id="numeroControl"
-            name="numeroControl"
-            value="001"
-            readonly
-            aria-readonly="true"
-            class="cell-mono control-locked"
-          />
-          <button
-            type="button"
-            id="btnIncrementarControl"
-            title="Desbloquear, incrementar N° de control y limpiar datos del ticket conservando el contrato"
-            aria-label="Incrementar número de control"
-            class="btn btn-primary btn-increment-control no-print"
-          >
-            +
-          </button>
+        <div class="card-header">
+          <div class="card-header-title">
+            <div>
+              <h3>Identificación del Contrato y Control del Ticket</h3>
+            </div>
+          </div>
         </div>
-      </div>
 
-      <div class="form-group">
-        <label for="fecha">Fecha</label>
-        <input type="date" id="fecha" name="fecha" />
-      </div>
+        <div class="card-body">
+          <div class="form-grid">
+            <div class="form-group">
+              <label for="numeroControl">
+                N° de Control <span class="lock-hint no-print" id="lockStatusLabel">(Bloqueado)</span>
+              </label>
+              <div class="control-input-group">
+                <input
+                  type="text"
+                  id="numeroControl"
+                  name="numeroControl"
+                  value="001"
+                  readonly
+                  aria-readonly="true"
+                  class="cell-mono control-locked"
+                />
+                <button
+                  type="button"
+                  id="btnIncrementarControl"
+                  title="Desbloquear, incrementar N° de control y limpiar datos del ticket conservando el contrato"
+                  aria-label="Incrementar número de control"
+                  class="btn btn-primary btn-increment-control no-print"
+                >
+                  +
+                </button>
+              </div>
+            </div>
 
-      <div class="form-group span-2">
-        <label for="contratante">Contratante</label>
-        <input type="text" id="contratante" name="contratante" value="HAXCON INTERNACIONAL, C.A." />
-      </div>
+            <div class="form-group">
+              <label for="fecha">Fecha</label>
+              <input type="date" id="fecha" name="fecha" />
+            </div>
 
-      <div class="form-group span-2">
-        <label for="ods">N° ODS</label>
-        <input type="text" id="ods" name="ods" value="HAXCON-MSA-3/MO-EQ-26/1" />
-      </div>
+            <div class="form-group span-2">
+              <label for="contratante">Contratante</label>
+              <input type="text" id="contratante" name="contratante" value="HAXCON INTERNACIONAL, C.A." />
+            </div>
 
-      <div class="form-group span-2">
-        <label for="contrato">Contrato</label>
-        <input type="text" id="contrato" name="contrato" value="HAXCON-MSA-3/MO-EQ-26" />
-      </div>
-    </div>
-  </div>
-</section>
+            <div class="form-group span-2">
+              <label for="ods">N° ODS</label>
+              <input type="text" id="ods" name="ods" value="HAXCON-MSA-3/MO-EQ-26/1" />
+            </div>
+
+            <div class="form-group span-2">
+              <label for="contrato">Contrato</label>
+              <input type="text" id="contrato" name="contrato" value="HAXCON-MSA-3/MO-EQ-26" />
+            </div>
+          </div>
+        </div>
+      </section>
 
       <!-- Tarjeta 02: Equipo y Carga -->
       <section class="card">
@@ -348,9 +348,6 @@
           </div>
         </div>
       </section>
-
-      <!-- Pie de Formato -->
-     
     </form>
   </main>
 
@@ -362,18 +359,35 @@
     </div>
   </footer>
 
-  <!-- Modal de Historial de Tickets Guardados -->
+  <!-- Modal de Historial de Tickets Guardados (Solo Google Sheets) -->
   <div class="modal-backdrop no-print" id="modalHistorial" aria-hidden="true">
     <div class="modal-dialog">
       <div class="modal-header">
         <div>
           <h3>Historial de Tickets Guardados</h3>
-          <p>Ticket almacenados en la Base de Datos</p>
+          <p id="historialSubtitulo">Registros obtenidos desde Google Sheets</p>
         </div>
         <button type="button" class="modal-close" id="btnCerrarHistorial" aria-label="Cerrar">&times;</button>
       </div>
       <div class="modal-body" id="listaHistorial">
-        <!-- Generado dinámicamente por app.js -->
+        <div id="historialToolbar" class="historial-toolbar" style="display:flex; flex-direction:column; gap:8px; margin-bottom:14px;">
+          <div class="historial-search-row" style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+            <input
+              type="search"
+              id="buscarHistorialInput"
+              class="historial-search-input"
+              placeholder="Buscar por N° control, contrato, fecha, ruta o conductor..."
+              style="flex:1; min-width:220px; padding:8px 12px; border:1px solid #cbd5e1; border-radius:6px; font-size:0.9rem;"
+            />
+            <button type="button" id="btnRecargarHistorialSheet" class="btn btn-primary" style="white-space:nowrap;">
+              Actualizar Sheet
+            </button>
+          </div>
+          <div id="historialSyncStatus" class="historial-sync-status" style="font-size:0.78rem; color:#64748b;"></div>
+        </div>
+        <div id="historialItems">
+          <!-- Generado dinámicamente por app.js -->
+        </div>
       </div>
     </div>
   </div>
