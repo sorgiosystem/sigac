@@ -357,8 +357,9 @@
       throw new Error(`HTTP ${res.status}`);
     }
     const text = await res.text();
+    const limpio = text.replace(/^\)\]\}',?\s*/, '').trim();
     try {
-      return JSON.parse(text);
+      return JSON.parse(limpio);
     } catch (_) {
       throw new Error('Respuesta no JSON de Apps Script (revisa permisos o URL de despliegue).');
     }
@@ -428,6 +429,28 @@
     return parseJsonResponse(response);
   }
 
+  function extraerListaRegistros(json) {
+    if (Array.isArray(json)) return json;
+    if (!json || typeof json !== 'object') return null;
+
+    const candidatos = [
+      json.data,
+      json.registros,
+      json.items,
+      json.rows,
+      json.tickets,
+      json.data?.data,
+      json.data?.registros,
+      json.data?.items,
+      json.data?.rows
+    ];
+
+    for (const c of candidatos) {
+      if (Array.isArray(c)) return c;
+    }
+    return null;
+  }
+
   async function consultarUltimoControlEnSheets(numeroContrato) {
     const contratoLimpio = String(numeroContrato || '').trim();
 
@@ -436,7 +459,7 @@
         action: 'getUltimoControl',
         contrato: contratoLimpio
       });
-      const esOk = data?.ok === true || data?.status === 'ok';
+      const esOk = data?.ok === true || data?.status === 'ok' || data?.status === 'success';
 
       if (esOk) {
         const siguienteDirecto = data?.siguiente ?? data?.data?.siguiente;
@@ -704,34 +727,50 @@
     badgeHistorial.textContent = String(total);
   }
 
-  // --- Conexión con Google Sheets (sin mezclar pendientes ni caché local en historial) ---
+  // --- Conexión con Google Sheets (compatible con múltiples formatos de doGet) ---
   async function cargarHistorialDesdeSheets() {
-    try {
-      const json = await consultarSheet();
-      const esOk = json?.status === 'ok' || json?.ok === true;
-      const listaRemota = Array.isArray(json?.data)
-        ? json.data
-        : Array.isArray(json?.registros)
-          ? json.registros
-          : null;
+    const consultas = [
+      {},
+      { action: 'getHistorial' },
+      { action: 'listar' },
+      { action: 'getAll' },
+      { action: 'read' }
+    ];
 
-      if (esOk && listaRemota) {
-        historialCache = listaRemota.map(normalizarRegistroSheet);
-        actualizarBadge(historialCache.length);
-        origenUltimoHistorial = 'sheets';
-        errorUltimoHistorial = '';
-        return historialCache;
+    let ultimoError = null;
+
+    for (const params of consultas) {
+      try {
+        const json = await consultarSheet(params);
+        const tieneErrorExplicito =
+          json && typeof json === 'object' && (json.ok === false || json.status === 'error');
+
+        if (tieneErrorExplicito) {
+          ultimoError = new Error(json?.message || 'Error reportado por Google Sheets');
+          continue;
+        }
+
+        const listaRemota = extraerListaRegistros(json);
+        if (listaRemota) {
+          historialCache = listaRemota.map(normalizarRegistroSheet);
+          actualizarBadge(historialCache.length);
+          origenUltimoHistorial = 'sheets';
+          errorUltimoHistorial = '';
+          return historialCache;
+        }
+
+        ultimoError = new Error(json?.message || 'Respuesta inválida de Google Sheets');
+      } catch (err) {
+        ultimoError = err;
       }
-
-      throw new Error(json?.message || 'Respuesta inválida de Google Sheets');
-    } catch (err) {
-      console.warn('Error conectando con Google Sheets:', err);
-      historialCache = [];
-      actualizarBadge(0);
-      origenUltimoHistorial = 'error';
-      errorUltimoHistorial = err.message || 'Sin conexión';
-      return historialCache;
     }
+
+    console.warn('Error conectando con Google Sheets:', ultimoError);
+    historialCache = [];
+    actualizarBadge(0);
+    origenUltimoHistorial = 'error';
+    errorUltimoHistorial = ultimoError?.message || 'Sin conexión';
+    return historialCache;
   }
 
   async function guardarEnSheets(datos, modo = 'create') {
@@ -746,7 +785,7 @@
       })
     });
     const json = await parseJsonResponse(res);
-    if (!json || (json.status !== 'ok' && json.ok !== true)) {
+    if (!json || (json.status !== 'ok' && json.status !== 'success' && json.ok !== true)) {
       throw new Error(json?.message || 'Error al guardar en Google Sheets');
     }
     return json;
@@ -760,7 +799,7 @@
       body: JSON.stringify({ action: 'delete', id })
     });
     const json = await parseJsonResponse(res);
-    if (!json || (json.status !== 'ok' && json.ok !== true)) {
+    if (!json || (json.status !== 'ok' && json.status !== 'success' && json.ok !== true)) {
       throw new Error(json?.message || 'Error al eliminar en Google Sheets');
     }
     return json;
