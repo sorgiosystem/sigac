@@ -103,10 +103,11 @@ async function enviarPeticion(payload, boton, textoOriginal, onSuccess) {
   ocultarAlerta();
 
   try {
+    const bodyConModulo = Object.assign({ modulo: "portal" }, payload);
     const response = await fetch(SCRIPT_URL, {
       method: "POST",
       headers: { "Content-Type": "text/plain;charset=utf-8" },
-      body: JSON.stringify(payload)
+      body: JSON.stringify(bodyConModulo)
     });
 
     if (!response.ok) throw new Error("HTTP " + response.status);
