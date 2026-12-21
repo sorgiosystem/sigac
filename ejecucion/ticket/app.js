@@ -1,4 +1,4 @@
-(function () {
+(() {
   'use strict';
   const SESSION_KEY = 'usuario_sesion';
   const URL_LOGIN = 'https://sorgiosystem.github.io/sigac/inicio';
