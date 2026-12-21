@@ -112,7 +112,7 @@
   // Campos del contrato que SE CONSERVAN al presionar "+"
   const CONTRACT_FIELD_IDS = ['ods', 'contrato', 'contratante'];
 
-  // Caché en memoria sincronizada EXCLUSIVAMENTE con Google Sheets para el historial
+  // Caché en memoria sincronizada con Google Sheets para el historial
   let historialCache = [];
   let editingRecordId = null;
   let editingRecordKey = null;
@@ -120,6 +120,7 @@
   let isIncrementandoControl = false;
   let origenUltimoHistorial = 'sheets'; // 'sheets' | 'error'
   let errorUltimoHistorial = '';
+  let cargaHistorialEnCurso = null;
   let inputBuscarHistorial = null;
   let contenedorItemsHistorial = null;
 
@@ -689,7 +690,7 @@
     syncPrintHeader();
   }
 
-  // --- Funciones de LocalStorage (Solo cola de pendientes offline al guardar) ---
+  // --- Funciones de LocalStorage (Cola de pendientes offline al guardar) ---
   function guardarHistorialLocal(lista) {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(lista));
@@ -739,48 +740,65 @@
     badgeHistorial.textContent = String(total);
   }
 
-  // --- Conexión con Google Sheets ---
-  async function cargarHistorialDesdeSheets() {
-    const consultas = [
-      { action: 'getHistorial' },
-      {}
-    ];
-
-    let ultimoError = null;
-
-    for (const params of consultas) {
-      try {
-        const json = await consultarSheet(params);
-        const tieneErrorExplicito =
-          json && typeof json === 'object' && (json.ok === false || json.status === 'error');
-
-        if (tieneErrorExplicito) {
-          ultimoError = new Error(json?.message || 'Error reportado por Google Sheets');
-          continue;
-        }
-
-        const listaRemota = extraerListaRegistros(json);
-        if (listaRemota) {
-          historialCache = listaRemota.map(normalizarRegistroSheet);
-          guardarHistorialLocal(historialCache);
-          actualizarBadge(historialCache.length);
-          origenUltimoHistorial = 'sheets';
-          errorUltimoHistorial = '';
-          return historialCache;
-        }
-
-        ultimoError = new Error(json?.message || 'Respuesta inválida de Google Sheets');
-      } catch (err) {
-        ultimoError = err;
-      }
+  // --- Conexión con Google Sheets (con deduplicación) ---
+  async function cargarHistorialDesdeSheets(forzar = false) {
+    if (cargaHistorialEnCurso && !forzar) {
+      return cargaHistorialEnCurso;
     }
 
-    console.warn('Error conectando con Google Sheets:', ultimoError);
-    historialCache = [];
-    actualizarBadge(0);
-    origenUltimoHistorial = 'error';
-    errorUltimoHistorial = ultimoError?.message || 'Sin conexión';
-    return historialCache;
+    const ejecutar = async () => {
+      const consultas = [
+        { action: 'getHistorial' },
+        {}
+      ];
+
+      let ultimoError = null;
+
+      for (const params of consultas) {
+        try {
+          const json = await consultarSheet(params);
+          const mensajeError = json?.message || json?.error || json?.msg;
+          const listaRemota = extraerListaRegistros(json);
+          const tieneErrorExplicito =
+            json &&
+            typeof json === 'object' &&
+            (json.ok === false || json.status === 'error' || (!Array.isArray(json) && !listaRemota && mensajeError));
+
+          if (tieneErrorExplicito) {
+            ultimoError = new Error(mensajeError || 'Error reportado por Google Sheets');
+            continue;
+          }
+
+          if (listaRemota) {
+            historialCache = listaRemota.map(normalizarRegistroSheet);
+            guardarHistorialLocal(historialCache);
+            actualizarBadge(historialCache.length);
+            origenUltimoHistorial = 'sheets';
+            errorUltimoHistorial = '';
+            return historialCache;
+          }
+
+          ultimoError = new Error(mensajeError || 'Respuesta inválida de Google Sheets');
+        } catch (err) {
+          ultimoError = err;
+        }
+      }
+
+      console.warn('Error conectando con Google Sheets:', ultimoError);
+      if (!Array.isArray(historialCache)) {
+        historialCache = [];
+      }
+      actualizarBadge(historialCache.length);
+      origenUltimoHistorial = 'error';
+      errorUltimoHistorial = ultimoError?.message || 'Sin conexión';
+      return historialCache;
+    };
+
+    cargaHistorialEnCurso = ejecutar().finally(() => {
+      cargaHistorialEnCurso = null;
+    });
+
+    return cargaHistorialEnCurso;
   }
 
   async function guardarEnSheets(datos, modo = 'create') {
@@ -796,7 +814,7 @@
     });
     const json = await parseJsonResponse(res);
     if (!json || (json.status !== 'ok' && json.status !== 'success' && json.ok !== true)) {
-      throw new Error(json?.message || 'Error al guardar en Google Sheets');
+      throw new Error(json?.message || json?.error || 'Error al guardar en Google Sheets');
     }
     return json;
   }
@@ -810,7 +828,7 @@
     });
     const json = await parseJsonResponse(res);
     if (!json || (json.status !== 'ok' && json.status !== 'success' && json.ok !== true)) {
-      throw new Error(json?.message || 'Error al eliminar en Google Sheets');
+      throw new Error(json?.message || json?.error || 'Error al eliminar en Google Sheets');
     }
     return json;
   }
@@ -921,7 +939,8 @@
       .join('');
   }
 
-  contenedorItemsHistorial?.addEventListener('click', async (e) => {
+  // Delegación estable en el contenedor padre del modal
+  listaHistorial?.addEventListener('click', async (e) => {
     const btn = e.target.closest('button[data-action]');
     if (!btn) return;
     const id = btn.dataset.id;
@@ -934,6 +953,7 @@
       if (modalHistorial) modalHistorial.classList.remove('open');
       showToast(`Ticket N° ${registro.numeroControl} cargado.`, 'info');
     } else if (action === 'eliminar') {
+      btn.disabled = true;
       try {
         await eliminarDeSheets(registro.id);
         quitarPendiente(registro.id);
@@ -945,6 +965,8 @@
       } catch (err) {
         console.error('Error eliminando ticket:', err);
         showToast(`Error al eliminar: ${err.message}`, 'error');
+      } finally {
+        btn.disabled = false;
       }
     }
   });
@@ -955,7 +977,7 @@
     if (contenedorItemsHistorial) {
       contenedorItemsHistorial.innerHTML = '<div class="historial-empty">Cargando desde Google Sheets...</div>';
     }
-    await cargarHistorialDesdeSheets();
+    await cargarHistorialDesdeSheets(true);
     renderizarHistorial(historialCache, inputBuscarHistorial?.value || '');
   });
 
@@ -992,7 +1014,7 @@
       editingRecordId = datos.id;
       editingRecordKey = construirClaveTicket(datos.contrato, datos.numeroControl);
       setControlLocked(true);
-      await cargarHistorialDesdeSheets();
+      await cargarHistorialDesdeSheets(true);
       showToast(`Ticket N° ${datos.numeroControl} guardado en Google Sheets.`, 'success');
     } catch (err) {
       console.error('Error guardando en Sheets:', err);
@@ -1009,7 +1031,7 @@
 
   window.addEventListener('online', () => {
     sincronizarPendientes().then((n) => {
-      if (n > 0) cargarHistorialDesdeSheets();
+      if (n > 0) cargarHistorialDesdeSheets(true);
     });
   });
 
