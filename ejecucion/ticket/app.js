@@ -4,6 +4,7 @@
   const URL_LOGIN = 'https://sorgiosystem.github.io/sigac/inicio';
   const PENDING_KEY = 'sigac_invermaraca_pending_sync_v1';
   const GOOGLE_SHEET_URL = 'https://script.google.com/macros/s/AKfycbx7pFI0xuGNqowpq1QyqotfdT2WUMhfmmKGZqLgOYcXnlJCpAI776OIwrMIrOAZI8iyZA/exec';
+  const API_MODULO = 'tickets';
 
   function leerSessionStorage() {
     try {
@@ -374,7 +375,11 @@
 
   async function consultarSheet(paramsObj = {}) {
     const sep = GOOGLE_SHEET_URL.includes('?') ? '&' : '?';
-    const params = new URLSearchParams({ ...paramsObj, t: String(Date.now()) });
+    const params = new URLSearchParams({
+      modulo: API_MODULO,
+      ...paramsObj,
+      t: String(Date.now())
+    });
     const response = await fetch(`${GOOGLE_SHEET_URL}${sep}${params.toString()}`, {
       method: 'GET',
       cache: 'no-store',
@@ -584,7 +589,6 @@
     syncPrintHeader();
   }
 
-  // Cola de pendientes offline solo para reintentos de escritura
   function obtenerPendientes() {
     try {
       const raw = localStorage.getItem(PENDING_KEY);
@@ -621,33 +625,31 @@
     if (badgeHistorial) badgeHistorial.textContent = String(cantidad ?? historialCache.length);
   }
 
-  // --- Conexión EXCLUSIVA con Google Sheets (sin respaldo local) ---
-  async function cargarHistorialDesdeSheets(forzar = false, filtroTexto = '') {
+  // --- Conexión EXCLUSIVA con Google Sheets (con modulo=tickets) ---
+  async function cargarHistorialDesdeSheets(forzar = false) {
     if (cargaHistorialEnCurso && !forzar) return cargaHistorialEnCurso;
 
     const ejecutar = async () => {
       const consultas = [
-        filtroTexto ? { action: 'getHistorial', q: filtroTexto, buscar: filtroTexto } : { action: 'getHistorial' },
-        filtroTexto ? { q: filtroTexto } : {}
+        { action: 'getHistorial' },
+        { accion: 'getHistorial' },
+        { action: 'listar' },
+        {}
       ];
       let ultimoError = null;
 
       for (const params of consultas) {
         try {
           const json = await consultarSheet(params);
-          const mensajeError = json?.message || json?.error || json?.msg;
-          const listaRemota = extraerListaRegistros(json);
-          const tieneErrorExplicito =
-            json &&
-            typeof json === 'object' &&
-            (json.ok === false || json.status === 'error' || (!Array.isArray(json) && !listaRemota && mensajeError));
 
-          if (tieneErrorExplicito) {
-            ultimoError = new Error(mensajeError || 'Error reportado por Google Sheets');
-            continue;
+          let listaRemota = extraerListaRegistros(json);
+          if (!listaRemota && typeof json?.data === 'string') {
+            try {
+              listaRemota = extraerListaRegistros(JSON.parse(json.data));
+            } catch (_) {}
           }
 
-          if (listaRemota) {
+          if (Array.isArray(listaRemota)) {
             historialCache = listaRemota.map(normalizarRegistroSheet);
             actualizarBadge(historialCache.length);
             origenUltimoHistorial = 'sheets';
@@ -655,7 +657,8 @@
             return historialCache;
           }
 
-          ultimoError = new Error(mensajeError || 'Respuesta inválida de Google Sheets');
+          const mensajeError = json?.message || json?.error || json?.msg || json?.mensaje;
+          ultimoError = new Error(mensajeError || 'La API no devolvió arreglo de tickets');
         } catch (err) {
           ultimoError = err;
         }
@@ -679,7 +682,7 @@
       method: 'POST',
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
       redirect: 'follow',
-      body: JSON.stringify({ action: modo, upsertBy: ['id'], data: datos })
+      body: JSON.stringify({ modulo: API_MODULO, action: modo, upsertBy: ['id'], data: datos })
     });
     const json = await parseJsonResponse(res);
     if (!json || (json.status !== 'ok' && json.status !== 'success' && json.ok !== true)) {
@@ -693,7 +696,7 @@
       method: 'POST',
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
       redirect: 'follow',
-      body: JSON.stringify({ action: 'delete', id })
+      body: JSON.stringify({ modulo: API_MODULO, action: 'delete', id })
     });
     const json = await parseJsonResponse(res);
     if (!json || (json.status !== 'ok' && json.status !== 'success' && json.ok !== true)) {
@@ -754,7 +757,7 @@
 
     const filtrados = filtrarHistorial(lista, filtro);
     if (historialSyncStatus) {
-      historialSyncStatus.textContent = `Google Sheets · ${filtrados.length} de ${lista.length} registro(s).`;
+      historialSyncStatus.textContent = `Google Sheets (${API_MODULO}) · ${filtrados.length} de ${lista.length} registro(s).`;
     }
 
     if (!filtrados.length) {
@@ -800,9 +803,8 @@
     if (historialSyncStatus) {
       historialSyncStatus.textContent = 'Consultando Google Sheets...';
     }
-    const filtro = buscarHistorialInput?.value || '';
-    await cargarHistorialDesdeSheets(true, filtro);
-    renderizarHistorial(historialCache, filtro);
+    await cargarHistorialDesdeSheets(true);
+    renderizarHistorial(historialCache, buscarHistorialInput?.value || '');
   }
 
   btnAbrirHistorial?.addEventListener('click', async () => {
@@ -818,13 +820,8 @@
 
   btnRecargarHistorialSheet?.addEventListener('click', refrescarModalHistorial);
 
-  let buscarDebounce = null;
   buscarHistorialInput?.addEventListener('input', () => {
     renderizarHistorial(historialCache, buscarHistorialInput.value);
-    clearTimeout(buscarDebounce);
-    buscarDebounce = setTimeout(() => {
-      refrescarModalHistorial();
-    }, 450);
   });
 
   (listaHistorial || historialItems)?.addEventListener('click', async (e) => {
@@ -842,7 +839,7 @@
       try {
         await eliminarDeSheets(registro.id);
         quitarPendiente(registro.id);
-        await cargarHistorialDesdeSheets(true, buscarHistorialInput?.value || '');
+        await cargarHistorialDesdeSheets(true);
         renderizarHistorial(historialCache, buscarHistorialInput?.value || '');
         showToast('Ticket eliminado de Google Sheets.', 'success');
       } catch (err) {
