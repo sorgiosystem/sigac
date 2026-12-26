@@ -95,15 +95,22 @@ body {
   font-weight: 600;
   cursor: pointer;
 }
-.btn-logout {
-  margin-top: 12px;
-  background: #475569;
-  color: #fff;
-  border: 0;
-  padding: 9px 20px;
+
+.btn-topbar-logout {
+  background-color: rgba(255, 255, 255, 0.12);
+  color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  padding: 5px 12px;
   border-radius: 3px;
+  font-size: 0.78rem;
+  font-weight: 600;
   cursor: pointer;
 }
+
+.btn-topbar-logout:hover {
+  background-color: rgba(255, 255, 255, 0.22);
+}
+
 /* Encabezado */
 .portal-header {
   background: linear-gradient(135deg, var(--ivss-navy) 0%, var(--ivss-blue) 100%);
