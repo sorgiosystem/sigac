@@ -117,6 +117,13 @@ async function fetchJsonSeguro(url) {
   return resp.json();
 }
 
+function normalizarCodigoContrato(valor) {
+  return String(valor || "")
+    .trim()
+    .toUpperCase()
+    .replace(/\s+/g, " ");
+}
+
 function inferirEstadoPresupuesto(rec) {
   const partidas = Array.isArray(rec.partidas) ? rec.partidas : [];
   if (!partidas.length) return "Activo";
@@ -127,34 +134,25 @@ function inferirEstadoPresupuesto(rec) {
   return hayEnEjecucion ? "Activo" : "Cerrado";
 }
 
-function mapearPresupuestosAContratos(records, ticketsRows, reportesRows) {
-  const ejecucionPorCodigo = new Map();
+function mapearPresupuestosAContratos(records, ticketsRows) {
+  const ticketsPorCodigo = new Map();
 
   (ticketsRows || []).forEach((t) => {
-    const cod = String(t.contrato || "").trim();
-    if (!cod) return;
-    const prev = ejecucionPorCodigo.get(cod) || { tickets: 0, horas: 0 };
-    prev.tickets += 1;
-    prev.horas += Number(t.totalHoras) || 0;
-    ejecucionPorCodigo.set(cod, prev);
-  });
+    const rawCod = t?.contrato ?? t?.codigoContrato ?? t?.codigoObra ?? "";
+    const clave = normalizarCodigoContrato(rawCod);
+    if (!clave) return;
 
-  (reportesRows || []).forEach((r) => {
-    const cod = String(r.numeroContrato || "").trim();
-    if (!cod) return;
-    const prev = ejecucionPorCodigo.get(cod) || { tickets: 0, horas: 0 };
-    prev.horas += Number(r.totalHoras) || 0;
-    ejecucionPorCodigo.set(cod, prev);
+    ticketsPorCodigo.set(clave, (ticketsPorCodigo.get(clave) || 0) + 1);
   });
 
   return (records || []).map((rec) => {
     const meta = rec.meta || {};
     const codigo = String(meta.codigoObra || rec.id || "S/C").trim();
+    const clave = normalizarCodigoContrato(codigo);
     const empresa = String(
       meta.empresaContratista || meta.enteContratante || "Sin empresa"
     ).trim();
     const montoContratado = Number(rec.grandTotal) || 0;
-    const execInfo = ejecucionPorCodigo.get(codigo) || { tickets: 0, horas: 0 };
 
     return {
       codigo,
@@ -163,8 +161,7 @@ function mapearPresupuestosAContratos(records, ticketsRows, reportesRows) {
       moneda: String(meta.moneda || "USD").trim(),
       estado: inferirEstadoPresupuesto(rec),
       montoContratado,
-      ticketsCount: execInfo.tickets,
-      horasReportadas: execInfo.horas
+      ticketsCount: ticketsPorCodigo.get(clave) || 0
     };
   });
 }
@@ -210,10 +207,9 @@ async function cargarContratosDesdeSheet() {
   establecerEstadoSheet("Consultando...");
 
   try {
-    const [presRes, tickRes, repRes] = await Promise.allSettled([
+    const [presRes, tickRes] = await Promise.allSettled([
       fetchJsonSeguro(construirUrlModulo("presupuestos", { action: "history" })),
-      fetchJsonSeguro(construirUrlModulo("tickets")),
-      fetchJsonSeguro(construirUrlModulo("reportes"))
+      fetchJsonSeguro(construirUrlModulo("tickets"))
     ]);
 
     const records =
@@ -224,10 +220,6 @@ async function cargarContratosDesdeSheet() {
       tickRes.status === "fulfilled" && Array.isArray(tickRes.value?.data)
         ? tickRes.value.data
         : [];
-    const reportesRows =
-      repRes.status === "fulfilled" && Array.isArray(repRes.value?.tickets)
-        ? repRes.value.tickets
-        : [];
 
     actualizarResumenActividadOperativa(ticketsRows);
 
@@ -235,7 +227,7 @@ async function cargarContratosDesdeSheet() {
       throw new Error(presRes.reason?.message || "Error al leer presupuestos");
     }
 
-    registrosContratos = mapearPresupuestosAContratos(records, ticketsRows, reportesRows);
+    registrosContratos = mapearPresupuestosAContratos(records, ticketsRows);
 
     const hora = new Date().toLocaleTimeString("es-VE", {
       hour: "2-digit",
