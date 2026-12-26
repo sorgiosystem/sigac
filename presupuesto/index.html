@@ -3,25 +3,26 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Registro de Obra — SIGAC</title>
+  <title>Registro de Obra</title>
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
 
   <!-- Barra Superior -->
-  <div class="user-topbar">
+    <div class="user-topbar" id="user-topbar">
     <div class="user-topbar-inner">
       <div class="user-session-info">
-        <button type="button" class="btn-sidebar-toggle" id="btn-sidebar-toggle" aria-expanded="false" aria-controls="app-sidebar">
-          Menú
+        <button type="button" class="btn-sidebar-toggle" id="btn-sidebar-toggle" aria-label="Alternar menú lateral">
+          &#9776; Menú
         </button>
-        <span class="status-dot" id="sheets-status-dot"></span>
-        <span id="sheets-status-text">Sistema en línea</span>
-        <span class="user-role-badge" id="budget-status-badge">Borrador Activo</span>
+        <span class="user-welcome">Bienvenido -</span>
+        <strong id="topbar-nombre">Usuario Invitado</strong>
+        <span class="user-role-badge" id="topbar-rol">SIN ROL</span>
       </div>
-      <div class="topbar-meta">
-        <span id="current-date"></span>
-      </div>
+
+      <button type="button" class="btn-topbar-logout" id="btn-topbar-action">
+        Cerrar Sesión
+      </button>
     </div>
   </div>
 
