@@ -297,6 +297,7 @@ body {
 .kpi-blue { border-top-color: #0369a1; }
 .kpi-slate { border-top-color: #243b53; }
 .kpi-teal { border-top-color: #0f766e; }
+.kpi-navy { border-top-color: var(--ivss-navy); }
 
 .kpi-label {
   font-size: 0.74rem;
