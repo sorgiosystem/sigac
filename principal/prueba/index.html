@@ -113,11 +113,11 @@
       </section>
 
       <!-- Detalle de Actividad Operativa (Tickets y Reportes del Apps Script) -->
-      <section class="activity-drawer" id="actividad-operativa-panel" aria-label="Detalle de actividad operativa">
+      <section class="panel-card activity-drawer" id="actividad-operativa-panel" aria-label="Detalle de actividad operativa">
         <div class="activity-drawer-header">
           <div>
             <strong>Actividad Operativa Registrada</strong>
-            <div id="actividad-resumen-texto">
+            <div class="activity-summary" id="actividad-resumen-texto">
               Sincronizando pestañas Tickets y Reportes...
             </div>
           </div>
@@ -198,167 +198,6 @@
     Sorgio Systems • Todos los derechos reservados • 2027
   </footer>
 
-  <script>
-    (function () {
-      const API_URL = window.SIGAC_API_URL || '';
-      const state = {
-        tab: 'tickets',
-        tickets: [],
-        reportes: []
-      };
-
-      const elStatus = document.getElementById('sheet-status');
-      const elKpiTotal = document.getElementById('kpi-tickets-asociados');
-      const elKpiSub = document.getElementById('kpi-actividad-sub');
-      const elKpiDet = document.getElementById('kpi-actividad-detalle');
-      const elCountTickets = document.getElementById('count-tickets');
-      const elCountReportes = document.getElementById('count-reportes');
-      const elResumen = document.getElementById('actividad-resumen-texto');
-      const elThead = document.getElementById('actividad-thead');
-      const elTbody = document.getElementById('actividad-tbody');
-
-      function esc(val) {
-        return String(val ?? '')
-          .replace(/&/g, '&amp;')
-          .replace(/</g, '&lt;')
-          .replace(/>/g, '&gt;')
-          .replace(/"/g, '&quot;');
-      }
-
-      function renderActividadTabla() {
-        const isTickets = state.tab === 'tickets';
-        document.getElementById('tab-tickets').classList.toggle('active', isTickets);
-        document.getElementById('tab-reportes').classList.toggle('active', !isTickets);
-
-        if (isTickets) {
-          elThead.innerHTML = `
-            <tr>
-              <th>N° Control</th>
-              <th>Fecha</th>
-              <th>Contrato / ODS</th>
-              <th>Contratante</th>
-              <th>Horas / Viajes</th>
-              <th>Equipo / Fluidos</th>
-            </tr>
-          `;
-
-          if (!state.tickets.length) {
-            elTbody.innerHTML = '<tr><td colspan="6">No hay tickets registrados en la hoja Tickets.</td></tr>';
-            return;
-          }
-
-          elTbody.innerHTML = state.tickets.map((t) => {
-            const fluidos = Array.isArray(t.fluidos) ? t.fluidos.join(', ') : (t.fluidos || '');
-            const equipo = [t.codigoEquipo, t.placaVacuum, fluidos].filter(Boolean).join(' · ');
-            return `
-              <tr>
-                <td><strong>${esc(t.numeroControl || t.id || '-')}</strong></td>
-                <td>${esc(t.fecha || '-')}</td>
-                <td>${esc(t.contrato || '-')} / ${esc(t.ods || '-')}</td>
-                <td>${esc(t.contratante || '-')}</td>
-                <td>${esc(Number(t.totalHoras) || 0)} h · ${esc(Number(t.cantViajes) || 0)} viajes</td>
-                <td>${esc(equipo || '-')}</td>
-              </tr>
-            `;
-          }).join('');
-        } else {
-          elThead.innerHTML = `
-            <tr>
-              <th>N° Control</th>
-              <th>Fecha</th>
-              <th>Contrato / ODS</th>
-              <th>Empresa</th>
-              <th>Horas / Viajes</th>
-              <th>SIAHO / Novedad</th>
-            </tr>
-          `;
-
-          if (!state.reportes.length) {
-            elTbody.innerHTML = '<tr><td colspan="6">No hay reportes registrados en la hoja Reportes.</td></tr>';
-            return;
-          }
-
-          elTbody.innerHTML = state.reportes.map((r) => {
-            const fecha = r.fechaInicio || r.timestamp || '-';
-            const detalle = [
-              r.charlaSiaho ? `SIAHO: ${r.charlaSiaho}` : '',
-              r.incidenteSiaho ? `Inc: ${r.incidenteSiaho}` : '',
-              r.novedadParada || ''
-            ].filter(Boolean).join(' · ');
-            return `
-              <tr>
-                <td><strong>${esc(r.numeroControl || '-')}</strong></td>
-                <td>${esc(fecha)}</td>
-                <td>${esc(r.numeroContrato || '-')} / ${esc(r.numeroODS || '-')}</td>
-                <td>${esc(r.empresaContratante || '-')}</td>
-                <td>${esc(Number(r.totalHoras) || 0)} h · ${esc(Number(r.numViajes) || 0)} viajes</td>
-                <td>${esc(detalle || '-')}</td>
-              </tr>
-            `;
-          }).join('');
-        }
-      }
-
-      async function cargarActividadOperativa() {
-        if (!API_URL) {
-          elResumen.textContent = 'Configura window.SIGAC_API_URL con la URL de tu Web App de Google Apps Script.';
-          elTbody.innerHTML = '<tr><td colspan="6">URL de Apps Script no configurada.</td></tr>';
-          return;
-        }
-
-        try {
-          const [resTickets, resReportes] = await Promise.all([
-            fetch(`${API_URL}?modulo=tickets`).then((r) => r.json()),
-            fetch(`${API_URL}?modulo=reportes`).then((r) => r.json())
-          ]);
-
-          state.tickets = Array.isArray(resTickets.data) ? resTickets.data : [];
-          state.reportes = Array.isArray(resReportes.tickets) ? resReportes.tickets : [];
-
-          const horasTickets = state.tickets.reduce((s, t) => s + (Number(t.totalHoras) || 0), 0);
-          const horasReportes = state.reportes.reduce((s, r) => s + (Number(r.totalHoras) || 0), 0);
-          const viajesTickets = state.tickets.reduce((s, t) => s + (Number(t.cantViajes) || 0), 0);
-          const viajesReportes = state.reportes.reduce((s, r) => s + (Number(r.numViajes) || 0), 0);
-
-          const totalRegistros = state.tickets.length + state.reportes.length;
-          const totalHoras = horasTickets + horasReportes;
-          const totalViajes = viajesTickets + viajesReportes;
-
-          elKpiTotal.textContent = totalRegistros.toLocaleString('es-VE');
-          elKpiSub.textContent = `${state.tickets.length} tickets · ${state.reportes.length} reportes`;
-          elKpiDet.textContent = `${totalHoras.toLocaleString('es-VE')} h · ${totalViajes.toLocaleString('es-VE')} viajes`;
-
-          elCountTickets.textContent = state.tickets.length;
-          elCountReportes.textContent = state.reportes.length;
-          elResumen.textContent = `Total acumulado: ${totalHoras.toLocaleString('es-VE')} horas y ${totalViajes.toLocaleString('es-VE')} viajes entre Tickets y Reportes.`;
-
-          if (elStatus) elStatus.textContent = 'Conectado';
-          renderActividadTabla();
-        } catch (err) {
-          if (elStatus) elStatus.textContent = 'Error de conexión';
-          elResumen.textContent = 'No se pudo cargar la actividad operativa desde Apps Script.';
-          elTbody.innerHTML = `<tr><td colspan="6">Error: ${esc(err.message || err)}</td></tr>`;
-        }
-      }
-
-      document.getElementById('tab-tickets').addEventListener('click', () => {
-        state.tab = 'tickets';
-        renderActividadTabla();
-      });
-
-      document.getElementById('tab-reportes').addEventListener('click', () => {
-        state.tab = 'reportes';
-        renderActividadTabla();
-      });
-
-      document.getElementById('kpi-actividad-card').addEventListener('click', () => {
-        document.getElementById('actividad-operativa-panel').scrollIntoView({ behavior: 'smooth' });
-      });
-
-      document.getElementById('btn-refresh-sheet').addEventListener('click', cargarActividadOperativa);
-      document.addEventListener('DOMContentLoaded', cargarActividadOperativa);
-    })();
-  </script>
   <script src="portal.js" defer></script>
 </body>
 </html>
