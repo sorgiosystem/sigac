@@ -117,11 +117,47 @@ async function fetchJsonSeguro(url) {
   return resp.json();
 }
 
-function normalizarCodigoContrato(valor) {
+function normalizarClaveContrato(valor) {
   return String(valor || "")
     .trim()
     .toUpperCase()
     .replace(/\s+/g, " ");
+}
+
+function extraerFilasTickets(payload) {
+  if (Array.isArray(payload)) return payload;
+  if (!payload || typeof payload !== "object") return [];
+  if (Array.isArray(payload.data)) return payload.data;
+  if (Array.isArray(payload.records)) return payload.records;
+  if (Array.isArray(payload.tickets)) return payload.tickets;
+  if (Array.isArray(payload.rows)) return payload.rows;
+  return [];
+}
+
+function obtenerContratoDeTicket(ticket) {
+  if (!ticket || typeof ticket !== "object") return "";
+  return (
+    ticket.contrato ??
+    ticket.numeroContrato ??
+    ticket.codigoContrato ??
+    ticket.codigoObra ??
+    ticket.codigo_obra ??
+    ticket.obra ??
+    ticket.meta?.codigoObra ??
+    ""
+  );
+}
+
+function obtenerIdentificadorTicket(ticket, index) {
+  const id =
+    ticket?.folio ??
+    ticket?.numeroTicket ??
+    ticket?.ticket ??
+    ticket?.codigo ??
+    ticket?.id ??
+    "";
+  const limpio = String(id || "").trim();
+  return limpio || `Ticket #${index + 1}`;
 }
 
 function inferirEstadoPresupuesto(rec) {
@@ -135,24 +171,52 @@ function inferirEstadoPresupuesto(rec) {
 }
 
 function mapearPresupuestosAContratos(records, ticketsRows) {
-  const ticketsPorCodigo = new Map();
+  const ticketsPorClave = new Map();
 
-  (ticketsRows || []).forEach((t) => {
-    const rawCod = t?.contrato ?? t?.codigoContrato ?? t?.codigoObra ?? "";
-    const clave = normalizarCodigoContrato(rawCod);
+  (ticketsRows || []).forEach((t, idx) => {
+    const clave = normalizarClaveContrato(obtenerContratoDeTicket(t));
     if (!clave) return;
 
-    ticketsPorCodigo.set(clave, (ticketsPorCodigo.get(clave) || 0) + 1);
+    const lista = ticketsPorClave.get(clave) || [];
+    lista.push({
+      raw: t,
+      etiqueta: obtenerIdentificadorTicket(t, idx)
+    });
+    ticketsPorClave.set(clave, lista);
   });
 
   return (records || []).map((rec) => {
     const meta = rec.meta || {};
     const codigo = String(meta.codigoObra || rec.id || "S/C").trim();
-    const clave = normalizarCodigoContrato(codigo);
     const empresa = String(
       meta.empresaContratista || meta.enteContratante || "Sin empresa"
     ).trim();
     const montoContratado = Number(rec.grandTotal) || 0;
+
+    const candidatosClave = [
+      meta.codigoObra,
+      meta.numeroContrato,
+      rec.codigoContrato,
+      rec.id,
+      codigo
+    ]
+      .map(normalizarClaveContrato)
+      .filter(Boolean);
+
+    // Evitar duplicar el mismo ticket si coincide más de un candidato en el mismo contrato
+    const vistos = new Set();
+    const ticketsContrato = [];
+
+    candidatosClave.forEach((clave) => {
+      const encontrados = ticketsPorClave.get(clave) || [];
+      encontrados.forEach((item) => {
+        const huella = JSON.stringify(item.raw);
+        if (!vistos.has(huella)) {
+          vistos.add(huella);
+          ticketsContrato.push(item);
+        }
+      });
+    });
 
     return {
       codigo,
@@ -161,7 +225,8 @@ function mapearPresupuestosAContratos(records, ticketsRows) {
       moneda: String(meta.moneda || "USD").trim(),
       estado: inferirEstadoPresupuesto(rec),
       montoContratado,
-      ticketsCount: ticketsPorCodigo.get(clave) || 0
+      ticketsCount: ticketsContrato.length,
+      ticketsDetalle: ticketsContrato
     };
   });
 }
@@ -217,9 +282,7 @@ async function cargarContratosDesdeSheet() {
         ? presRes.value.records
         : [];
     const ticketsRows =
-      tickRes.status === "fulfilled" && Array.isArray(tickRes.value?.data)
-        ? tickRes.value.data
-        : [];
+      tickRes.status === "fulfilled" ? extraerFilasTickets(tickRes.value) : [];
 
     actualizarResumenActividadOperativa(ticketsRows);
 
@@ -320,6 +383,28 @@ function poblarFiltroEmpresas() {
   }
 }
 
+function formatearCeldaTickets(registro) {
+  const count = Number(registro.ticketsCount) || 0;
+  const etiquetas = (registro.ticketsDetalle || [])
+    .map((item) => item.etiqueta)
+    .filter(Boolean);
+
+  if (!count) {
+    return '<span>0 tickets</span>';
+  }
+
+  const listaVista = etiquetas.slice(0, 3).join(", ");
+  const extra = etiquetas.length > 3 ? ` +${etiquetas.length - 3}` : "";
+  const titleAttr = escaparHtml(etiquetas.join(", "));
+
+  return `
+    <div title="${titleAttr}">
+      <strong>${escaparHtml(count)}</strong> ${count === 1 ? "ticket" : "tickets"}
+      ${listaVista ? `<div class="ticket-chips">${escaparHtml(listaVista + extra)}</div>` : ""}
+    </div>
+  `;
+}
+
 function renderizarPortal() {
   const filtrados = obtenerRegistrosFiltrados();
 
@@ -360,7 +445,7 @@ function renderizarPortal() {
         <td>${escaparHtml(r.empresa)}</td>
         <td>${escaparHtml(r.estado)}</td>
         <td>${formatearMonto(r.montoContratado, r.moneda)}</td>
-        <td>${escaparHtml(r.ticketsCount)} tickets</td>
+        <td>${formatearCeldaTickets(r)}</td>
       </tr>
     `
     )
