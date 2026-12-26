@@ -1,997 +1,776 @@
-(() => {
-  'use strict';
+:root {
+  --ivss-navy: #0b3b60;
+  --ivss-blue: #155b94;
+  --ivss-blue-hover: #0e436e;
+  --ivss-light-blue: #e8f1f8;
+  --bg-page: #eef2f6;
+  --border-color: #cbd5e1;
+  --text-main: #1e293b;
+  --text-muted: #526071;
+}
 
-  // URL de implementación Web App (/exec) de Google Apps Script
-  const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbxvfGRNe7R-TrOo-l5AXgFZJXc28n3WQHhMv0B6UlLdp83p4nUyTzSfqCgRItWTjQDG9Q/exec';
-  const UNIDADES_COVENIN = ['m²', 'm³', 'ml', 'Litro', 'kgf', 'ton', 'und', 'pza', 'pto', 'Global', 'Día', 'Mes', 'hr', 'Persona', 'Global', 'Cama', 'Equipo', 'Par'];
-  const TIPOS_PARTIDA = ['Arranque', 'Diario', 'Mensual', 'Otro'];
-  const ESTADOS_PARTIDA = ['Cancelada', 'Confirmado', 'Por confirmar', 'Propuesta', 'Suspendida'];
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
 
-  // Estado principal de la aplicación
-  let partidas = [];
-  let historyRecords = [];
-  let isLoadingHistory = false;
+html {
+  scroll-behavior: smooth;
+}
 
-  // Referencias del DOM
-  const els = {
-    currentDate: document.getElementById('current-date'),
-    savedCount: document.getElementById('saved-count'),
-    statusBadge: document.getElementById('budget-status-badge'),
-    sheetsStatusDot: document.getElementById('sheets-status-dot'),
-    sheetsStatusText: document.getElementById('sheets-status-text'),
-    codigoObra: document.getElementById('codigo-obra'),
-    fechaPresupuesto: document.getElementById('fecha-presupuesto'),
-    plazoEjecucion: document.getElementById('plazo-ejecucion'),
-    moneda: document.getElementById('moneda'),
-    enteContratante: document.getElementById('ente-contratante'),
-    ubicacionObra: document.getElementById('ubicacion-obra'),
-    objetoObra: document.getElementById('objeto-obra'),
-    empresaContratista: document.getElementById('empresa-contratista'),
-    rifContratista: document.getElementById('rif-contratista'),
-    porcentajeIva: document.getElementById('porcentaje-iva'),
-    observaciones: document.getElementById('observaciones-tecnicas'),
-    searchPartidas: document.getElementById('search-partidas'),
-    tbody: document.getElementById('partidas-tbody'),
-    statTotalItems: document.getElementById('stat-total-items'),
-    statTotalQty: document.getElementById('stat-total-qty'),
-    statTopItem: document.getElementById('stat-top-item'),
-    summarySubtotal: document.getElementById('summary-subtotal'),
-    summaryIvaRate: document.getElementById('summary-iva-rate'),
-    summaryIva: document.getElementById('summary-iva'),
-    summaryGrandTotal: document.getElementById('summary-grand-total'),
-    historyModal: document.getElementById('history-modal'),
-    historyListContainer: document.getElementById('history-list-container'),
-    csvFileInput: document.getElementById('csv-file-input'),
-    toastContainer: document.getElementById('toast-container'),
-    btnSaveBudget: document.getElementById('btn-save-budget')
-  };
+body {
+  font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+  background-color: var(--bg-page);
+  background-image: linear-gradient(180deg, #dde6f0 0%, var(--bg-page) 40%);
+  color: var(--text-main);
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
 
-  function getActiveScriptUrl() {
-    const url = (APPS_SCRIPT_URL || '').trim();
-    if (!url || url.startsWith('PEGA_AQUI')) return '';
-    return url;
+/* Barra superior */
+.user-topbar {
+  background-color: #082944;
+  color: #ffffff;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+  padding: 8px 24px;
+  font-size: 0.82rem;
+}
+
+.user-topbar-inner,
+.header-inner {
+  max-width: 1360px;
+  margin: 0 auto;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+
+.user-session-info {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.status-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background-color: #10b981;
+  display: inline-block;
+}
+
+.user-role-badge {
+  background-color: #d97706;
+  color: #ffffff;
+  padding: 2px 9px;
+  border-radius: 3px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.8px;
+  text-transform: uppercase;
+}
+
+.user-role-badge.saved {
+  background-color: #0f766e;
+}
+
+.topbar-meta {
+  color: #d6e6f5;
+}
+
+.btn-sidebar-toggle {
+  display: none;
+  background-color: rgba(255, 255, 255, 0.14);
+  color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  padding: 4px 10px;
+  border-radius: 3px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+/* Encabezado */
+.portal-header {
+  background: linear-gradient(135deg, var(--ivss-navy) 0%, var(--ivss-blue) 100%);
+  color: #ffffff;
+  border-bottom: 4px solid #082944;
+  padding: 20px 24px;
+  box-shadow: 0 4px 12px rgba(11, 59, 96, 0.15);
+}
+
+.inst-tag {
+  display: inline-block;
+  font-size: 0.72rem;
+  letter-spacing: 1.4px;
+  text-transform: uppercase;
+  padding: 4px 10px;
+  border-radius: 3px;
+  margin-bottom: 6px;
+  font-weight: 600;
+  background-color: rgba(255, 255, 255, 0.14);
+}
+
+.portal-header h1 {
+  font-size: 1.4rem;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+}
+
+.portal-header p {
+  font-size: 0.85rem;
+  color: #d6e6f5;
+  margin-top: 3px;
+}
+
+.header-status {
+  background-color: rgba(8, 41, 68, 0.6);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  padding: 10px 16px;
+  border-radius: 4px;
+  font-size: 1.15rem;
+  text-align: right;
+}
+
+.header-status span {
+  display: block;
+  color: #bae6fd;
+  font-size: 0.7rem;
+  text-transform: uppercase;
+  letter-spacing: 0.8px;
+  margin-bottom: 2px;
+}
+
+/* Layout con Sidebar */
+.portal-layout {
+  width: 100%;
+  max-width: 1360px;
+  margin: 0 auto;
+  padding: 24px 18px 0;
+  display: flex;
+  align-items: flex-start;
+  gap: 22px;
+  flex: 1;
+}
+
+.sidebar {
+  width: 250px;
+  flex-shrink: 0;
+  background-color: #082944;
+  color: #ffffff;
+  border-radius: 5px;
+  overflow: hidden;
+  border: 1px solid #0b3b60;
+  box-shadow: 0 6px 16px rgba(11, 59, 96, 0.12);
+  position: sticky;
+  top: 18px;
+}
+
+.sidebar-header {
+  background-color: var(--ivss-navy);
+  padding: 14px 16px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+.sidebar-title {
+  font-size: 0.76rem;
+  font-weight: 700;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  color: #e2edf7;
+}
+
+.sidebar-nav {
+  display: flex;
+  flex-direction: column;
+  padding: 10px;
+  gap: 6px;
+}
+
+.sidebar-link {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  padding: 10px 12px;
+  background-color: transparent;
+  color: #e2edf7;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.sidebar-link:hover,
+.sidebar-link.active {
+  background-color: var(--ivss-blue);
+  border-color: rgba(255, 255, 255, 0.22);
+  color: #ffffff;
+}
+
+.sidebar-link--danger {
+  margin-top: 6px;
+  border-color: rgba(248, 113, 113, 0.35);
+  color: #fecaca;
+}
+
+.sidebar-link--danger:hover {
+  background-color: #991b1b;
+  color: #ffffff;
+}
+
+.main-container {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+/* Cinta informativa */
+.section-banner {
+  background-color: #ffffff;
+  border: 1px solid #d5dfe9;
+  border-left: 5px solid var(--ivss-blue);
+  color: var(--ivss-navy);
+  padding: 14px 18px;
+  border-radius: 4px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  box-shadow: 0 2px 6px rgba(11, 59, 96, 0.05);
+}
+
+.section-banner strong {
+  display: block;
+  font-size: 0.95rem;
+}
+
+.section-banner span {
+  font-size: 0.82rem;
+  color: var(--text-muted);
+}
+
+.btn-refresh {
+  background: linear-gradient(180deg, var(--ivss-blue) 0%, var(--ivss-navy) 100%);
+  color: #ffffff;
+  border: 1px solid #082944;
+  padding: 8px 14px;
+  border-radius: 4px;
+  font-size: 0.82rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.btn-refresh:hover {
+  background: var(--ivss-blue-hover);
+}
+
+/* KPIs */
+.kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.kpi-card {
+  background-color: #ffffff;
+  border: 1px solid #d5dfe9;
+  border-top: 4px solid var(--ivss-navy);
+  border-radius: 5px;
+  padding: 16px;
+  box-shadow: 0 4px 12px rgba(11, 59, 96, 0.07);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.kpi-blue { border-top-color: #0369a1; }
+.kpi-slate { border-top-color: #243b53; }
+.kpi-teal { border-top-color: #0f766e; }
+.kpi-navy { border-top-color: var(--ivss-navy); }
+
+.kpi-label {
+  font-size: 0.74rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.8px;
+  color: var(--text-muted);
+}
+
+.kpi-value {
+  font-size: 1.55rem;
+  font-weight: 800;
+  color: var(--ivss-navy);
+  line-height: 1.15;
+}
+
+.kpi-value--sm {
+  font-size: 1.1rem;
+}
+
+.kpi-sub {
+  font-size: 0.76rem;
+  color: var(--text-muted);
+}
+
+.text-truncate {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Paneles y formularios */
+.panel-card {
+  background-color: #ffffff;
+  border: 1px solid #d5dfe9;
+  border-radius: 5px;
+  padding: 18px;
+  box-shadow: 0 4px 12px rgba(11, 59, 96, 0.07);
+}
+
+.panel-header {
+  padding-bottom: 12px;
+  margin-bottom: 16px;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.panel-header--split {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+
+.panel-header h2 {
+  font-size: 1rem;
+  color: var(--ivss-navy);
+}
+
+.panel-header p {
+  font-size: 0.82rem;
+  color: var(--text-muted);
+  margin-top: 2px;
+}
+
+.filters-inline {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+}
+
+.filters-inline input {
+  width: 260px;
+  padding: 8px 11px;
+  border: 1px solid var(--border-color);
+  border-radius: 4px;
+  font-size: 0.85rem;
+}
+
+.form-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 14px;
+}
+
+.span-2 { grid-column: span 2; }
+.span-4 { grid-column: span 4; }
+
+.form-group {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.form-group label {
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: var(--ivss-navy);
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+}
+
+input,
+select,
+textarea {
+  font-family: inherit;
+  font-size: 0.86rem;
+  color: var(--text-main);
+  background-color: #ffffff;
+  border: 1px solid var(--border-color);
+  border-radius: 4px;
+  padding: 9px 11px;
+}
+
+input:focus,
+select:focus,
+textarea:focus {
+  outline: none;
+  border-color: var(--ivss-blue);
+  box-shadow: 0 0 0 3px rgba(21, 91, 148, 0.14);
+}
+
+input.input-error,
+textarea.input-error {
+  border-color: #dc2626;
+  background-color: #fef2f2;
+}
+
+/* Tabla */
+.table-wrapper {
+  overflow-x: auto;
+}
+
+.data-table {
+  width: 100%;
+  min-width: 1240px;
+  border-collapse: collapse;
+  font-size: 0.85rem;
+}
+
+.data-table th,
+.data-table td {
+  padding: 9px 10px;
+  border-bottom: 1px solid #e2e8f0;
+  text-align: left;
+  vertical-align: middle;
+}
+
+.data-table th {
+  background-color: var(--ivss-light-blue);
+  color: var(--ivss-navy);
+  font-size: 0.74rem;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  font-weight: 700;
+}
+
+.data-table tbody tr:hover {
+  background-color: #f8fafc;
+}
+
+.text-right { text-align: right !important; }
+.text-center { text-align: center !important; }
+
+.item-number-badge {
+  display: inline-block;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--ivss-navy);
+  background-color: var(--ivss-light-blue);
+  padding: 2px 7px;
+  border-radius: 3px;
+}
+
+.cell-input {
+  width: 100%;
+  padding: 6px 8px !important;
+  font-size: 0.83rem !important;
+  border-color: transparent !important;
+  background-color: transparent !important;
+}
+
+.cell-input:hover,
+.cell-input:focus {
+  border-color: var(--border-color) !important;
+  background-color: #ffffff !important;
+}
+
+.cell-total-value {
+  font-weight: 700;
+  color: var(--ivss-navy);
+  white-space: nowrap;
+}
+
+.row-action-group {
+  display: inline-flex;
+  gap: 4px;
+}
+
+.icon-btn {
+  width: 28px;
+  height: 28px;
+  border-radius: 3px;
+  border: 1px solid var(--border-color);
+  background-color: #ffffff;
+  color: var(--ivss-navy);
+  cursor: pointer;
+  font-weight: 700;
+}
+
+.icon-btn.delete:hover {
+  background-color: #fef2f2;
+  color: #b91c1c;
+  border-color: #fca5a5;
+}
+
+/* Resumen */
+.summary-grid {
+  display: grid;
+  grid-template-columns: 1.35fr 1fr;
+  gap: 18px;
+  align-items: start;
+}
+
+.financial-panel {
+  border-top: 4px solid var(--ivss-navy);
+}
+
+.financial-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+.financial-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 10px 12px;
+  background-color: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 4px;
+}
+
+.btn-save-primary {
+  width: 100%;
+  background: linear-gradient(180deg, var(--ivss-blue) 0%, var(--ivss-navy) 100%);
+  color: #ffffff;
+  border: 1px solid #082944;
+  padding: 12px 16px;
+  border-radius: 4px;
+  font-size: 0.92rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.btn-save-primary:hover {
+  background: var(--ivss-blue-hover);
+}
+
+/* Botones modal */
+.btn {
+  padding: 7px 12px;
+  border-radius: 4px;
+  font-size: 0.82rem;
+  font-weight: 700;
+  border: 1px solid var(--border-color);
+  cursor: pointer;
+}
+
+.btn-primary {
+  background-color: var(--ivss-blue);
+  border-color: var(--ivss-navy);
+  color: #ffffff;
+}
+
+.btn-danger-ghost {
+  background-color: #fef2f2;
+  border-color: #fca5a5;
+  color: #b91c1c;
+}
+
+/* Footer */
+.portal-footer {
+  background-color: #f1f5f9;
+  padding: 14px 18px;
+  text-align: center;
+  font-size: 0.78rem;
+  color: var(--text-muted);
+  border-top: 1px solid #dce4ee;
+  margin-top: 28px;
+}
+
+/* Modal */
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(8, 41, 68, 0.65);
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  z-index: 1000;
+}
+
+.modal-backdrop.open {
+  display: flex;
+}
+
+.modal-dialog {
+  background: #ffffff;
+  border-radius: 5px;
+  border: 1px solid var(--ivss-navy);
+  width: 100%;
+  max-width: 720px;
+  max-height: 85vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.modal-header {
+  padding: 16px 20px;
+  background: var(--ivss-navy);
+  color: #ffffff;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.modal-close {
+  background: none;
+  border: none;
+  color: #ffffff;
+  font-size: 1.5rem;
+  cursor: pointer;
+}
+
+.modal-body {
+  padding: 18px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.history-item {
+  border: 1px solid #d5dfe9;
+  border-left: 4px solid var(--ivss-blue);
+  border-radius: 4px;
+  padding: 12px 14px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.history-actions {
+  display: flex;
+  gap: 8px;
+}
+
+/* Toast */
+.toast-container {
+  position: fixed;
+  bottom: 20px;
+  right: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  z-index: 1200;
+}
+
+.toast {
+  background: #082944;
+  color: #ffffff;
+  padding: 11px 15px;
+  border-radius: 4px;
+  font-size: 0.84rem;
+  border-left: 4px solid var(--ivss-blue);
+}
+
+.toast.success { border-left-color: #10b981; }
+.toast.error { border-left-color: #ef4444; }
+
+.signatures-print-only {
+  display: none;
+}
+
+@media (max-width: 1100px) {
+  .kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 920px) {
+  .btn-sidebar-toggle {
+    display: inline-block;
   }
 
-  function refreshSheetsConnectionIndicator(online = true, customText = '') {
-    if (!els.sheetsStatusText) return;
-    els.sheetsStatusText.textContent = customText || (online ? 'Sistema en línea' : 'Sin conexión a Sheets');
-    if (els.sheetsStatusDot) {
-      els.sheetsStatusDot.style.backgroundColor = online ? '#10b981' : '#ef4444';
-    }
+  .portal-layout {
+    flex-direction: column;
   }
 
-  function parseNumericValue(val, fallback = 0) {
-    if (typeof val === 'number') return Number.isFinite(val) ? val : fallback;
-    if (val === '' || val === null || val === undefined) return fallback;
-    const cleaned = String(val).trim().replace(/\s+/g, '');
-    const normalized = cleaned.includes(',') && !cleaned.includes('.')
-      ? cleaned.replace(',', '.')
-      : cleaned.replace(/,/g, '');
-    const parsed = Number(normalized);
-    return Number.isFinite(parsed) ? parsed : fallback;
+  .sidebar {
+    width: 100%;
+    position: static;
+    display: none;
   }
 
-  function normalizeDateInputValue(rawDate) {
-    if (!rawDate) return '';
-
-    if (rawDate instanceof Date && !Number.isNaN(rawDate.getTime())) {
-      const year = rawDate.getFullYear();
-      const month = String(rawDate.getMonth() + 1).padStart(2, '0');
-      const day = String(rawDate.getDate()).padStart(2, '0');
-      return `${year}-${month}-${day}`;
-    }
-
-    const str = String(rawDate).trim();
-
-    // Formato YYYY-MM-DD o ISO (ej. 2026-12-15T04:00:00.000Z)
-    const isoDateMatch = str.match(/^(\d{4})-(\d{2})-(\d{2})/);
-    if (isoDateMatch) {
-      return `${isoDateMatch[1]}-${isoDateMatch[2]}-${isoDateMatch[3]}`;
-    }
-
-    // Formato DD/MM/YYYY o DD-MM-YYYY
-    const dmyMatch = str.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})/);
-    if (dmyMatch) {
-      const day = dmyMatch[1].padStart(2, '0');
-      const month = dmyMatch[2].padStart(2, '0');
-      const year = dmyMatch[3];
-      return `${year}-${month}-${day}`;
-    }
-
-    const parsed = new Date(str);
-    if (Number.isNaN(parsed.getTime())) return '';
-
-    const year = parsed.getFullYear();
-    const month = String(parsed.getMonth() + 1).padStart(2, '0');
-    const day = String(parsed.getDate()).padStart(2, '0');
-    return `${year}-${month}-${day}`;
+  .sidebar.is-open {
+    display: block;
   }
 
-  // Inicialización
-  function init() {
-    setTodayDates();
-    bindEvents();
-    addEmptyRow();
-    updateSavedCounter();
-    refreshSheetsConnectionIndicator();
-    recalculateTotals();
-    fetchBudgetsFromGoogleSheets({ silent: true });
+  .form-grid {
+    grid-template-columns: repeat(2, 1fr);
   }
 
-  function setTodayDates() {
-    const now = new Date();
-    const options = { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' };
-    els.currentDate.textContent = now.toLocaleDateString('es-VE', options);
-    els.fechaPresupuesto.value = normalizeDateInputValue(now);
+  .span-4 {
+    grid-column: span 2;
   }
 
-  // Formateo numérico estándar venezolano
-  function formatCurrency(amount, currencyOverride = null) {
-    const currency = currencyOverride || (els.moneda.value === 'USD' ? 'USD' : 'Bs.');
-    const formatted = Number(amount || 0).toLocaleString('es-VE', {
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2
-    });
-    return `${currency} ${formatted}`;
+  .summary-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 560px) {
+  .kpi-grid,
+  .form-grid {
+    grid-template-columns: 1fr;
   }
 
-  function formatNumber(num) {
-    return Number(num || 0).toLocaleString('es-VE', {
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2
-    });
+  .span-2,
+  .span-4 {
+    grid-column: span 1;
+  }
+}
+
+@media print {
+  .user-topbar,
+  .sidebar,
+  .section-banner,
+  .filters-inline,
+  .no-print {
+    display: none !important;
   }
 
-  function formatDateLabel(isoOrDate) {
-    if (!isoOrDate) return '';
-    const d = new Date(isoOrDate);
-    if (isNaN(d.getTime())) return String(isoOrDate);
-    return d.toLocaleString('es-VE', {
-      year: 'numeric',
-      month: '2-digit',
-      day: '2-digit',
-      hour: '2-digit',
-      minute: '2-digit'
-    });
+  .portal-layout {
+    padding: 0;
   }
 
-  function showToast(message, type = 'info') {
-    const toast = document.createElement('div');
-    toast.className = `toast ${type}`;
-    toast.textContent = message;
-    els.toastContainer.appendChild(toast);
-    setTimeout(() => {
-      toast.remove();
-    }, 3600);
+  .panel-card,
+  .kpi-card {
+    box-shadow: none;
   }
 
-  // Gestión de filas de partidas
-  function createPartidaObject(data = {}) {
-    const rawUnit = String(data.unidad || data.Unidad || 'm²').trim();
-    const matchedUnit = UNIDADES_COVENIN.find((u) => u.toLowerCase() === rawUnit.toLowerCase());
-    const cantRaw = data.cantidad !== undefined ? data.cantidad : data.Cantidad;
-    const vecesRaw =
-      data.veces_periodo !== undefined
-        ? data.veces_periodo
-        : data.Veces_Periodo !== undefined
-          ? data.Veces_Periodo
-          : data.vecesPeriodo;
-    const precRaw = data.precio !== undefined ? data.precio : data.Precio_Unitario;
-
-    const rawTipo = String(data.tipo || data.Tipo || '').trim();
-    const matchedTipo = TIPOS_PARTIDA.find((t) => t.toLowerCase() === rawTipo.toLowerCase());
-
-    const rawEstado = String(data.estado || data.Estado || 'Confirmado').trim();
-    const matchedEstado = ESTADOS_PARTIDA.find((e) => e.toLowerCase() === rawEstado.toLowerCase());
-
-    const rawObs =
-      data.observacion !== undefined
-        ? data.observacion
-        : data.Observacion !== undefined
-          ? data.Observacion
-          : data.Observación;
-
-    return {
-      id: crypto.randomUUID ? crypto.randomUUID() : `row_${Date.now()}_${Math.random()}`,
-      codigo: String(data.codigo || data.Codigo_COVENIN || '').trim(),
-      descripcion: String(data.descripcion || data.Descripcion || '').trim(),
-      tipo: matchedTipo || rawTipo || 'Arranque',
-      unidad: matchedUnit || rawUnit || 'm²',
-      cantidad: cantRaw !== undefined && cantRaw !== '' ? parseNumericValue(cantRaw, 0) : 1,
-      veces_periodo: vecesRaw !== undefined && vecesRaw !== '' ? parseNumericValue(vecesRaw, 1) : 1,
-      precio: precRaw !== undefined && precRaw !== '' ? parseNumericValue(precRaw, 0) : 0,
-      estado: matchedEstado || rawEstado || 'Pendiente',
-      observacion: String(rawObs || '').trim()
-    };
+  .signatures-print-only {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 24px;
+    margin-top: 32px;
+    text-align: center;
+    font-size: 0.78rem;
   }
 
-  function addEmptyRow(data = {}) {
-    partidas.push(createPartidaObject(data));
-    renderTable();
-    recalculateTotals();
-    markAsDraft();
+  .sig-line {
+    border-top: 1px solid #1e293b;
+    margin-bottom: 6px;
   }
-
-  function duplicateRow(index) {
-    const source = partidas[index];
-    if (!source) return;
-    const copy = createPartidaObject({
-      codigo: source.codigo,
-      descripcion: source.descripcion,
-      tipo: source.tipo,
-      unidad: source.unidad,
-      cantidad: source.cantidad,
-      veces_periodo: source.veces_periodo,
-      precio: source.precio,
-      estado: source.estado,
-      observacion: source.observacion
-    });
-    partidas.splice(index + 1, 0, copy);
-    renderTable();
-    recalculateTotals();
-    markAsDraft();
-    showToast('Partida duplicada correctamente.');
-  }
-
-  function removeRow(index) {
-    if (partidas.length === 1) {
-      partidas[0] = createPartidaObject();
-    } else {
-      partidas.splice(index, 1);
-    }
-    renderTable();
-    recalculateTotals();
-    markAsDraft();
-  }
-
-  function buildSelectOptions(optionsList, currentValue) {
-    const baseOptions = optionsList
-      .map((opt) => `<option value="${escapeHtml(opt)}" ${currentValue === opt ? 'selected' : ''}>${escapeHtml(opt)}</option>`)
-      .join('');
-    const hasCustom = currentValue && !optionsList.includes(currentValue);
-    return hasCustom
-      ? `<option value="${escapeHtml(currentValue)}" selected>${escapeHtml(currentValue)}</option>${baseOptions}`
-      : baseOptions;
-  }
-
-  function renderTable() {
-    const filterText = els.searchPartidas.value.trim().toLowerCase();
-    els.tbody.innerHTML = '';
-
-    partidas.forEach((item, index) => {
-      if (
-        filterText &&
-        !item.codigo.toLowerCase().includes(filterText) &&
-        !item.descripcion.toLowerCase().includes(filterText) &&
-        !String(item.tipo || '').toLowerCase().includes(filterText) &&
-        !String(item.estado || '').toLowerCase().includes(filterText) &&
-        !String(item.observacion || '').toLowerCase().includes(filterText)
-      ) {
-        return;
-      }
-
-      const tr = document.createElement('tr');
-      const parcial = calculatePartidaTotal(item);
-      const tipoOptions = buildSelectOptions(TIPOS_PARTIDA, item.tipo);
-      const unitOptions = buildSelectOptions(UNIDADES_COVENIN, item.unidad);
-      const estadoOptions = buildSelectOptions(ESTADOS_PARTIDA, item.estado);
-
-      tr.innerHTML = `
-        <td class="text-center">
-          <span class="item-number-badge">${String(index + 1).padStart(2, '0')}</span>
-        </td>
-        <td>
-          <input type="text" class="cell-input cell-mono" data-field="codigo" data-index="${index}"
-            value="${escapeHtml(item.codigo)}" placeholder="C-000-000" />
-        </td>
-        <td>
-          <input type="text" class="cell-input" data-field="descripcion" data-index="${index}"
-            value="${escapeHtml(item.descripcion)}" placeholder="Descripción técnica de la partida..." />
-        </td>
-        <td>
-          <select class="cell-input" data-field="tipo" data-index="${index}">
-            ${tipoOptions}
-          </select>
-        </td>
-        <td>
-          <select class="cell-input" data-field="unidad" data-index="${index}">
-            ${unitOptions}
-          </select>
-        </td>
-        <td>
-          <input type="number" step="0.01" min="0" class="cell-input cell-mono text-right"
-            data-field="cantidad" data-index="${index}" value="${item.cantidad}" />
-        </td>
-        <td>
-          <input type="number" step="1" min="0" class="cell-input cell-mono text-right"
-            data-field="veces_periodo" data-index="${index}" value="${item.veces_periodo}" />
-        </td>
-        <td>
-          <input type="number" step="0.01" min="0" class="cell-input cell-mono text-right"
-            data-field="precio" data-index="${index}" value="${item.precio}" />
-        </td>
-        <td class="text-right">
-          <span class="cell-total-value" id="row-total-${index}">${formatCurrency(parcial)}</span>
-        </td>
-        <td>
-          <select class="cell-input" data-field="estado" data-index="${index}">
-            ${estadoOptions}
-          </select>
-        </td>
-        <td>
-          <input type="text" class="cell-input" data-field="observacion" data-index="${index}"
-            value="${escapeHtml(item.observacion)}" placeholder="Observación..." />
-        </td>
-        <td class="text-center no-print">
-          <div class="row-action-group">
-            <button type="button" class="icon-btn" data-action="duplicate" data-index="${index}" title="Duplicar partida">⧉</button>
-            <button type="button" class="icon-btn delete" data-action="delete" data-index="${index}" title="Eliminar partida">✕</button>
-          </div>
-        </td>
-      `;
-
-      els.tbody.appendChild(tr);
-    });
-  }
-
-  function escapeHtml(text) {
-    return String(text || '')
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;');
-  }
-
-  function calculatePartidaTotal(partida) {
-    const cantidad = Number(partida.cantidad) || 0;
-    const vecesPeriodo = Number(partida.veces_periodo) || 1;
-    const precio = Number(partida.precio) || 0;
-
-    return cantidad * vecesPeriodo * precio;
-  }
-
-  // Cálculo en tiempo real
-  function recalculateTotals() {
-    let subtotal = 0;
-    let totalQty = 0;
-    let maxItemAmount = 0;
-    let maxItemLabel = '—';
-
-    partidas.forEach((item, index) => {
-      const qty = Number(item.cantidad) || 0;
-      const vecesPeriodo = Number(item.veces_periodo) || 1;
-      const rowTotal = calculatePartidaTotal(item);
-
-      subtotal += rowTotal;
-      totalQty += qty * vecesPeriodo;
-
-      if (rowTotal > maxItemAmount) {
-        maxItemAmount = rowTotal;
-        maxItemLabel = item.codigo
-          ? `${item.codigo} (${formatCurrency(rowTotal)})`
-          : `Partida #${index + 1}`;
-      }
-
-      const rowTotalEl = document.getElementById(`row-total-${index}`);
-      if (rowTotalEl) {
-        rowTotalEl.textContent = formatCurrency(rowTotal);
-      }
-    });
-
-    const ivaValue = parseFloat(els.porcentajeIva.value) || 0;
-    const ivaRate = Math.min(100, Math.max(0, ivaValue));
-    const ivaAmount = subtotal * (ivaRate / 100);
-
-    els.porcentajeIva.value = ivaRate;
-    els.statTotalItems.textContent = partidas.length;
-    els.statTotalQty.textContent = formatNumber(totalQty);
-    els.statTopItem.textContent = maxItemLabel;
-    els.summarySubtotal.textContent = formatCurrency(subtotal);
-    els.summaryIvaRate.textContent = ivaRate;
-    els.summaryIva.textContent = formatCurrency(ivaAmount);
-    els.summaryGrandTotal.textContent = formatCurrency(subtotal + ivaAmount);
-  }
-
-  function markAsDraft() {
-    els.statusBadge.textContent = 'Borrador Activo';
-    els.statusBadge.classList.remove('saved');
-  }
-
-  function markAsSaved() {
-    els.statusBadge.textContent = 'Registrado en SIGAC';
-    els.statusBadge.classList.add('saved');
-  }
-
-  // Formateo automático de RIF venezolano (J-12345678-9)
-  function handleRifMask(e) {
-    let raw = e.target.value.toUpperCase().replace(/[^JVEGP0-9]/g, '');
-    if (!raw) {
-      e.target.value = '';
-      return;
-    }
-    const letter = /^[JVEGP]/.test(raw) ? raw[0] : 'J';
-    const digits = raw.replace(/[^0-9]/g, '').slice(0, 9);
-
-    if (digits.length <= 8) {
-      e.target.value = `${letter}-${digits}`;
-    } else {
-      e.target.value = `${letter}-${digits.slice(0, 8)}-${digits.slice(8, 9)}`;
-    }
-  }
-
-  // Validación y Guardado en Google Sheets
-  function validateForm() {
-    const requiredFields = [
-      els.codigoObra,
-      els.fechaPresupuesto,
-      els.plazoEjecucion,
-      els.enteContratante,
-      els.ubicacionObra,
-      els.objetoObra,
-      els.empresaContratista,
-      els.rifContratista
-    ];
-
-    let valid = true;
-    requiredFields.forEach((field) => {
-      if (!field.value.trim()) {
-        field.classList.add('input-error');
-        valid = false;
-      } else {
-        field.classList.remove('input-error');
-      }
-    });
-
-    const hasValidPartida = partidas.some((p) =>
-      p.descripcion.trim() !== '' &&
-      Number(p.cantidad) > 0 &&
-      Number(p.veces_periodo) > 0 &&
-      Number(p.precio) > 0
-    );
-
-    if (!hasValidPartida) {
-      showToast('Debe registrar al menos una partida con descripción, cantidad y precio mayor a cero.', 'error');
-      return false;
-    }
-
-    if (!valid) {
-      showToast('Complete los campos obligatorios marcados en rojo antes de guardar.', 'error');
-      return false;
-    }
-
-    return true;
-  }
-
-  async function syncBudgetToGoogleSheets(record) {
-    const targetUrl = getActiveScriptUrl();
-    if (!targetUrl) {
-      showToast('Falta definir APPS_SCRIPT_URL en app.js.', 'error');
-      return false;
-    }
-
-    const originalText = els.btnSaveBudget.textContent;
-    els.btnSaveBudget.disabled = true;
-    els.btnSaveBudget.textContent = 'Guardando...';
-
-    try {
-      const response = await fetch(targetUrl, {
-        method: 'POST',
-        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: JSON.stringify({ action: 'save', record })
-      });
-
-      const data = await response.json();
-      if (data && data.ok) {
-        markAsSaved();
-        refreshSheetsConnectionIndicator(true);
-        showToast(`Presupuesto ${data.codigoObra || record.id} guardado en Google Sheets.`, 'success');
-        await fetchBudgetsFromGoogleSheets({ silent: true });
-        return true;
-      } else {
-        showToast(`Error al guardar en Sheets: ${(data && data.error) || 'respuesta inválida'}`, 'error');
-        return false;
-      }
-    } catch (error) {
-      refreshSheetsConnectionIndicator(false);
-      showToast('No se pudo guardar en Google Sheets. Verifique la conexión o el script.', 'error');
-      return false;
-    } finally {
-      els.btnSaveBudget.disabled = false;
-      els.btnSaveBudget.textContent = originalText;
-    }
-  }
-
-  async function saveBudgetToStorage() {
-    if (!validateForm()) return;
-
-    const subtotal = partidas.reduce(
-      (acc, partida) => acc + calculatePartidaTotal(partida),
-      0
-    );
-
-    const ivaValue = parseFloat(els.porcentajeIva.value) || 0;
-    const ivaRate = Math.min(100, Math.max(0, ivaValue));
-    const grandTotal = subtotal * (1 + ivaRate / 100);
-
-    const normalizedFecha = normalizeDateInputValue(els.fechaPresupuesto.value);
-
-    const record = {
-      id: els.codigoObra.value.trim(),
-      savedAt: new Date().toISOString(),
-      meta: {
-        codigoObra: els.codigoObra.value.trim(),
-        fechaPresupuesto: normalizedFecha,
-        plazoEjecucion: els.plazoEjecucion.value,
-        moneda: els.moneda.value,
-        enteContratante: els.enteContratante.value.trim(),
-        ubicacionObra: els.ubicacionObra.value.trim(),
-        objetoObra: els.objetoObra.value.trim(),
-        empresaContratista: els.empresaContratista.value.trim(),
-        rifContratista: els.rifContratista.value.trim(),
-        porcentajeIva: ivaRate,
-        observaciones: els.observaciones.value.trim()
-      },
-      partidas: JSON.parse(JSON.stringify(partidas)),
-      grandTotal
-    };
-
-    await syncBudgetToGoogleSheets(record);
-  }
-
-  function updateSavedCounter() {
-    if (els.savedCount) {
-      els.savedCount.textContent = historyRecords.length;
-    }
-  }
-
-  // Carga del historial y sus partidas directamente desde Google Sheets
-  async function fetchBudgetsFromGoogleSheets({ silent = false } = {}) {
-    const targetUrl = getActiveScriptUrl();
-    if (!targetUrl) {
-      if (!silent) showToast('Falta definir APPS_SCRIPT_URL en app.js.', 'error');
-      return [];
-    }
-
-    isLoadingHistory = true;
-    try {
-      const response = await fetch(`${targetUrl}?action=history&_t=${Date.now()}`, {
-        method: 'GET'
-      });
-
-      if (!response.ok) {
-        throw new Error(`HTTP ${response.status}`);
-      }
-
-      const data = await response.json();
-      if (!data || !data.ok || !Array.isArray(data.records)) {
-        throw new Error((data && data.error) || 'Respuesta inválida de Google Sheets');
-      }
-
-      historyRecords = data.records.map((rec) => ({
-        ...rec,
-        partidas: Array.isArray(rec.partidas) ? rec.partidas : []
-      }));
-
-      updateSavedCounter();
-      refreshSheetsConnectionIndicator(true);
-      return historyRecords;
-    } catch (error) {
-      refreshSheetsConnectionIndicator(false);
-      if (!silent) {
-        showToast('No se pudo cargar el historial desde Google Sheets.', 'error');
-      }
-      return historyRecords;
-    } finally {
-      isLoadingHistory = false;
-    }
-  }
-
-  function renderHistoryLoading() {
-    els.historyListContainer.innerHTML =
-      '<p style="color:#64748b; text-align:center; padding:24px 0;">Cargando presupuestos y partidas</p>';
-  }
-
-  function renderHistoryModal(errorMessage = '') {
-    if (isLoadingHistory) {
-      renderHistoryLoading();
-      return;
-    }
-
-    if (errorMessage) {
-      els.historyListContainer.innerHTML =
-        `<p style="color:#dc2626; text-align:center; padding:24px 0;">${escapeHtml(errorMessage)}</p>`;
-      return;
-    }
-
-    if (!historyRecords.length) {
-      els.historyListContainer.innerHTML =
-        '<p style="color:#64748b; text-align:center; padding:24px 0;">No existen presupuestos registrados en Google Sheets.</p>';
-      return;
-    }
-
-    els.historyListContainer.innerHTML = historyRecords
-      .map((item, idx) => {
-        const meta = item.meta || {};
-        const codigo = meta.codigoObra || item.id || `Expediente #${idx + 1}`;
-        const empresa = meta.empresaContratista || 'Sin contratista';
-        const ente = meta.enteContratante || '';
-        const objeto = meta.objetoObra || 'Sin descripción';
-        const currency = meta.moneda === 'USD' ? 'USD' : 'Bs.';
-        const partidasList = Array.isArray(item.partidas) ? item.partidas : [];
-        const partidasCount = partidasList.length;
-        const fechaReg = formatDateLabel(item.fechaPresupuesto || meta.fechaPresupuesto);
-        const formattedTotal = Number(item.grandTotal || 0).toLocaleString('es-VE', {
-          minimumFractionDigits: 2,
-          maximumFractionDigits: 2
-        });
-
-        return `
-          <div class="history-item">
-            <div class="history-meta" style="flex:1; min-width:260px;">
-              <h4>${escapeHtml(codigo)} — ${escapeHtml(empresa)}</h4>
-              <p>${escapeHtml(String(objeto).slice(0, 110))}${String(objeto).length > 110 ? '...' : ''}</p>
-              <p>
-                <strong>Monto Total:</strong> ${currency} ${formattedTotal} •
-                <strong>Partidas:</strong> ${partidasCount} •
-                <strong>Plazo:</strong> ${escapeHtml(String(meta.plazoEjecucion || '—'))} días
-              </p>
-              <p style="font-size:0.75rem; color:#64748b;">
-                ${ente ? `${escapeHtml(ente)} • ` : ''}${fechaReg ? `Registrado: ${escapeHtml(fechaReg)}` : ''}
-              </p>
-            </div>
-            <div class="history-actions">
-              <button type="button" class="btn btn-primary" data-history-load="${idx}">Cargar</button>
-              <button type="button" class="btn btn-danger-ghost" data-history-delete="${idx}">Eliminar</button>
-            </div>
-          </div>
-        `;
-      })
-      .join('');
-  }
-
-  function loadBudgetFromHistory(index) {
-    const record = historyRecords[index];
-    if (!record) return;
-
-    console.log('Registro cargado desde historial:', record);
-
-    const meta = record.meta || {};
-    const fechaOrigen =
-      record.fechaPresupuesto ||
-      meta.fechaPresupuesto ||
-      record.fecha_presupuesto ||
-      meta.fecha_presupuesto ||
-      record.Fecha_Presupuesto ||
-      meta.Fecha_Presupuesto ||
-      '';
-
-    els.codigoObra.value = meta.codigoObra || record.id || '';
-    els.fechaPresupuesto.value = normalizeDateInputValue(fechaOrigen);
-    els.plazoEjecucion.value = meta.plazoEjecucion || '';
-    els.moneda.value = meta.moneda || 'Bs.';
-    els.enteContratante.value = meta.enteContratante || '';
-    els.ubicacionObra.value = meta.ubicacionObra || '';
-    els.objetoObra.value = meta.objetoObra || '';
-    els.empresaContratista.value = meta.empresaContratista || '';
-    els.rifContratista.value = meta.rifContratista || '';
-    els.porcentajeIva.value = meta.porcentajeIva ?? 16;
-    els.observaciones.value = meta.observaciones || '';
-
-    const rawPartidas = Array.isArray(record.partidas) ? record.partidas : [];
-    if (rawPartidas.length > 0) {
-      partidas = rawPartidas.map((p) => createPartidaObject(p));
-      showToast(`Expediente ${els.codigoObra.value || record.id} (${partidas.length} partidas) cargado desde Google Sheets.`, 'success');
-    } else {
-      partidas = [createPartidaObject()];
-      showToast('Expediente cargado, pero no se encontraron partidas asociadas en Google Sheets.', 'error');
-    }
-
-    renderTable();
-    recalculateTotals();
-    markAsSaved();
-    els.historyModal.classList.remove('open');
-  }
-
-  async function deleteBudgetFromHistory(index) {
-    const record = historyRecords[index];
-    if (!record) return;
-
-    const targetUrl = getActiveScriptUrl();
-    if (!targetUrl) {
-      showToast('Falta definir APPS_SCRIPT_URL en app.js.', 'error');
-      return;
-    }
-
-    const codigo = (record.meta && record.meta.codigoObra) || record.id;
-    renderHistoryLoading();
-
-    try {
-      const response = await fetch(targetUrl, {
-        method: 'POST',
-        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: JSON.stringify({ action: 'delete', id: codigo, codigoObra: codigo })
-      });
-
-      const data = await response.json();
-      if (!data || !data.ok) {
-        throw new Error((data && data.error) || 'No se pudo eliminar en Google Sheets');
-      }
-
-      await fetchBudgetsFromGoogleSheets({ silent: true });
-      renderHistoryModal();
-      showToast(`Registro ${codigo} eliminado de Google Sheets.`, 'success');
-    } catch (error) {
-      renderHistoryModal('No se pudo eliminar el registro en Google Sheets.');
-      showToast('Error al eliminar en Google Sheets.', 'error');
-    }
-  }
-
-  function loadSampleProject() {
-    els.codigoObra.value = 'OBR-2026-014';
-    els.plazoEjecucion.value = '60';
-    els.moneda.value = 'Bs.';
-    els.enteContratante.value = 'Alcaldía Bolivariana • Dirección de Ingeniería y Obras Públicas';
-    els.ubicacionObra.value = 'Av. Principal Los Puertos de Altagracia, Parroquia Altagracia';
-    els.objetoObra.value =
-      'Rehabilitación de carpeta asfáltica, bacheo mecanizado y demarcación vial en tramo urbano principal.';
-    els.empresaContratista.value = 'Constructora Vial del Zulia, C.A.';
-    els.rifContratista.value = 'J-40892314-5';
-    els.porcentajeIva.value = '16';
-    els.observaciones.value =
-      'Precios unitarios formulados según tabulador referencial vigente. Sujeto a inspección y medición en sitio.';
-
-    partidas = [
-      createPartidaObject({
-        codigo: 'E-311.110.110',
-        descripcion: 'Demolición de pavimentos de concreto asfáltico con equipo liviano (compresor), incluye bote hasta 5 km.',
-        tipo: 'Ejecución',
-        unidad: 'm³',
-        cantidad: 85.5,
-        veces_periodo: 1,
-        precio: 1450.0,
-        estado: 'Pendiente',
-        observacion: 'Requiere permiso de intervención vial.'
-      }),
-      createPartidaObject({
-        codigo: 'C-121.300.101',
-        descripcion: 'Suministro, transporte y colocación de mezcla asfáltica en caliente tipo IV para bacheo mecanizado.',
-        tipo: 'Suministro',
-        unidad: 'ton',
-        cantidad: 210.0,
-        veces_periodo: 2,
-        precio: 4850.0,
-        estado: 'En ejecución',
-        observacion: 'Control de temperatura en planta y sitio.'
-      }),
-      createPartidaObject({
-        codigo: 'C-120.100.050',
-        descripcion: 'Riego de adherencia con emulsión asfáltica catiónica de rotura rápida (RC-250).',
-        tipo: 'Ejecución',
-        unidad: 'm²',
-        cantidad: 1850.0,
-        veces_periodo: 1,
-        precio: 95.5,
-        estado: 'Pendiente',
-        observacion: ''
-      }),
-      createPartidaObject({
-        codigo: 'C-200.410.012',
-        descripcion: 'Demarcación vial continua y discontinua con pintura de tráfico acrílica reflectorizada (ancho 12 cm).',
-        tipo: 'Servicio',
-        unidad: 'ml',
-        cantidad: 1240.0,
-        veces_periodo: 1,
-        precio: 140.0,
-        estado: 'Pendiente',
-        observacion: 'Aplicar al finalizar el bacheo.'
-      })
-    ];
-
-    renderTable();
-    recalculateTotals();
-    markAsDraft();
-    showToast('Obra de ejemplo cargada para pruebas.', 'success');
-  }
-
-  function exportToCsv() {
-    const headers = [
-      'Item',
-      'Codigo_COVENIN',
-      'Descripcion',
-      'Tipo',
-      'Unidad',
-      'Cantidad',
-      'veces_periodo',
-      'Precio_Unitario',
-      'Total_Parcial',
-      'estado',
-      'observacion'
-    ];
-    const rows = partidas.map((p, i) => {
-      const total = calculatePartidaTotal(p);
-      return [
-        i + 1,
-        `"${(p.codigo || '').replace(/"/g, '""')}"`,
-        `"${(p.descripcion || '').replace(/"/g, '""')}"`,
-        `"${(p.tipo || '').replace(/"/g, '""')}"`,
-        `"${p.unidad}"`,
-        Number(p.cantidad) || 0,
-        Number(p.veces_periodo) || 0,
-        Number(p.precio) || 0,
-        total.toFixed(2),
-        `"${(p.estado || '').replace(/"/g, '""')}"`,
-        `"${(p.observacion || '').replace(/"/g, '""')}"`
-      ].join(';');
-    });
-
-    const csvContent = '\uFEFF' + [headers.join(';'), ...rows].join('\n');
-    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    const filename = `${els.codigoObra.value.trim() || 'Presupuesto_SIGAC'}.csv`;
-
-    link.href = url;
-    link.setAttribute('download', filename);
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    URL.revokeObjectURL(url);
-    showToast(`Archivo ${filename} descargado.`);
-  }
-
-  function handleCsvImport(e) {
-    const file = e.target.files[0];
-    if (!file) return;
-
-    const reader = new FileReader();
-    reader.onload = (event) => {
-      const text = event.target.result;
-      const lines = text.split(/\r?\n/).filter((l) => l.trim() !== '');
-      if (lines.length < 2) {
-        showToast('El archivo CSV no contiene filas de datos válidas.', 'error');
-        return;
-      }
-
-      const separator = lines[0].includes(';') ? ';' : ',';
-      const rawHeaders = lines[0].split(separator).map((h) => h.replace(/^"|"$/g, '').trim().toLowerCase());
-      const hasNamedHeaders = rawHeaders.some((h) =>
-        ['codigo', 'codigo_covenin', 'descripcion', 'tipo', 'unidad', 'cantidad', 'veces_periodo', 'precio', 'precio_unitario', 'estado', 'observacion', 'observación'].includes(h)
-      );
-
-      const imported = [];
-
-      for (let i = 1; i < lines.length; i++) {
-        const cols = lines[i].split(separator).map((c) => c.replace(/^"|"$/g, '').trim());
-        let itemData = {};
-
-        if (hasNamedHeaders) {
-          rawHeaders.forEach((h, idx) => {
-            if (h === 'codigo' || h === 'codigo_covenin') itemData.codigo = cols[idx];
-            else if (h === 'descripcion') itemData.descripcion = cols[idx];
-            else if (h === 'tipo') itemData.tipo = cols[idx];
-            else if (h === 'unidad') itemData.unidad = cols[idx];
-            else if (h === 'cantidad') itemData.cantidad = cols[idx];
-            else if (h === 'veces_periodo' || h === 'vecesperiodo') itemData.veces_periodo = cols[idx];
-            else if (h === 'precio' || h === 'precio_unitario') itemData.precio = cols[idx];
-            else if (h === 'estado') itemData.estado = cols[idx];
-            else if (h === 'observacion' || h === 'observación') itemData.observacion = cols[idx];
-          });
-        } else {
-          const offset = cols.length >= 6 ? 1 : 0;
-          itemData = {
-            codigo: cols[offset] || '',
-            descripcion: cols[offset + 1] || '',
-            unidad: UNIDADES_COVENIN.includes(cols[offset + 2]) ? cols[offset + 2] : 'und',
-            cantidad: parseNumericValue(cols[offset + 3], 0),
-            precio: parseNumericValue(cols[offset + 4], 0)
-          };
-        }
-
-        if (itemData.codigo || itemData.descripcion) {
-          imported.push(createPartidaObject(itemData));
-        }
-      }
-
-      if (imported.length > 0) {
-        partidas = imported;
-        renderTable();
-        recalculateTotals();
-        markAsDraft();
-        showToast(`${imported.length} partidas importadas desde CSV.`, 'success');
-      } else {
-        showToast('No se pudieron interpretar partidas válidas en el CSV.', 'error');
-      }
-      els.csvFileInput.value = '';
-    };
-    reader.readAsText(file, 'UTF-8');
-  }
-
-  function clearAllForm() {
-    document.getElementById('project-meta-form').reset();
-    els.observaciones.value = '';
-    els.porcentajeIva.value = '16';
-    setTodayDates();
-    partidas = [createPartidaObject()];
-    renderTable();
-    recalculateTotals();
-    markAsDraft();
-    showToast('Formulario reiniciado.');
-  }
-
-  function bindEvents() {
-    document.getElementById('btn-add-row').addEventListener('click', () => addEmptyRow());
-    document.getElementById('btn-add-row-bottom').addEventListener('click', () => addEmptyRow());
-    document.getElementById('btn-load-sample').addEventListener('click', loadSampleProject);
-    document.getElementById('btn-export-csv').addEventListener('click', exportToCsv);
-    document.getElementById('btn-import-csv').addEventListener('click', () => els.csvFileInput.click());
-    els.csvFileInput.addEventListener('change', handleCsvImport);
-    document.getElementById('btn-print').addEventListener('click', () => window.print());
-    document.getElementById('btn-clear-form').addEventListener('click', clearAllForm);
-    els.btnSaveBudget.addEventListener('click', saveBudgetToStorage);
-
-    els.rifContratista.addEventListener('input', handleRifMask);
-    els.moneda.addEventListener('change', () => {
-      renderTable();
-      recalculateTotals();
-    });
-    els.porcentajeIva.addEventListener('input', recalculateTotals);
-    els.searchPartidas.addEventListener('input', renderTable);
-
-    els.tbody.addEventListener('input', (e) => {
-      const target = e.target;
-      const index = Number(target.dataset.index);
-      const field = target.dataset.field;
-      if (Number.isNaN(index) || !field || !partidas[index]) return;
-
-      partidas[index][field] = target.value;
-      recalculateTotals();
-      markAsDraft();
-    });
-
-    els.tbody.addEventListener('change', (e) => {
-      const target = e.target;
-      const index = Number(target.dataset.index);
-      const field = target.dataset.field;
-      if (Number.isNaN(index) || !field || !partidas[index]) return;
-
-      partidas[index][field] = target.value;
-      recalculateTotals();
-    });
-
-    els.tbody.addEventListener('click', (e) => {
-      const btn = e.target.closest('button[data-action]');
-      if (!btn) return;
-      const index = Number(btn.dataset.index);
-      const action = btn.dataset.action;
-
-      if (action === 'duplicate') duplicateRow(index);
-      if (action === 'delete') removeRow(index);
-    });
-
-    document.getElementById('btn-open-history').addEventListener('click', async () => {
-      els.historyModal.classList.add('open');
-      renderHistoryLoading();
-      await fetchBudgetsFromGoogleSheets({ silent: false });
-      renderHistoryModal();
-    });
-
-    document.getElementById('btn-close-history').addEventListener('click', () => {
-      els.historyModal.classList.remove('open');
-    });
-
-    els.historyModal.addEventListener('click', (e) => {
-      if (e.target === els.historyModal) {
-        els.historyModal.classList.remove('open');
-      }
-    });
-
-    els.historyListContainer.addEventListener('click', async (e) => {
-      const loadBtn = e.target.closest('[data-history-load]');
-      const delBtn = e.target.closest('[data-history-delete]');
-      if (loadBtn) loadBudgetFromHistory(Number(loadBtn.dataset.historyLoad));
-      if (delBtn) await deleteBudgetFromHistory(Number(delBtn.dataset.historyDelete));
-    });
-  }
-
-  init();
-})();
+}
