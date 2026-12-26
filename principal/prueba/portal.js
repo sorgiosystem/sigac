@@ -17,6 +17,7 @@ const ENLACES_MODULOS = Object.freeze({
 });
 
 let registrosContratos = [];
+let totalTicketsGlobal = 0;
 
 /* ---------------- Sesión (solo sessionStorage) ---------------- */
 
@@ -183,31 +184,24 @@ function escaparHtml(valor) {
     .replace(/"/g, "&quot;");
 }
 
-function actualizarResumenActividadOperativa(ticketsRows) {
+function actualizarResumenActividadOperativa(ticketsRows = []) {
   const tickets = Array.isArray(ticketsRows) ? ticketsRows : [];
-  const totalTickets = tickets.length;
+  totalTicketsGlobal = tickets.length;
 
   const elTotal = document.getElementById("kpi-tickets-asociados");
   const elSub = document.getElementById("kpi-actividad-sub");
   const elDetalle = document.getElementById("kpi-actividad-detalle");
 
-  if (elTotal) elTotal.textContent = totalTickets;
+  if (elTotal) elTotal.textContent = totalTicketsGlobal.toLocaleString("es-VE");
   if (elSub) elSub.textContent = "";
   if (elDetalle) elDetalle.textContent = "";
 }
-  if (elTotal) elTotal.textContent = totalRegistros.toLocaleString("es-VE");
-  if (elSub) {
-    elSub.textContent = `${tickets.length} tickets · ${reportes.length} reportes`;
-  }
-  if (elDetalle) {
-    elDetalle.textContent = `${totalHoras.toLocaleString("es-VE")} h · ${totalViajes.toLocaleString("es-VE")} viajes`;
-  }
 
 async function cargarContratosDesdeSheet() {
   if (!APPS_SCRIPT_URL.trim()) {
     registrosContratos = [];
     establecerEstadoSheet("Configura APPS_SCRIPT_URL");
-    actualizarResumenActividadOperativa([], []);
+    actualizarResumenActividadOperativa([]);
     poblarFiltroEmpresas();
     renderizarPortal();
     return;
@@ -235,7 +229,7 @@ async function cargarContratosDesdeSheet() {
         ? repRes.value.tickets
         : [];
 
-    actualizarResumenActividadOperativa(ticketsRows, reportesRows);
+    actualizarResumenActividadOperativa(ticketsRows);
 
     if (presRes.status === "rejected") {
       throw new Error(presRes.reason?.message || "Error al leer presupuestos");
@@ -262,7 +256,8 @@ async function cargarContratosDesdeSheet() {
 
 function formatearMonto(valor, moneda = "USD") {
   const num = Number(valor) || 0;
-  if (moneda === "Bs." || moneda === "VES" || moneda === "Bs") {
+  const mon = String(moneda || "USD").trim().toUpperCase();
+  if (mon === "BS." || mon === "VES" || mon === "BS") {
     return `Bs. ${num.toLocaleString("es-VE", { maximumFractionDigits: 2 })}`;
   }
   return new Intl.NumberFormat("es-VE", {
@@ -270,6 +265,26 @@ function formatearMonto(valor, moneda = "USD") {
     currency: "USD",
     maximumFractionDigits: 0
   }).format(num);
+}
+
+function formatearMontoConsolidado(registros) {
+  if (!registros.length) return formatearMonto(0, "USD");
+
+  const porMoneda = new Map();
+  registros.forEach((r) => {
+    const mon = String(r.moneda || "USD").trim().toUpperCase();
+    const clave = mon === "BS." || mon === "VES" || mon === "BS" ? "VES" : "USD";
+    porMoneda.set(clave, (porMoneda.get(clave) || 0) + (Number(r.montoContratado) || 0));
+  });
+
+  if (porMoneda.size === 1) {
+    const [mon, total] = Array.from(porMoneda.entries())[0];
+    return formatearMonto(total, mon);
+  }
+
+  return Array.from(porMoneda.entries())
+    .map(([mon, total]) => formatearMonto(total, mon))
+    .join(" / ");
 }
 
 function obtenerRegistrosFiltrados() {
@@ -318,15 +333,23 @@ function renderizarPortal() {
 
   const activos = filtrados.filter((r) => r.estado.toLowerCase() === "activo");
   const empresasUnicas = new Set(filtrados.map((r) => r.empresa).filter(Boolean));
-  const montoTotal = filtrados.reduce((acc, r) => acc + r.montoContratado, 0);
+  const ticketsFiltrados = filtrados.reduce((acc, r) => acc + (Number(r.ticketsCount) || 0), 0);
 
   const elActivos = document.getElementById("kpi-contratos-activos");
   const elEmpresas = document.getElementById("kpi-empresas-contratantes");
   const elMonto = document.getElementById("kpi-monto-contratado");
+  const elTickets = document.getElementById("kpi-tickets-asociados");
 
   if (elActivos) elActivos.textContent = String(activos.length);
   if (elEmpresas) elEmpresas.textContent = String(empresasUnicas.size);
-  if (elMonto) elMonto.textContent = formatearMonto(montoTotal, filtrados[0]?.moneda);
+  if (elMonto) elMonto.textContent = formatearMontoConsolidado(filtrados);
+  if (elTickets) {
+    const hayFiltroActivo =
+      (document.getElementById("filtro-empresa")?.value || "TODAS") !== "TODAS" ||
+      Boolean(document.getElementById("filtro-buscar")?.value.trim());
+    const valorTickets = hayFiltroActivo ? ticketsFiltrados : totalTicketsGlobal;
+    elTickets.textContent = valorTickets.toLocaleString("es-VE");
+  }
 
   const tbody = document.getElementById("contratos-tbody");
   if (!tbody) return;
