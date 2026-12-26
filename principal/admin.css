@@ -55,7 +55,6 @@ body {
 }
 
 .user-role-badge {
-  background-color: var(--ivss-blue);
   color: #ffffff;
   border: 1px solid rgba(255, 255, 255, 0.25);
   padding: 2px 9px;
