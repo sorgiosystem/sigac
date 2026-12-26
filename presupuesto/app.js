@@ -1,82 +1,87 @@
 (() => {
   'use strict';
-const SESSION_KEY = "usuario_sesion";
-const URL_LOGIN = "https://sorgiosystem.github.io/sigac/inicio";
-let registrosContratos = [];
-let totalTicketsGlobal = 0;
-/* ---------------- Sesión (solo sessionStorage) ---------------- */
-function leerSessionStorage() {
-  try {
-    const raw = sessionStorage.getItem(SESSION_KEY);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw);
-    if (!parsed || typeof parsed !== "object") return null;
-    return {
-      nombre: String(parsed.nombre || "Usuario").trim(),
-      rol: String(parsed.rol || "usuario").trim()
-    };
-  } catch (_) {
-    return null;
-  }
-}
-function guardarSessionStorage(usuario) {
-  try {
-    sessionStorage.setItem(SESSION_KEY, JSON.stringify(usuario));
-  } catch (_) {}
-}
-function limpiarQueryUrl() {
-  if (!window.history || typeof window.history.replaceState !== "function") return;
-  const cleanUrl = `${window.location.pathname}${window.location.hash}`;
-  window.history.replaceState({}, document.title, cleanUrl);
-}
-function obtenerUsuarioSesion() {
-  const params = new URLSearchParams(window.location.search);
-  const nombreUrl = params.get("nombre");
-  const rolUrl = params.get("rol");
-  if (nombreUrl !== null || rolUrl !== null) {
-    const datosUrl = {
-      nombre: String(nombreUrl || "Usuario").trim() || "Usuario",
-      rol: String(rolUrl || "usuario").trim() || "usuario"
-    };
-    guardarSessionStorage(datosUrl);
-    limpiarQueryUrl();
-    return datosUrl;
+  const SESSION_KEY = "usuario_sesion";
+  const URL_LOGIN = "https://sorgiosystem.github.io/sigac/inicio";
+  let registrosContratos = [];
+  let totalTicketsGlobal = 0;
+
+  /* ---------------- Sesión (solo sessionStorage) ---------------- */
+  function leerSessionStorage() {
+    try {
+      const raw = sessionStorage.getItem(SESSION_KEY);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      if (!parsed || typeof parsed !== "object") return null;
+      return {
+        nombre: String(parsed.nombre || "Usuario").trim(),
+        rol: String(parsed.rol || "usuario").trim()
+      };
+    } catch (_) {
+      return null;
+    }
   }
 
-  return leerSessionStorage();
-}
-
-function renderizarTopbar() {
-  const usuario = obtenerUsuarioSesion();
-  const elNombre = document.getElementById("topbar-nombre");
-  const elRol = document.getElementById("topbar-rol");
-  const btnAccion = document.getElementById("btn-topbar-action");
-
-  if (!elNombre || !elRol || !btnAccion) return;
-
-  if (!usuario) {
-    elRol.textContent = "SIN SESIÓN";
-    elNombre.textContent = "Usuario no identificado";
-    btnAccion.textContent = "Iniciar Sesión";
-    return;
+  function guardarSessionStorage(usuario) {
+    try {
+      sessionStorage.setItem(SESSION_KEY, JSON.stringify(usuario));
+    } catch (_) {}
   }
 
-  elRol.textContent = usuario.rol.toUpperCase();
-  elNombre.textContent = usuario.nombre;
-  btnAccion.textContent = "Cerrar Sesión";
-}
-
-function cerrarSesionPortal() {
-  try {
-    sessionStorage.removeItem(SESSION_KEY);
-  } catch (_) {}
-
-  if (URL_LOGIN) {
-    window.location.assign(URL_LOGIN);
-  } else {
-    renderizarTopbar();
+  function limpiarQueryUrl() {
+    if (!window.history || typeof window.history.replaceState !== "function") return;
+    const cleanUrl = `${window.location.pathname}${window.location.hash}`;
+    window.history.replaceState({}, document.title, cleanUrl);
   }
-}
+
+  function obtenerUsuarioSesion() {
+    const params = new URLSearchParams(window.location.search);
+    const nombreUrl = params.get("nombre");
+    const rolUrl = params.get("rol");
+    if (nombreUrl !== null || rolUrl !== null) {
+      const datosUrl = {
+        nombre: String(nombreUrl || "Usuario").trim() || "Usuario",
+        rol: String(rolUrl || "usuario").trim() || "usuario"
+      };
+      guardarSessionStorage(datosUrl);
+      limpiarQueryUrl();
+      return datosUrl;
+    }
+
+    return leerSessionStorage();
+  }
+
+  function renderizarTopbar() {
+    const usuario = obtenerUsuarioSesion();
+    const elNombre = document.getElementById("topbar-nombre");
+    const elRol = document.getElementById("topbar-rol");
+    const btnAccion = document.getElementById("btn-topbar-action");
+
+    if (!elNombre || !elRol || !btnAccion) return;
+
+    if (!usuario) {
+      elRol.textContent = "SIN SESIÓN";
+      elNombre.textContent = "Usuario no identificado";
+      btnAccion.textContent = "Iniciar Sesión";
+      return;
+    }
+
+    elRol.textContent = usuario.rol.toUpperCase();
+    elNombre.textContent = usuario.nombre;
+    btnAccion.textContent = "Cerrar Sesión";
+  }
+
+  function cerrarSesionPortal() {
+    try {
+      sessionStorage.removeItem(SESSION_KEY);
+    } catch (_) {}
+
+    if (URL_LOGIN) {
+      window.location.assign(URL_LOGIN);
+    } else {
+      renderizarTopbar();
+    }
+  }
+
   // URL de implementación Web App (/exec) de Google Apps Script
   const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbxvfGRNe7R-TrOo-l5AXgFZJXc28n3WQHhMv0B6UlLdp83p4nUyTzSfqCgRItWTjQDG9Q/exec';
   const UNIDADES_COVENIN = ['m²', 'm³', 'ml', 'Litro', 'kgf', 'ton', 'und', 'pza', 'pto', 'Global', 'Día', 'Mes', 'hr', 'Persona', 'Cama', 'Equipo', 'Par'];
@@ -187,6 +192,7 @@ function cerrarSesionPortal() {
 
   // Inicialización
   function init() {
+    renderizarTopbar();
     setTodayDates();
     bindEvents();
     addEmptyRow();
@@ -1012,6 +1018,18 @@ function cerrarSesionPortal() {
   }
 
   function bindEvents() {
+    const btnTopbarAction = document.getElementById('btn-topbar-action');
+    if (btnTopbarAction) {
+      btnTopbarAction.addEventListener('click', () => {
+        const usuario = leerSessionStorage();
+        if (!usuario && URL_LOGIN) {
+          window.location.assign(URL_LOGIN);
+          return;
+        }
+        cerrarSesionPortal();
+      });
+    }
+
     if (els.sidebarToggle && els.sidebar) {
       els.sidebarToggle.addEventListener('click', () => {
         const isOpen = els.sidebar.classList.toggle('is-open');
