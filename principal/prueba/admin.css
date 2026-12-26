@@ -290,6 +290,10 @@ body {
   gap: 6px;
 }
 
+.kpi-card--clickable {
+  cursor: pointer;
+}
+
 .kpi-blue { border-top-color: #0369a1; }
 .kpi-slate { border-top-color: #243b53; }
 .kpi-teal { border-top-color: #0f766e; }
@@ -314,6 +318,13 @@ body {
   color: var(--text-muted);
 }
 
+.kpi-meta {
+  display: block;
+  margin-top: 2px;
+  font-size: 0.76rem;
+  color: var(--text-muted);
+}
+
 /* Tarjeta de tabla y filtros */
 .panel-card {
   background-color: #ffffff;
@@ -321,6 +332,48 @@ body {
   border-radius: 5px;
   padding: 18px;
   box-shadow: 0 4px 12px rgba(11, 59, 96, 0.07);
+}
+
+.activity-drawer {
+  margin-bottom: 20px;
+}
+
+.activity-drawer-header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.activity-summary {
+  font-size: 0.84rem;
+  color: var(--text-muted);
+  margin-top: 2px;
+}
+
+.activity-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.activity-tab {
+  padding: 7px 13px;
+  border: 1px solid var(--border-color);
+  border-radius: 4px;
+  background-color: #f8fafc;
+  color: var(--ivss-navy);
+  font-size: 0.82rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.activity-tab.active {
+  background-color: var(--ivss-navy);
+  border-color: var(--ivss-navy);
+  color: #ffffff;
 }
 
 .filters-bar {
