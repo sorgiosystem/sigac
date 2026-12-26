@@ -202,7 +202,6 @@ function actualizarResumenActividadOperativa(ticketsRows) {
   if (elDetalle) {
     elDetalle.textContent = `${totalHoras.toLocaleString("es-VE")} h · ${totalViajes.toLocaleString("es-VE")} viajes`;
   }
-}
 
 async function cargarContratosDesdeSheet() {
   if (!APPS_SCRIPT_URL.trim()) {
