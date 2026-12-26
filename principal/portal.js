@@ -368,7 +368,7 @@ function renderizarPortal() {
         <td>${escaparHtml(r.empresa)}</td>
         <td>${escaparHtml(r.estado)}</td>
         <td>${formatearMonto(r.montoContratado, r.moneda)}</td>
-        <td>${r.ticketsCount} tickets / ${r.horasReportadas} h</td>
+        <td>${escaparHtml(r.estado)}</td>
       </tr>
     `
     )
