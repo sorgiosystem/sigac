@@ -18,12 +18,6 @@ const ENLACES_MODULOS = Object.freeze({
 
 let registrosContratos = [];
 
-const estadoActividadOperativa = {
-  tab: "tickets",
-  tickets: [],
-  reportes: []
-};
-
 /* ---------------- Sesión (solo sessionStorage) ---------------- */
 
 function leerSessionStorage() {
@@ -181,7 +175,7 @@ function establecerEstadoSheet(texto, esError = false) {
   el.style.color = esError ? "#fca5a5" : "#ffffff";
 }
 
-function escaparHtmlActividad(valor) {
+function escaparHtml(valor) {
   return String(valor ?? "")
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
@@ -189,122 +183,30 @@ function escaparHtmlActividad(valor) {
     .replace(/"/g, "&quot;");
 }
 
-function renderizarTablaActividadOperativa() {
-  const thead = document.getElementById("actividad-thead");
-  const tbody = document.getElementById("actividad-tbody");
-  const tabTickets = document.getElementById("tab-tickets");
-  const tabReportes = document.getElementById("tab-reportes");
-  if (!thead || !tbody) return;
-
-  const esTickets = estadoActividadOperativa.tab === "tickets";
-  if (tabTickets) tabTickets.classList.toggle("active", esTickets);
-  if (tabReportes) tabReportes.classList.toggle("active", !esTickets);
-
-  if (esTickets) {
-    thead.innerHTML = `
-      <tr>
-        <th>N° Control</th>
-        <th>Fecha</th>
-        <th>Contrato / ODS</th>
-        <th>Contratante</th>
-        <th>Horas / Viajes</th>
-        <th>Equipo / Fluidos</th>
-      </tr>
-    `;
-
-    const lista = estadoActividadOperativa.tickets;
-    if (!lista.length) {
-      tbody.innerHTML = '<tr><td colspan="6">No hay tickets registrados en la hoja Tickets.</td></tr>';
-      return;
-    }
-
-    tbody.innerHTML = lista.map((t) => {
-      const fluidos = Array.isArray(t.fluidos) ? t.fluidos.join(", ") : (t.fluidos || "");
-      const detalle = [t.codigoEquipo, t.placaVacuum, fluidos].filter(Boolean).join(" · ");
-      return `
-        <tr>
-          <td><strong>${escaparHtmlActividad(t.numeroControl || t.id || "-")}</strong></td>
-          <td>${escaparHtmlActividad(t.fecha || "-")}</td>
-          <td>${escaparHtmlActividad(t.contrato || "-")} / ${escaparHtmlActividad(t.ods || "-")}</td>
-          <td>${escaparHtmlActividad(t.contratante || "-")}</td>
-          <td>${escaparHtmlActividad(Number(t.totalHoras) || 0)} h · ${escaparHtmlActividad(Number(t.cantViajes) || 0)} viajes</td>
-          <td>${escaparHtmlActividad(detalle || "-")}</td>
-        </tr>
-      `;
-    }).join("");
-  } else {
-    thead.innerHTML = `
-      <tr>
-        <th>N° Control</th>
-        <th>Fecha</th>
-        <th>Contrato / ODS</th>
-        <th>Empresa</th>
-        <th>Horas / Viajes</th>
-        <th>SIAHO / Novedad</th>
-      </tr>
-    `;
-
-    const lista = estadoActividadOperativa.reportes;
-    if (!lista.length) {
-      tbody.innerHTML = '<tr><td colspan="6">No hay reportes registrados en la hoja Reportes.</td></tr>';
-      return;
-    }
-
-    tbody.innerHTML = lista.map((r) => {
-      const fecha = r.fechaInicio || r.timestamp || "-";
-      const detalle = [
-        r.charlaSiaho ? `SIAHO: ${r.charlaSiaho}` : "",
-        r.incidenteSiaho ? `Inc: ${r.incidenteSiaho}` : "",
-        r.novedadParada || ""
-      ].filter(Boolean).join(" · ");
-      return `
-        <tr>
-          <td><strong>${escaparHtmlActividad(r.numeroControl || "-")}</strong></td>
-          <td>${escaparHtmlActividad(fecha)}</td>
-          <td>${escaparHtmlActividad(r.numeroContrato || "-")} / ${escaparHtmlActividad(r.numeroODS || "-")}</td>
-          <td>${escaparHtmlActividad(r.empresaContratante || "-")}</td>
-          <td>${escaparHtmlActividad(Number(r.totalHoras) || 0)} h · ${escaparHtmlActividad(Number(r.numViajes) || 0)} viajes</td>
-          <td>${escaparHtmlActividad(detalle || "-")}</td>
-        </tr>
-      `;
-    }).join("");
-  }
-}
-
 function actualizarResumenActividadOperativa(ticketsRows, reportesRows) {
-  estadoActividadOperativa.tickets = Array.isArray(ticketsRows) ? ticketsRows : [];
-  estadoActividadOperativa.reportes = Array.isArray(reportesRows) ? reportesRows : [];
+  const tickets = Array.isArray(ticketsRows) ? ticketsRows : [];
+  const reportes = Array.isArray(reportesRows) ? reportesRows : [];
 
-  const horasTickets = estadoActividadOperativa.tickets.reduce((s, t) => s + (Number(t.totalHoras) || 0), 0);
-  const horasReportes = estadoActividadOperativa.reportes.reduce((s, r) => s + (Number(r.totalHoras) || 0), 0);
-  const viajesTickets = estadoActividadOperativa.tickets.reduce((s, t) => s + (Number(t.cantViajes) || 0), 0);
-  const viajesReportes = estadoActividadOperativa.reportes.reduce((s, r) => s + (Number(r.numViajes) || 0), 0);
+  const horasTickets = tickets.reduce((s, t) => s + (Number(t.totalHoras) || 0), 0);
+  const horasReportes = reportes.reduce((s, r) => s + (Number(r.totalHoras) || 0), 0);
+  const viajesTickets = tickets.reduce((s, t) => s + (Number(t.cantViajes) || 0), 0);
+  const viajesReportes = reportes.reduce((s, r) => s + (Number(r.numViajes) || 0), 0);
 
-  const totalRegistros = estadoActividadOperativa.tickets.length + estadoActividadOperativa.reportes.length;
+  const totalRegistros = tickets.length + reportes.length;
   const totalHoras = horasTickets + horasReportes;
   const totalViajes = viajesTickets + viajesReportes;
 
   const elTotal = document.getElementById("kpi-tickets-asociados");
   const elSub = document.getElementById("kpi-actividad-sub");
   const elDetalle = document.getElementById("kpi-actividad-detalle");
-  const elCountTickets = document.getElementById("count-tickets");
-  const elCountReportes = document.getElementById("count-reportes");
-  const elResumen = document.getElementById("actividad-resumen-texto");
 
   if (elTotal) elTotal.textContent = totalRegistros.toLocaleString("es-VE");
   if (elSub) {
-    elSub.textContent = `${estadoActividadOperativa.tickets.length} tickets · ${estadoActividadOperativa.reportes.length} reportes`;
+    elSub.textContent = `${tickets.length} tickets · ${reportes.length} reportes`;
   }
   if (elDetalle) {
     elDetalle.textContent = `${totalHoras.toLocaleString("es-VE")} h · ${totalViajes.toLocaleString("es-VE")} viajes`;
   }
-  if (elCountTickets) elCountTickets.textContent = String(estadoActividadOperativa.tickets.length);
-  if (elCountReportes) elCountReportes.textContent = String(estadoActividadOperativa.reportes.length);
-  if (elResumen) {
-    elResumen.textContent = `Total acumulado: ${totalHoras.toLocaleString("es-VE")} horas y ${totalViajes.toLocaleString("es-VE")} viajes entre Tickets y Reportes.`;
-  }
-
-  renderizarTablaActividadOperativa();
 }
 
 async function cargarContratosDesdeSheet() {
@@ -445,9 +347,9 @@ function renderizarPortal() {
     .map(
       (r) => `
       <tr>
-        <td>${escaparHtmlActividad(r.codigo)}</td>
-        <td>${escaparHtmlActividad(r.empresa)}</td>
-        <td>${escaparHtmlActividad(r.estado)}</td>
+        <td>${escaparHtml(r.codigo)}</td>
+        <td>${escaparHtml(r.empresa)}</td>
+        <td>${escaparHtml(r.estado)}</td>
         <td>${formatearMonto(r.montoContratado, r.moneda)}</td>
         <td>${r.ticketsCount} tickets / ${r.horasReportadas} h</td>
       </tr>
@@ -503,31 +405,6 @@ function inicializarEventos() {
 
   const inputBuscar = document.getElementById("filtro-buscar");
   if (inputBuscar) inputBuscar.addEventListener("input", renderizarPortal);
-
-  const cardActividad = document.getElementById("kpi-actividad-card");
-  const panelActividad = document.getElementById("actividad-operativa-panel");
-  if (cardActividad) cardActividad.classList.add("kpi-card--clickable");
-  if (cardActividad && panelActividad) {
-    cardActividad.addEventListener("click", () => {
-      panelActividad.scrollIntoView({ behavior: "smooth" });
-    });
-  }
-
-  const tabTickets = document.getElementById("tab-tickets");
-  if (tabTickets) {
-    tabTickets.addEventListener("click", () => {
-      estadoActividadOperativa.tab = "tickets";
-      renderizarTablaActividadOperativa();
-    });
-  }
-
-  const tabReportes = document.getElementById("tab-reportes");
-  if (tabReportes) {
-    tabReportes.addEventListener("click", () => {
-      estadoActividadOperativa.tab = "reportes";
-      renderizarTablaActividadOperativa();
-    });
-  }
 }
 
 document.addEventListener("DOMContentLoaded", () => {
