@@ -20,7 +20,7 @@ const ENLACES_MODULOS = Object.freeze({
       "Aquí puedes conectar el enlace directo al expediente de contratos, control de valuaciones, fianzas y vencimientos.",
     url: "https://sorgiosystem.github.io/sigac/reporte/index.html"
   }
-});[cite: 1]
+});
 
 function leerSessionStorage() {
   try {
