@@ -183,23 +183,18 @@ function escaparHtml(valor) {
     .replace(/"/g, "&quot;");
 }
 
-function actualizarResumenActividadOperativa(ticketsRows, reportesRows) {
+function actualizarResumenActividadOperativa(ticketsRows) {
   const tickets = Array.isArray(ticketsRows) ? ticketsRows : [];
-  const reportes = Array.isArray(reportesRows) ? reportesRows : [];
-
-  const horasTickets = tickets.reduce((s, t) => s + (Number(t.totalHoras) || 0), 0);
-  const horasReportes = reportes.reduce((s, r) => s + (Number(r.totalHoras) || 0), 0);
-  const viajesTickets = tickets.reduce((s, t) => s + (Number(t.cantViajes) || 0), 0);
-  const viajesReportes = reportes.reduce((s, r) => s + (Number(r.numViajes) || 0), 0);
-
-  const totalRegistros = tickets.length + reportes.length;
-  const totalHoras = horasTickets + horasReportes;
-  const totalViajes = viajesTickets + viajesReportes;
+  const totalTickets = tickets.length;
 
   const elTotal = document.getElementById("kpi-tickets-asociados");
   const elSub = document.getElementById("kpi-actividad-sub");
   const elDetalle = document.getElementById("kpi-actividad-detalle");
 
+  if (elTotal) elTotal.textContent = totalTickets;
+  if (elSub) elSub.textContent = "";
+  if (elDetalle) elDetalle.textContent = "";
+}
   if (elTotal) elTotal.textContent = totalRegistros.toLocaleString("es-VE");
   if (elSub) {
     elSub.textContent = `${tickets.length} tickets · ${reportes.length} reportes`;
