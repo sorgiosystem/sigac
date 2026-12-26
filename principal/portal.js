@@ -445,7 +445,7 @@ function renderizarPortal() {
         <td>${escaparHtml(r.empresa)}</td>
         <td>${escaparHtml(r.estado)}</td>
         <td>${formatearMonto(r.montoContratado, r.moneda)}</td>
-        <td>${formatearCeldaTickets(r)}</td>
+       
       </tr>
     `
     )
