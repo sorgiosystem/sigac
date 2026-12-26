@@ -98,9 +98,22 @@ function cerrarSesionPortal() {
   }
 }
 
+function marcarModuloActivo(clave) {
+  document.querySelectorAll(".sidebar-link[data-module]").forEach((btn) => {
+    btn.classList.toggle("active", btn.dataset.module === clave);
+  });
+}
+
 function abrirModulo(clave) {
   const modulo = ENLACES_MODULOS[clave];
   if (!modulo) return;
+
+  marcarModuloActivo(clave);
+
+  const sidebar = document.getElementById("sidebar");
+  if (sidebar) {
+    sidebar.classList.remove("is-open");
+  }
 
   if (modulo.url && /^https:\/\//i.test(modulo.url.trim())) {
     window.location.assign(modulo.url.trim());
@@ -116,12 +129,23 @@ function abrirModulo(clave) {
 
 function cerrarDetalle() {
   document.getElementById("detail-panel").classList.remove("active");
+  marcarModuloActivo(null);
 }
 
 function inicializarEventos() {
-  document.querySelectorAll(".btn-module[data-module]").forEach((btn) => {
-    btn.addEventListener("click", () => abrirModulo(btn.dataset.module));
-  });
+  document
+    .querySelectorAll(".btn-module[data-module], .sidebar-link[data-module]")
+    .forEach((btn) => {
+      btn.addEventListener("click", () => abrirModulo(btn.dataset.module));
+    });
+
+  const btnToggleSidebar = document.getElementById("btn-sidebar-toggle");
+  const sidebar = document.getElementById("sidebar");
+  if (btnToggleSidebar && sidebar) {
+    btnToggleSidebar.addEventListener("click", () => {
+      sidebar.classList.toggle("is-open");
+    });
+  }
 
   document
     .getElementById("btn-topbar-action")
