@@ -104,19 +104,17 @@
   const btnRecargarHistorialSheet = document.getElementById('btnRecargarHistorialSheet');
   const btnNuevo = document.getElementById('btnNuevo');
   const btnGuardar = document.getElementById('btnGuardar');
-  const btnImportarTicket = document.getElementById('btnImportarTicket');
-  const inputImportarTicket = document.getElementById('inputImportarTicket');
   const toastContainer = document.getElementById('toastContainer');
 
   const CONTRACT_FIELD_IDS = ['ods', 'contrato', 'contratante'];
 
+  // Exclusivamente en memoria desde Google Sheets
   let historialCache = [];
   let editingRecordId = null;
   let editingRecordKey = null;
   let isSaving = false;
-  let isImporting = false;
   let isIncrementandoControl = false;
-  let origenUltimoHistorial = 'sheets';
+  let origenUltimoHistorial = 'sheets'; // 'sheets' | 'error'
   let errorUltimoHistorial = '';
   let cargaHistorialEnCurso = null;
 
@@ -143,7 +141,7 @@
     if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) return raw;
     const matchIso = raw.match(/^(\d{4}-\d{2}-\d{2})[T\s]/);
     if (matchIso) return matchIso[1];
-    const matchLatam = raw.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$/);
+    const matchLatam = raw.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
     if (matchLatam) {
       return `${matchLatam[3]}-${matchLatam[2].padStart(2, '0')}-${matchLatam[1].padStart(2, '0')}`;
     }
@@ -247,6 +245,10 @@
     return candidatos.find((item) => normalizarClaveControl(item.numeroControl) === ctrlKey) || null;
   }
 
+  function buscarDuplicadoEnLista(lista, numeroControl, contrato) {
+    return buscarRegistroExistenteEnLista(lista, { numeroControl, contrato });
+  }
+
   function setFechaHoy() {
     const hoy = new Date();
     const yyyy = hoy.getFullYear();
@@ -290,7 +292,7 @@
     toast.className = `toast ${tipo}`;
     toast.textContent = mensaje;
     toastContainer.appendChild(toast);
-    setTimeout(() => toast.remove(), 4200);
+    setTimeout(() => toast.remove(), 3600);
   }
 
   function syncFluidoOtroState() {
@@ -317,7 +319,10 @@
     }
     const inicio = parseMinutos(origenLlegadaInput.value) ?? parseMinutos(destinoLlegadaInput.value);
     const fin = parseMinutos(destinoSalidaInput.value) ?? parseMinutos(origenSalidaInput.value);
-    if (inicio === null || fin === null) return;
+    if (inicio === null || fin === null) {
+      totalHorasInput.value = '';
+      return;
+    }
     let diff = fin - inicio;
     if (diff < 0) diff += 24 * 60;
     totalHorasInput.value = `${(diff / 60).toFixed(2).replace(/\.00$/, '')} hrs`;
@@ -337,7 +342,7 @@
     try {
       return JSON.parse(limpio);
     } catch (_) {
-      throw new Error('Respuesta no JSON de Apps Script.');
+      throw new Error('Respuesta no JSON de Apps Script (revisa permisos o URL de despliegue).');
     }
   }
 
@@ -425,7 +430,9 @@
           return { siguiente: formatearSiguienteControl(ultimoDirecto), origen: 'Google Sheets' };
         }
       }
-    } catch (_) {}
+    } catch (err) {
+      console.warn('getUltimoControl falló:', err);
+    }
 
     const lista = historialCache.length > 0 ? historialCache : await cargarHistorialDesdeSheets();
     const ultimoEnHistorial = obtenerUltimoControlDesdeLista(lista, contratoLimpio);
@@ -630,6 +637,7 @@
     if (badgeHistorial) badgeHistorial.textContent = String(cantidad ?? historialCache.length);
   }
 
+  // --- Conexión EXCLUSIVA con Google Sheets (con modulo=tickets) ---
   async function cargarHistorialDesdeSheets(forzar = false) {
     if (cargaHistorialEnCurso && !forzar) return cargaHistorialEnCurso;
 
@@ -898,6 +906,7 @@
     const numeroControlActual = (numeroControlInput?.value || '').trim() || '001';
     const contratoActual = (contratoInput?.value || '').trim();
 
+    // Verifica contra Sheets antes de guardar para detectar duplicados o registros existentes
     let listaReferencia = historialCache;
     if (!editingRecordId || listaReferencia.length === 0) {
       try {
@@ -944,157 +953,6 @@
     }
   }
 
-  async function preprocesarImagenParaOCR(file) {
-    const bitmap = await createImageBitmap(file);
-    const maxLado = 1600;
-    const escala = Math.min(1.5, maxLado / Math.max(bitmap.width, bitmap.height));
-    const canvas = document.createElement('canvas');
-    canvas.width = Math.max(1, Math.round(bitmap.width * escala));
-    canvas.height = Math.max(1, Math.round(bitmap.height * escala));
-    const ctx = canvas.getContext('2d');
-
-    ctx.filter = 'grayscale(100%) contrast(125%)';
-    ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-    ctx.filter = 'none';
-    return canvas;
-  }
-
-  function extraerCampoRegex(texto, patrones) {
-    for (const regex of patrones) {
-      const match = texto.match(regex);
-      if (match && match[1]) {
-        return match[1].replace(/^[:|\s-]+/, '').trim();
-      }
-    }
-    return '';
-  }
-
-  function parsearTextoTicket(textoRaw) {
-    const texto = String(textoRaw || '').replace(/\r/g, '');
-    const tUpper = texto.toUpperCase();
-
-    const datos = {
-      numeroControl: extraerCampoRegex(texto, [
-        /N[°ºo.]?\s*(?:DE\s*)?CONTROL[\s:|#-]*N?[°ºo.]?\s*([A-Z0-9-]+)/i,
-        /\bCONTROL[\s:|#-]+([0-9]{2,6})\b/i
-      ]),
-      fecha: normalizarFechaInput(
-        extraerCampoRegex(texto, [
-          /FECHA[\s:|#-]*(\d{1,2}[/-]\d{1,2}[/-]\d{2,4}|\d{4}-\d{2}-\d{2})/i
-        ])
-      ),
-      ods: extraerCampoRegex(texto, [/ODS[\s:|#-]*([A-Z0-9/-]{4,})/i]),
-      contrato: extraerCampoRegex(texto, [/CONTRATO[\s:|#-]*([A-Z0-9/-]{4,})/i]),
-      contratante: extraerCampoRegex(texto, [/CONTRATANTE[\s:|#-]*([^\n|]+)/i]),
-      placaChuto: extraerCampoRegex(texto, [/PLACA\s*(?:DEL\s*)?CHUTO[\s:|#-]*([A-Z0-9-]{4,10})/i]),
-      numeroUnidad: extraerCampoRegex(texto, [/(?:N[°ºo.]?\s*(?:DE\s*)?UNIDAD|UNIDAD)[\s:|#-]*([A-Z0-9-]{1,6})/i]),
-      placaVacuum: extraerCampoRegex(texto, [/PLACA\s*VACUUM[\s:|#-]*([A-Z0-9-]{4,10})/i]),
-      codigoEquipo: extraerCampoRegex(texto, [/C[ÓO]DIGO[\s:|#-]*([A-Z0-9-]{2,12})/i]),
-      capacidadBbl: extraerCampoRegex(texto, [/CAPACIDAD[^\n\d]*(\d+(?:[.,]\d+)?)/i]).replace(',', '.'),
-      origenLocacion: extraerCampoRegex(texto, [/ORIGEN[^\n:|]*[:|]\s*([^\n|]+)/i]),
-      tanqueFosa: extraerCampoRegex(texto, [/TANQUE[^\n:|]*[:|]\s*([^\n|]+)/i]),
-      destinoDescarga: extraerCampoRegex(texto, [/DESTINO[^\n:|]*[:|]\s*([^\n|]+)/i]),
-      nivelInicial: extraerCampoRegex(texto, [/NIVEL\s*INICIAL[\s:|#-]*([^\n|]+)/i]),
-      nivelFinal: extraerCampoRegex(texto, [/NIVEL\s*FINAL[\s:|#-]*([^\n|]+)/i]),
-      totalHoras: extraerCampoRegex(texto, [/TOTAL\s*DE\s*HORAS[\s:|#-]*([0-9]+(?:[.,][0-9]+)?)/i]),
-      cantViajes: extraerCampoRegex(texto, [/VIAJES[\s:|#-]*([0-9]{1,3})/i]),
-      conductor: extraerCampoRegex(texto, [/CONDUCTOR[\s:|#-]*([A-Za-zÁÉÍÓÚÑáéíóúñ .]{3,40})/i]),
-      conductorCI: extraerCampoRegex(texto, [/CONDUCTOR[\s\S]{0,90}?C\.?\s*I\.?[\s:|#-]*([VE]?-?[\d.]{6,12})/i]),
-      ayudante: extraerCampoRegex(texto, [/AYUDANTE[\s:|#-]*([A-Za-zÁÉÍÓÚÑáéíóúñ .]{3,40})/i]),
-      ayudanteCI: extraerCampoRegex(texto, [/AYUDANTE[\s\S]{0,90}?C\.?\s*I\.?[\s:|#-]*([VE]?-?[\d.]{6,12})/i]),
-      observaciones: extraerCampoRegex(texto, [/OBSERVACIONES[\s:|#-]*([^\n]+)/i]),
-      fluidos: []
-    };
-
-    if (/\bCRUDO\b/.test(tUpper)) datos.fluidos.push('Crudo');
-    if (/\bDILUENTE\b/.test(tUpper)) datos.fluidos.push('Diluente');
-    if (/\bAGUA\b/.test(tUpper)) datos.fluidos.push('Agua');
-
-    return datos;
-  }
-
-  function llenarCamposDesdeOCR(extraidos) {
-    const setIfFound = (id, valor) => {
-      if (!valor) return;
-      const el = document.getElementById(id);
-      if (el) el.value = valor;
-    };
-
-    [
-      'numeroControl', 'fecha', 'ods', 'contrato', 'contratante',
-      'placaChuto', 'numeroUnidad', 'placaVacuum', 'codigoEquipo', 'capacidadBbl',
-      'origenLocacion', 'tanqueFosa', 'destinoDescarga', 'nivelInicial', 'nivelFinal',
-      'totalHoras', 'cantViajes', 'conductor', 'conductorCI', 'ayudante', 'ayudanteCI',
-      'observaciones'
-    ].forEach((id) => setIfFound(id, extraidos[id]));
-
-    if (Array.isArray(extraidos.fluidos) && extraidos.fluidos.length > 0) {
-      document.querySelectorAll('input[name="fluido"]').forEach((el) => {
-        el.checked = extraidos.fluidos.includes(el.value);
-      });
-    }
-
-    syncFluidoOtroState();
-    syncPrintHeader();
-  }
-
-  btnImportarTicket?.addEventListener('click', () => {
-    if (!isImporting) inputImportarTicket?.click();
-  });
-
-  inputImportarTicket?.addEventListener('change', async (e) => {
-    const file = e.target.files?.[0];
-    if (!file || isImporting) return;
-
-    if (typeof Tesseract === 'undefined') {
-      showToast('No se cargó Tesseract.js. Revisa la consola o CSP.', 'error');
-      inputImportarTicket.value = '';
-      return;
-    }
-
-    isImporting = true;
-    const htmlOriginal = btnImportarTicket.innerHTML;
-    btnImportarTicket.disabled = true;
-    btnImportarTicket.textContent = 'Analizando...';
-    showToast('Analizando imagen del ticket...', 'info');
-
-    try {
-      const imagenProcesada = await preprocesarImagenParaOCR(file);
-      const { data: { text } } = await Tesseract.recognize(imagenProcesada, 'spa');
-      console.log('OCR crudo:', text);
-
-      const limpio = String(text || '').trim();
-      if (!limpio) {
-        showToast('El OCR no detectó texto legible en la imagen.', 'error');
-        return;
-      }
-
-      const extraidos = parsearTextoTicket(limpio);
-      const camposDetectados = Object.entries(extraidos).filter(([k, v]) =>
-        k !== 'fluidos' ? Boolean(v) : Array.isArray(v) && v.length > 0
-      ).length;
-
-      editingRecordId = null;
-      editingRecordKey = null;
-      setControlLocked(false);
-      llenarCamposDesdeOCR(extraidos);
-
-      if (camposDetectados === 0) {
-        showToast('Se leyó texto, pero no coincidió con etiquetas. Revisa la consola.', 'info');
-      } else {
-        showToast(`Se llenaron ${camposDetectados} campo(s). Revisa y pulsa Guardar.`, 'success');
-      }
-    } catch (err) {
-      console.error('Error OCR:', err);
-      showToast(`Error al analizar imagen: ${err?.message || err}`, 'error');
-    } finally {
-      isImporting = false;
-      btnImportarTicket.disabled = false;
-      btnImportarTicket.innerHTML = htmlOriginal;
-      inputImportarTicket.value = '';
-    }
-  });
-
   btnGuardar?.addEventListener('click', guardarTicket);
   form?.addEventListener('submit', (e) => {
     e.preventDefault();
@@ -1107,6 +965,1354 @@
     });
   });
 
+  // =========================================================
+  // Importación de Ticket desde Imagen (OCR Local + IA opcional)
+  // =========================================================
+  const TESSERACT_CDN_URL = 'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';
+  const GEMINI_KEY_STORAGE = 'sigac_gemini_api_key_v1';
+
+  const CAMPOS_IMPORTABLES = [
+    { key: 'numeroControl', label: 'N° de Control', type: 'text' },
+    { key: 'fecha', label: 'Fecha', type: 'date' },
+    { key: 'contratante', label: 'Contratante', type: 'text' },
+    { key: 'ods', label: 'N° ODS', type: 'text' },
+    { key: 'contrato', label: 'Contrato', type: 'text' },
+    { key: 'placaChuto', label: 'Placa del Chuto', type: 'text' },
+    { key: 'numeroUnidad', label: 'N° de Unidad', type: 'text' },
+    { key: 'placaVacuum', label: 'Placa Vacuum', type: 'text' },
+    { key: 'codigoEquipo', label: 'Código Equipo', type: 'text' },
+    { key: 'capacidadBbl', label: 'Capacidad (bbl)', type: 'number' },
+    { key: 'fluidos', label: 'Fluido transportado', type: 'fluidos' },
+    { key: 'fluidoOtroTexto', label: 'Otro fluido (texto)', type: 'text' },
+    { key: 'origenLocacion', label: 'Origen (locación)', type: 'text' },
+    { key: 'tanqueFosa', label: 'Tanque / Fosa N°', type: 'text' },
+    { key: 'destinoDescarga', label: 'Destino (descarga)', type: 'text' },
+    { key: 'nivelInicial', label: 'Nivel inicial', type: 'text' },
+    { key: 'nivelFinal', label: 'Nivel final', type: 'text' },
+    { key: 'cantViajes', label: 'Cant. de viajes', type: 'number' },
+    { key: 'totalHoras', label: 'Total de horas', type: 'text' },
+    { key: 'conductor', label: 'Conductor', type: 'text' },
+    { key: 'conductorCI', label: 'C.I. (Conductor)', type: 'text' },
+    { key: 'ayudante', label: 'Ayudante', type: 'text' },
+    { key: 'ayudanteCI', label: 'C.I. (Ayudante)', type: 'text' },
+    { key: 'observaciones', label: 'Observaciones', type: 'textarea' },
+    { key: 'despachadoNombre', label: 'Despachado (Nombre)', type: 'text' },
+    { key: 'despachadoCI', label: 'Despachado (C.I.)', type: 'text' },
+    { key: 'origenLlegada', label: 'Origen: Hora llegada', type: 'time' },
+    { key: 'origenSalida', label: 'Origen: Hora salida', type: 'time' },
+    { key: 'recibidoNombre', label: 'Recibido (Nombre)', type: 'text' },
+    { key: 'recibidoCI', label: 'Recibido (C.I.)', type: 'text' },
+    { key: 'destinoLlegada', label: 'Destino: Hora llegada', type: 'time' },
+    { key: 'destinoSalida', label: 'Destino: Hora salida', type: 'time' }
+  ];
+
+  const PLACEHOLDER_PATTERNS = [
+    /^ej[:.]?\s*/i,
+    /^especifique\s+fluido$/i,
+    /^indique\s+locaci[oó]n/i,
+    /^nombre\s+y\s+apellido$/i,
+    /^nombre\s+completo$/i,
+    /^v-?0{1,2}\.?0{3}\.?0{3}$/i,
+    /^registre\s+novedades/i,
+    /^[—–-]+$/
+  ];
+
+  const MESES_ES = {
+    enero: '01', ene: '01',
+    febrero: '02', feb: '02',
+    marzo: '03', mar: '03',
+    abril: '04', abr: '04',
+    mayo: '05', may: '05',
+    junio: '06', jun: '06',
+    julio: '07', jul: '07',
+    agosto: '08', ago: '08',
+    septiembre: '09', setiembre: '09', sep: '09', set: '09',
+    octubre: '10', oct: '10',
+    noviembre: '11', nov: '11',
+    diciembre: '12', dic: '12'
+  };
+
+  function stripAccents(str) {
+    return String(str || '')
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase();
+  }
+
+  function limpiarValorOcr(val) {
+    const limpio = String(val || '')
+      .replace(/^[|\[\](){}:;.,\s]+/, '')
+      .replace(/[|\s\-–—]+$/, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+    if (!limpio) return '';
+    if (PLACEHOLDER_PATTERNS.some((re) => re.test(limpio))) return '';
+    return limpio;
+  }
+
+  function corregirDigitosOcr(str) {
+    return String(str || '')
+      .replace(/[Oo]/g, '0')
+      .replace(/[Il|]/g, '1');
+  }
+
+  function normalizarFechaTexto(valor) {
+    const raw = limpiarValorOcr(valor);
+    if (!raw) return '';
+
+    // YYYY-MM-DD
+    const mIso = raw.match(/\b(\d{4})[\/\-.\s](\d{1,2})[\/\-.\s](\d{1,2})\b/);
+    if (mIso) {
+      const mm = mIso[2].padStart(2, '0');
+      const dd = mIso[3].padStart(2, '0');
+      if (Number(mm) >= 1 && Number(mm) <= 12 && Number(dd) >= 1 && Number(dd) <= 31) {
+        return `${mIso[1]}-${mm}-${dd}`;
+      }
+    }
+
+    // DD/MM/YYYY o DD-MM-YY
+    const rawDigitFix = raw.replace(/\b([0-9OolI]{1,2})[\/\-.]([0-9OolI]{1,2})[\/\-.]([0-9OolI]{2,4})\b/, (_, d, m, y) => {
+      return `${corregirDigitosOcr(d)}/${corregirDigitosOcr(m)}/${corregirDigitosOcr(y)}`;
+    });
+    const mLat = rawDigitFix.match(/\b(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{2,4})\b/);
+    if (mLat) {
+      const dd = mLat[1].padStart(2, '0');
+      const mm = mLat[2].padStart(2, '0');
+      let yyyy = mLat[3];
+      if (yyyy.length === 2) yyyy = `20${yyyy}`;
+      if (Number(mm) >= 1 && Number(mm) <= 12 && Number(dd) >= 1 && Number(dd) <= 31) {
+        return `${yyyy}-${mm}-${dd}`;
+      }
+    }
+
+    // "28 de diciembre de 2026"
+    const mEs = stripAccents(raw).match(/\b(\d{1,2})\s+(?:de\s+)?([a-z]{3,12})\s+(?:de\s+|del\s+)?(\d{4})\b/);
+    if (mEs && MESES_ES[mEs[2]]) {
+      const dd = mEs[1].padStart(2, '0');
+      return `${mEs[3]}-${MESES_ES[mEs[2]]}-${dd}`;
+    }
+
+    return '';
+  }
+
+  function normalizarHoraTexto(valor) {
+    const raw = limpiarValorOcr(valor);
+    if (!raw) return '';
+    const match = raw.match(/([0-9OolI]{1,2})\s*[:;.]\s*([0-9OolI]{2})(?:\s*(a\.?\s*m\.?|p\.?\s*m\.?))?/i);
+    if (!match) return '';
+    let hh = parseInt(corregirDigitosOcr(match[1]), 10);
+    const mm = parseInt(corregirDigitosOcr(match[2]), 10);
+    const sufijo = (match[3] || '').replace(/[.\s]/g, '').toLowerCase();
+    if (Number.isNaN(hh) || Number.isNaN(mm) || mm < 0 || mm > 59) return '';
+    if (sufijo === 'pm' && hh < 12) hh += 12;
+    if (sufijo === 'am' && hh === 12) hh = 0;
+    if (hh < 0 || hh > 23) return '';
+    return `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
+  }
+
+  function normalizarCedulaTexto(valor) {
+    const raw = limpiarValorOcr(valor);
+    if (!raw) return '';
+    const m = raw.match(/\b([VEve])?\s*[-.]?\s*(\d[\d.\s]{4,11}\d)\b/);
+    if (!m) return '';
+    const digits = m[2].replace(/[^\d]/g, '');
+    if (digits.length < 6 || digits.length > 9) return '';
+    if (/^0+$/.test(digits)) return '';
+    const prefijo = (m[1] || 'V').toUpperCase();
+    const formateada = digits.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+    return `${prefijo}-${formateada}`;
+  }
+
+  function normalizarNumeroTexto(valor, entero = false) {
+    const raw = limpiarValorOcr(valor);
+    if (!raw) return '';
+    const m = raw.match(/(\d+(?:[.,]\d+)?)/);
+    if (!m) return '';
+    const norm = m[1].replace(',', '.');
+    const num = Number(norm);
+    if (Number.isNaN(num) || num < 0) return '';
+    return entero ? String(Math.round(num)) : String(num);
+  }
+
+  function extraerFluidosTexto(valor) {
+    // No recortar corchetes/casillas iniciales para no romper "[x] Crudo"
+    const raw = String(valor || '').replace(/\s+/g, ' ').trim();
+    const resultado = { fluidos: [], fluidoOtroTexto: '' };
+    if (!raw) return resultado;
+
+    const conocidos = [
+      { key: 'Crudo', re: /crudo/i },
+      { key: 'Diluente', re: /diluente/i },
+      { key: 'Agua', re: /\bagua\b/i },
+      { key: 'Otro', re: /\botro\b/i }
+    ];
+
+    // Buscar marcas de casilla explícitas antes del nombre del fluido
+    const checkedPattern = /(?:[\[({]\s*[xX✓✔■●☒]\s*[\])}]|[☑✓✔☒■●])\s*(crudo|diluente|agua|otro)/gi;
+    let mCheck;
+    while ((mCheck = checkedPattern.exec(raw)) !== null) {
+      const token = mCheck[1].toLowerCase();
+      const hit = conocidos.find((c) => c.key.toLowerCase() === token);
+      if (hit && !resultado.fluidos.includes(hit.key)) resultado.fluidos.push(hit.key);
+    }
+
+    // Si no hubo marcas gráficas, aceptar mención directa salvo cuando aparecen los 3 juntos sin marcar
+    if (resultado.fluidos.length === 0) {
+      const presentes = conocidos.filter((c) => c.re.test(raw)).map((c) => c.key);
+      const soloNombres = presentes.filter((k) => k !== 'Otro');
+      if (soloNombres.length >= 1 && soloNombres.length <= 2) {
+        resultado.fluidos.push(...soloNombres);
+      }
+      if (presentes.includes('Otro')) {
+        const mOtroCheck = raw.match(/otro\s*[:\-]\s*(.+)$/i);
+        if (mOtroCheck && limpiarValorOcr(mOtroCheck[1])) {
+          resultado.fluidos.push('Otro');
+        }
+      }
+    }
+
+    const mOtro = raw.match(/otro\s*[:\-]\s*(.+)$/i);
+    if (mOtro) {
+      const extra = limpiarValorOcr(mOtro[1]);
+      if (extra && !/^especifique/i.test(extra)) {
+        resultado.fluidoOtroTexto = extra;
+        if (!resultado.fluidos.includes('Otro')) resultado.fluidos.push('Otro');
+      }
+    }
+
+    return resultado;
+  }
+
+  function esLineaEncabezadoOSeccion(linea) {
+    const s = stripAccents(linea).trim();
+    if (!s) return true;
+    return /^(0?[1-4]\s+)?(identificacion del contrato|equipo y carga|datos de la unidad|despachado por|recibido por|ticket de servicio|modulo operativo|servicio en linea|inversiones mara|rif\s+[jvge]-?|datos de entrega|datos de recepcion)/.test(s);
+  }
+
+  const NRO_TOKEN = 'n(?:[°ºo*\\.]|ro\\.?)?';
+  const CI_TOKEN = 'c\\.?\\s*[il1|]\\.?';
+
+  const LABEL_DEFS = [
+    { key: 'numeroControl', re: new RegExp(`\\b(?:${NRO_TOKEN}\\s*(?:de\\s*)?control|control\\s*(?:${NRO_TOKEN})?|ticket\\s*(?:${NRO_TOKEN})?)(?:\\s*\\((?:bloqueado|editable)\\))?(?:\\s*[:#]|\\s+-\\s+|\\s*$|\\s+)`, 'gi') },
+    { key: 'fecha', re: /\bfecha(?:\s+del\s+ticket)?(?:\s*[:#]|\s+-\s+|\s*$|\s+)/gi },
+    { key: 'contratante', re: /\b(?:contratante|cliente)(?:\s*[:#]|\s+-\s+|\s*$|\s+)/gi },
+    { key: 'ods', re: new RegExp(`\\b(?:${NRO_TOKEN}\\s*(?:de\\s*)?)?o\\.?\\s*d\\.?\\s*s\\.?(?:\\s*[:#]|\\s+-\\s+|\\s*$|\\s+)`, 'gi') },
+    { key: 'contrato', re: new RegExp(`\\b(?:${NRO_TOKEN}\\s*(?:de\\s*)?)?contrato(?:\\s*[:#]|\\s+-\\s+|\\s*$|\\s+)`, 'gi') },
+    { key: 'placaChuto', re: /\bplaca\s*(?:del\s*)?chuto(?:\s*[:#]|\s+-\s+|\s*$|\s+)/gi },
+    { key: 'numeroUnidad', re: new RegExp(`\\b(?:${NRO_TOKEN}\\s*(?:de\\s*)?unidad|unidad\\s*${NRO_TOKEN})(?:\\s*[:#]|\\s+-\\s+|\\s*$|\\s+)`, 'gi') },
+    { key: 'placaVacuum', re: /\bplaca\s*(?:del\s*)?vacuum(?:\s*[:#]|\s+-\s+|\s*$|\s+)/gi },
+    { key: 'codigoEquipo', re: /\bc[oó]digo(?:\s*(?:de\s*)?equipo)?(?:\s*[:#]|\s+-\s+|\s*$|\s+)/gi },
+    { key: 'capacidadBbl', re: /\bcapacidad(?:\s*\(?\s*bbl\s*\)?)?(?:\s*[:#]|\s+-\s+|\s*$|\s+)/gi },
+    { key: 'fluidos', re: /\bfluido\s*transportado(?:\s*[:#]|\s+-\s+|\s*$|\s+)/gi },
+    { key: 'origenLocacion', re: /\borigen\s*\(\s*locaci[oó]n\s*\)(?:\s*[:#]|\s+-\s+|\s*$|\s+)|\borigen\s*[:#]\s*/gi },
+    { key: 'tanqueFosa', re: new RegExp(`\\btanque\\s*(?:\\/|\\s+o\\s+)\\s*fosa(?:\\s*${NRO_TOKEN})?(?:\\s*[:#]|\\s+-\\s+|\\s*$|\\s+)`, 'gi') },
+    { key: 'destinoDescarga', re: /\bdestino\s*\(\s*descarga\s*\)(?:\s*[:#]|\s+-\s+|\s*$|\s+)|\bdestino\s*[:#]\s*/gi },
+    { key: 'nivelInicial', re: /\bnivel\s*inicial(?:\s*[:#]|\s+-\s+|\s*$|\s+)/gi },
+    { key: 'nivelFinal', re: /\bnivel\s*final(?:\s*[:#]|\s+-\s+|\s*$|\s+)/gi },
+    { key: 'cantViajes', re: /\bcant(?:idad)?\.?\s*(?:de\s*)?viajes(?:\s*[:#]|\s+-\s+|\s*$|\s+)|\bviajes\s*[:#]\s*/gi },
+    { key: 'totalHoras', re: /\btotal\s*(?:de\s*)?horas(?:\s+auto)?(?:\s*[:#]|\s+-\s+|\s*$|\s+)/gi },
+    { key: 'conductorCI', re: new RegExp(`\\b${CI_TOKEN}\\s*\\(\\s*(?:conductor|chofer)\\s*\\)(?:\\s*[:#]|\\s+-\\s+|\\s*$|\\s+)`, 'gi') },
+    { key: 'ayudanteCI', re: new RegExp(`\\b${CI_TOKEN}\\s*\\(\\s*ayudante\\s*\\)(?:\\s*[:#]|\\s+-\\s+|\\s*$|\\s+)`, 'gi') },
+    { key: 'conductor', re: /\b(?:conductor|chofer)(?:\s*[:#]|\s+-\s+|\s*$|\s+)/gi },
+    { key: 'ayudante', re: /\bayudante(?:\s*[:#]|\s+-\s+|\s*$|\s+)/gi },
+    { key: 'observaciones', re: /\bobservaci[oó]n(?:es)?(?:\s*[:#]|\s+-\s+|\s*$|\s+)/gi },
+    { key: 'horaLlegada', re: /\bhora\s*(?:de\s*)?llegada(?:\s*[:#]|\s+-\s+|\s*$|\s+)/gi },
+    { key: 'horaSalida', re: /\bhora\s*(?:de\s*)?salida(?:\s*[:#]|\s+-\s+|\s*$|\s+)/gi },
+    { key: 'nombreApellido', re: /\bnombre\s*y\s*apellido(?:\s*[:#]|\s+-\s+|\s*$|\s+)/gi },
+    { key: 'ciGenerica', re: new RegExp(`\\b${CI_TOKEN}(?:\\s*[:#]|\\s+-\\s+|\\s*$|\\s+)`, 'gi') }
+  ];
+
+  function encontrarEtiquetasEnLinea(linea) {
+    const matches = [];
+    for (const def of LABEL_DEFS) {
+      def.re.lastIndex = 0;
+      let m;
+      while ((m = def.re.exec(linea)) !== null) {
+        // Evitar que "ODS-2026-77" o "CT-9001" sean cortados como si la palabra fuera etiqueta
+        const prevChar = m.index > 0 ? linea[m.index - 1] : '';
+        if (prevChar && /[A-Za-z0-9\-/]/.test(prevChar)) continue;
+        matches.push({
+          key: def.key,
+          start: m.index,
+          end: m.index + m[0].length,
+          raw: m[0]
+        });
+      }
+    }
+    matches.sort((a, b) => a.start - b.start || b.end - a.end);
+    // Eliminar solapamientos manteniendo el match más específico (más largo / primero)
+    const filtrados = [];
+    for (const item of matches) {
+      const prev = filtrados[filtrados.length - 1];
+      if (!prev || item.start >= prev.end) {
+        filtrados.push(item);
+      }
+    }
+    return filtrados;
+  }
+
+  function parsearTextoTicket(rawText) {
+    const resultado = {};
+    const textNorm = String(rawText || '')
+      .replace(/\r\n/g, '\n')
+      .replace(/\r/g, '\n')
+      .replace(/[–—]/g, '-')
+      .replace(/\u00A0/g, ' ');
+
+    const lines = textNorm
+      .split('\n')
+      .map((l) => l.replace(/\s+/g, ' ').trim())
+      .filter(Boolean);
+
+    let seccion = 'general'; // 'general' | 'despachado' | 'recibido'
+    let modoDosColumnas = false;
+    let capturandoObs = false;
+    const obsLines = [];
+
+    const asignarSiVacio = (key, val) => {
+      if (!val) return;
+      if (key === 'fluidos') return;
+      if (!resultado[key]) resultado[key] = val;
+    };
+
+    const asignarCampo = (key, rawVal, sec, idxEnLinea = 0, totalMismaKey = 1) => {
+      if (key === 'fluidos') {
+        const parsed = extraerFluidosTexto(rawVal);
+        if (parsed.fluidos.length > 0) {
+          resultado.fluidos = Array.from(new Set([...(resultado.fluidos || []), ...parsed.fluidos]));
+        }
+        if (parsed.fluidoOtroTexto) {
+          asignarSiVacio('fluidoOtroTexto', parsed.fluidoOtroTexto);
+        }
+        return parsed.fluidos.length > 0 || Boolean(parsed.fluidoOtroTexto);
+      }
+
+      const v = limpiarValorOcr(rawVal);
+      if (!v) return false;
+
+      if (key === 'fecha') {
+        const f = normalizarFechaTexto(v);
+        if (f) { asignarSiVacio('fecha', f); return true; }
+        return false;
+      }
+      if (key === 'numeroControl') {
+        const limpioCtrl = v.replace(/\s*\+\s*$/, '').replace(/\s+(bloqueado|editable)$/i, '').trim();
+        if (limpioCtrl && !/^(fecha|contratante|ods|contrato)$/i.test(stripAccents(limpioCtrl))) {
+          asignarSiVacio('numeroControl', limpioCtrl);
+          return true;
+        }
+        return false;
+      }
+      if (key === 'capacidadBbl') {
+        const n = normalizarNumeroTexto(v, false);
+        if (n) { asignarSiVacio('capacidadBbl', n); return true; }
+        return false;
+      }
+      if (key === 'cantViajes') {
+        const n = normalizarNumeroTexto(v, true);
+        if (n) { asignarSiVacio('cantViajes', n); return true; }
+        return false;
+      }
+      if (key === 'conductorCI' || key === 'ayudanteCI') {
+        const ci = normalizarCedulaTexto(v);
+        asignarSiVacio(key, ci || v);
+        return true;
+      }
+      if (key === 'placaChuto' || key === 'placaVacuum' || key === 'codigoEquipo') {
+        asignarSiVacio(key, v.toUpperCase());
+        return true;
+      }
+      if (key === 'observaciones') {
+        obsLines.push(v);
+        capturandoObs = true;
+        return true;
+      }
+      if (key === 'nombreApellido') {
+        if (modoDosColumnas && totalMismaKey >= 2) {
+          asignarSiVacio(idxEnLinea === 0 ? 'despachadoNombre' : 'recibidoNombre', v);
+        } else if (sec === 'recibido') {
+          asignarSiVacio('recibidoNombre', v);
+        } else if (sec === 'despachado') {
+          asignarSiVacio('despachadoNombre', v);
+        } else if (!resultado.despachadoNombre) {
+          resultado.despachadoNombre = v;
+        } else {
+          asignarSiVacio('recibidoNombre', v);
+        }
+        return true;
+      }
+      if (key === 'ciGenerica') {
+        const ci = normalizarCedulaTexto(v) || v;
+        if (modoDosColumnas && totalMismaKey >= 2) {
+          asignarSiVacio(idxEnLinea === 0 ? 'despachadoCI' : 'recibidoCI', ci);
+        } else if (sec === 'recibido') {
+          asignarSiVacio('recibidoCI', ci);
+        } else if (sec === 'despachado') {
+          asignarSiVacio('despachadoCI', ci);
+        } else if (resultado.conductor && !resultado.conductorCI) {
+          resultado.conductorCI = ci;
+        } else if (resultado.ayudante && !resultado.ayudanteCI) {
+          resultado.ayudanteCI = ci;
+        } else if (!resultado.despachadoCI) {
+          resultado.despachadoCI = ci;
+        } else {
+          asignarSiVacio('recibidoCI', ci);
+        }
+        return true;
+      }
+      if (key === 'horaLlegada') {
+        const h = normalizarHoraTexto(v);
+        if (!h) return false;
+        if (modoDosColumnas && totalMismaKey >= 2) {
+          asignarSiVacio(idxEnLinea === 0 ? 'origenLlegada' : 'destinoLlegada', h);
+        } else if (sec === 'recibido') {
+          asignarSiVacio('destinoLlegada', h);
+        } else if (sec === 'despachado') {
+          asignarSiVacio('origenLlegada', h);
+        } else if (!resultado.origenLlegada) {
+          resultado.origenLlegada = h;
+        } else {
+          asignarSiVacio('destinoLlegada', h);
+        }
+        return true;
+      }
+      if (key === 'horaSalida') {
+        const h = normalizarHoraTexto(v);
+        if (!h) return false;
+        if (modoDosColumnas && totalMismaKey >= 2) {
+          asignarSiVacio(idxEnLinea === 0 ? 'origenSalida' : 'destinoSalida', h);
+        } else if (sec === 'recibido') {
+          asignarSiVacio('destinoSalida', h);
+        } else if (sec === 'despachado') {
+          asignarSiVacio('origenSalida', h);
+        } else if (!resultado.origenSalida) {
+          resultado.origenSalida = h;
+        } else {
+          asignarSiVacio('destinoSalida', h);
+        }
+        return true;
+      }
+
+      asignarSiVacio(key, v);
+      return true;
+    };
+
+    for (let i = 0; i < lines.length; i += 1) {
+      const linea = lines[i];
+      const lineaSinAcentos = stripAccents(linea);
+
+      // Detectar cambios de sección
+      const tieneDespachado = /despachad[oa]\s*por/.test(lineaSinAcentos);
+      const tieneRecibido = /recibid[oa]\s*por/.test(lineaSinAcentos);
+      if (tieneDespachado && tieneRecibido) {
+        seccion = 'despachado';
+        modoDosColumnas = true;
+        capturandoObs = false;
+        continue;
+      }
+      if (tieneDespachado) {
+        seccion = 'despachado';
+        modoDosColumnas = false;
+        capturandoObs = false;
+        continue;
+      }
+      if (tieneRecibido) {
+        seccion = 'recibido';
+        modoDosColumnas = false;
+        capturandoObs = false;
+        continue;
+      }
+      if (/equipo\s*y\s*carga|datos\s*de\s*la\s*unidad/.test(lineaSinAcentos)) {
+        seccion = 'general';
+        modoDosColumnas = false;
+        capturandoObs = false;
+        continue;
+      }
+
+      // Saltar encabezados/títulos de tarjetas para no confundir palabras como "Contrato" o "Control"
+      if (esLineaEncabezadoOSeccion(linea)) {
+        capturandoObs = false;
+        continue;
+      }
+
+      const tags = encontrarEtiquetasEnLinea(linea);
+
+      // Continuación de observaciones si no hay etiquetas nuevas ni encabezado
+      if (capturandoObs) {
+        if (tags.length === 0 && !esLineaEncabezadoOSeccion(linea)) {
+          const obsLine = limpiarValorOcr(linea);
+          if (obsLine) obsLines.push(obsLine);
+          continue;
+        }
+        capturandoObs = false;
+      }
+
+      if (tags.length === 0) {
+        // Casillas de fluido u "Otro: <texto>" en línea independiente
+        if ((/\b(crudo|diluente)\b/i.test(linea) && /[\[({☑✓✔☒■●]|otro\s*:/i.test(linea)) || /^otro\s*[:\-]\s*\S/i.test(linea)) {
+          asignarCampo('fluidos', linea, seccion);
+        }
+        continue;
+      }
+
+      // Contar cuántas veces aparece cada etiqueta en la misma línea (útil para 2 columnas impresas)
+      const conteoPorKey = {};
+      tags.forEach((t) => {
+        conteoPorKey[t.key] = (conteoPorKey[t.key] || 0) + 1;
+      });
+      const vistosPorKey = {};
+
+      for (let tIdx = 0; tIdx < tags.length; tIdx += 1) {
+        const tag = tags[tIdx];
+        const nextTag = tags[tIdx + 1];
+        const occurrence = vistosPorKey[tag.key] || 0;
+        vistosPorKey[tag.key] = occurrence + 1;
+
+        let valorSegmento = linea.slice(tag.end, nextTag ? nextTag.start : linea.length).trim();
+
+        // Si el valor está vacío y es la última etiqueta de la línea, mirar la línea siguiente
+        if (!valorSegmento && !nextTag && i + 1 < lines.length) {
+          const sigLinea = lines[i + 1];
+          const sigTags = encontrarEtiquetasEnLinea(sigLinea);
+          if (sigTags.length === 0 && !esLineaEncabezadoOSeccion(sigLinea)) {
+            valorSegmento = sigLinea;
+            if (tag.key !== 'observaciones') i += 1;
+          }
+        }
+
+        // Caso especial: dos C.I. en una sola línea en modo 2 columnas
+        if (modoDosColumnas && tag.key === 'ciGenerica' && conteoPorKey.ciGenerica === 1) {
+          const todasCI = valorSegmento.match(/[VEve]?\s*[-.]?\s*\d[\d.\s]{4,11}\d/g) || [];
+          if (todasCI.length >= 2) {
+            asignarSiVacio('despachadoCI', normalizarCedulaTexto(todasCI[0]) || todasCI[0]);
+            asignarSiVacio('recibidoCI', normalizarCedulaTexto(todasCI[1]) || todasCI[1]);
+            continue;
+          }
+        }
+
+        // Si una línea de etiqueta única tiene "Hora de llegada" sin ":" y la siguiente línea es un par de horas
+        if (tag.key === 'horaLlegada' && !valorSegmento && i + 1 < lines.length) {
+          const horas = lines[i + 1].match(/\d{1,2}[:;.]\d{2}(?:\s*(?:a\.?m\.?|p\.?m\.?))?/gi);
+          if (horas && horas.length >= 1) {
+            asignarCampo('horaLlegada', horas[0], seccion, 0, conteoPorKey.horaLlegada);
+            if (horas[1] && !resultado.origenSalida) {
+              asignarCampo('horaSalida', horas[1], seccion, 0, 1);
+            }
+          }
+          continue;
+        }
+
+        asignarCampo(tag.key, valorSegmento, seccion, occurrence, conteoPorKey[tag.key]);
+      }
+    }
+
+    if (obsLines.length > 0 && !resultado.observaciones) {
+      resultado.observaciones = obsLines.join('\n').trim();
+    }
+
+    // Respaldos globales sobre el texto completo si aún faltan campos clave
+    if (!resultado.fecha) {
+      const mFechaGlobal = textNorm.match(/\b(\d{4}-\d{2}-\d{2}|\d{1,2}[\/\-]\d{1,2}[\/\-]\d{2,4})\b/);
+      if (mFechaGlobal) {
+        const f = normalizarFechaTexto(mFechaGlobal[1]);
+        if (f) resultado.fecha = f;
+      }
+    }
+
+    if (!resultado.numeroControl) {
+      const mCtrl = textNorm.match(/(?:control|ticket)\s*(?:n[°ºo.]*)?\s*[:#]\s*([A-Za-z0-9\-/]+)/i);
+      if (mCtrl) resultado.numeroControl = limpiarValorOcr(mCtrl[1]);
+    }
+
+    // Limpiar entradas vacías
+    Object.keys(resultado).forEach((k) => {
+      if (Array.isArray(resultado[k])) {
+        if (resultado[k].length === 0) delete resultado[k];
+      } else if (!String(resultado[k] || '').trim()) {
+        delete resultado[k];
+      }
+    });
+
+    return resultado;
+  }
+
+  // --- Referencias del modal de importación ---
+  const btnImportarTicket = document.getElementById('btnImportarTicket');
+  const modalImportarTicket = document.getElementById('modalImportarTicket');
+  const btnCerrarImportar = document.getElementById('btnCerrarImportar');
+  const btnCancelarImportar = document.getElementById('btnCancelarImportar');
+  const inputImagenTicket = document.getElementById('inputImagenTicket');
+  const inputCamaraTicket = document.getElementById('inputCamaraTicket');
+  const importDropzone = document.getElementById('importDropzone');
+  const btnSeleccionarImagen = document.getElementById('btnSeleccionarImagen');
+  const btnTomarFoto = document.getElementById('btnTomarFoto');
+  const importWorkspace = document.getElementById('importWorkspace');
+  const importPreviewImg = document.getElementById('importPreviewImg');
+  const importImageName = document.getElementById('importImageName');
+  const btnRotarIzq = document.getElementById('btnRotarIzq');
+  const btnRotarDer = document.getElementById('btnRotarDer');
+  const btnCambiarImagen = document.getElementById('btnCambiarImagen');
+  const ocrFiltroImagen = document.getElementById('ocrFiltroImagen');
+  const ocrMotor = document.getElementById('ocrMotor');
+  const importGeminiConfig = document.getElementById('importGeminiConfig');
+  const geminiApiKeyInput = document.getElementById('geminiApiKey');
+  const geminiModelSelect = document.getElementById('geminiModel');
+  const btnBorrarGeminiKey = document.getElementById('btnBorrarGeminiKey');
+  const importProgress = document.getElementById('importProgress');
+  const importProgressLabel = document.getElementById('importProgressLabel');
+  const importProgressPct = document.getElementById('importProgressPct');
+  const importProgressBar = document.getElementById('importProgressBar');
+  const importAlert = document.getElementById('importAlert');
+  const importPlaceholder = document.getElementById('importPlaceholder');
+  const importFieldsSection = document.getElementById('importFieldsSection');
+  const importFieldsCount = document.getElementById('importFieldsCount');
+  const importFieldsList = document.getElementById('importFieldsList');
+  const btnToggleTodosCampos = document.getElementById('btnToggleTodosCampos');
+  const optConservarContrato = document.getElementById('optConservarContrato');
+  const optLimpiarAntes = document.getElementById('optLimpiarAntes');
+  const importRawDetails = document.getElementById('importRawDetails');
+  const ocrTextoRaw = document.getElementById('ocrTextoRaw');
+  const btnReanalizarTexto = document.getElementById('btnReanalizarTexto');
+  const btnEjecutarOcr = document.getElementById('btnEjecutarOcr');
+  const btnAplicarOcr = document.getElementById('btnAplicarOcr');
+
+  let importImageDataUrl = null;
+  let importImageRotation = 0;
+  let importDatosDetectados = {};
+  let importEnProceso = false;
+  let tesseractLoadPromise = null;
+
+  function cargarGeminiKeyGuardada() {
+    try {
+      const k = localStorage.getItem(GEMINI_KEY_STORAGE);
+      if (k && geminiApiKeyInput) geminiApiKeyInput.value = k;
+    } catch (_) {}
+  }
+
+  function actualizarVisibilidadMotor() {
+    const usarGemini = ocrMotor?.value === 'gemini';
+    if (importGeminiConfig) importGeminiConfig.hidden = !usarGemini;
+    if (usarGemini) cargarGeminiKeyGuardada();
+  }
+
+  function setImportAlert(mensaje, tipo = 'info') {
+    if (!importAlert) return;
+    if (!mensaje) {
+      importAlert.hidden = true;
+      importAlert.textContent = '';
+      importAlert.className = 'import-alert';
+      return;
+    }
+    importAlert.hidden = false;
+    importAlert.className = `import-alert ${tipo}`;
+    importAlert.textContent = mensaje;
+  }
+
+  function setImportProgress(visible, label = '', pct = 0) {
+    if (!importProgress) return;
+    importProgress.hidden = !visible;
+    if (importProgressLabel) importProgressLabel.textContent = label;
+    const clamped = Math.max(0, Math.min(100, Math.round(pct)));
+    if (importProgressPct) importProgressPct.textContent = `${clamped}%`;
+    if (importProgressBar) importProgressBar.style.width = `${clamped}%`;
+  }
+
+  function resetearVistaImportacion() {
+    importImageDataUrl = null;
+    importImageRotation = 0;
+    importDatosDetectados = {};
+    if (importDropzone) importDropzone.hidden = false;
+    if (importWorkspace) importWorkspace.hidden = true;
+    if (importPreviewImg) {
+      importPreviewImg.src = '';
+      importPreviewImg.style.transform = '';
+    }
+    if (importFieldsSection) importFieldsSection.hidden = true;
+    if (importFieldsList) importFieldsList.innerHTML = '';
+    if (importPlaceholder) importPlaceholder.hidden = false;
+    if (importRawDetails) {
+      importRawDetails.hidden = true;
+      importRawDetails.open = false;
+    }
+    if (ocrTextoRaw) ocrTextoRaw.value = '';
+    if (inputImagenTicket) inputImagenTicket.value = '';
+    if (inputCamaraTicket) inputCamaraTicket.value = '';
+    setImportProgress(false);
+    setImportAlert('');
+    if (btnEjecutarOcr) btnEjecutarOcr.disabled = true;
+    if (btnAplicarOcr) btnAplicarOcr.disabled = true;
+  }
+
+  function abrirModalImportar() {
+    if (!modalImportarTicket) return;
+    modalImportarTicket.classList.add('open');
+    modalImportarTicket.setAttribute('aria-hidden', 'false');
+    actualizarVisibilidadMotor();
+  }
+
+  function cerrarModalImportar() {
+    if (!modalImportarTicket) return;
+    modalImportarTicket.classList.remove('open');
+    modalImportarTicket.setAttribute('aria-hidden', 'true');
+  }
+
+  function cargarArchivoImagen(file) {
+    if (!file) return;
+    if (!file.type || !file.type.startsWith('image/')) {
+      showToast('Por favor selecciona un archivo de imagen válido (JPG, PNG, WebP).', 'error');
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      importImageDataUrl = ev.target?.result || null;
+      importImageRotation = 0;
+      importDatosDetectados = {};
+      if (!importImageDataUrl) return;
+      if (importPreviewImg) {
+        importPreviewImg.src = importImageDataUrl;
+        importPreviewImg.style.transform = 'rotate(0deg)';
+      }
+      if (importImageName) importImageName.textContent = file.name || 'imagen-ticket';
+      if (importDropzone) importDropzone.hidden = true;
+      if (importWorkspace) importWorkspace.hidden = false;
+      if (importFieldsSection) importFieldsSection.hidden = true;
+      if (importPlaceholder) importPlaceholder.hidden = false;
+      if (importRawDetails) importRawDetails.hidden = true;
+      setImportAlert('');
+      setImportProgress(false);
+      if (btnEjecutarOcr) btnEjecutarOcr.disabled = false;
+      if (btnAplicarOcr) btnAplicarOcr.disabled = true;
+    };
+    reader.onerror = () => {
+      showToast('No se pudo leer el archivo de imagen seleccionado.', 'error');
+    };
+    reader.readAsDataURL(file);
+  }
+
+  function rotarVistaPrevia(delta) {
+    if (!importImageDataUrl || !importPreviewImg) return;
+    importImageRotation = (importImageRotation + delta + 360) % 360;
+    importPreviewImg.style.transform = `rotate(${importImageRotation}deg)`;
+  }
+
+  function calcularUmbralOtsu(grayData) {
+    const hist = new Uint32Array(256);
+    for (let i = 0; i < grayData.length; i += 1) hist[grayData[i]] += 1;
+    const total = grayData.length;
+    let sum = 0;
+    for (let t = 0; t < 256; t += 1) sum += t * hist[t];
+    let sumB = 0;
+    let wB = 0;
+    let maxVar = 0;
+    let threshold = 128;
+    for (let t = 0; t < 256; t += 1) {
+      wB += hist[t];
+      if (wB === 0) continue;
+      const wF = total - wB;
+      if (wF === 0) break;
+      sumB += t * hist[t];
+      const mB = sumB / wB;
+      const mF = (sum - sumB) / wF;
+      const varBetween = wB * wF * (mB - mF) * (mB - mF);
+      if (varBetween > maxVar) {
+        maxVar = varBetween;
+        threshold = t;
+      }
+    }
+    return threshold;
+  }
+
+  function crearCanvasImagen(dataUrl, rotationDeg = 0, modoFiltro = 'auto', maxSide = 2200) {
+    return new Promise((resolve, reject) => {
+      const img = new Image();
+      img.onload = () => {
+        const rotRad = (rotationDeg * Math.PI) / 180;
+        const rotated = rotationDeg === 90 || rotationDeg === 270;
+        const origW = rotated ? img.naturalHeight : img.naturalWidth;
+        const origH = rotated ? img.naturalWidth : img.naturalHeight;
+
+        let scale = 1;
+        const longest = Math.max(origW, origH);
+        if (origW < 1400 && modoFiltro !== 'jpeg_ia') {
+          scale = Math.min(2.2, 1600 / Math.max(1, origW));
+        }
+        if (longest * scale > maxSide) {
+          scale = maxSide / Math.max(1, longest);
+        }
+
+        const outW = Math.max(1, Math.round(origW * scale));
+        const outH = Math.max(1, Math.round(origH * scale));
+        const canvas = document.createElement('canvas');
+        canvas.width = outW;
+        canvas.height = outH;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+          reject(new Error('No se pudo inicializar el lienzo de imagen.'));
+          return;
+        }
+
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, outW, outH);
+        ctx.save();
+        ctx.translate(outW / 2, outH / 2);
+        ctx.rotate(rotRad);
+        ctx.drawImage(
+          img,
+          -(img.naturalWidth * scale) / 2,
+          -(img.naturalHeight * scale) / 2,
+          img.naturalWidth * scale,
+          img.naturalHeight * scale
+        );
+        ctx.restore();
+
+        if (modoFiltro === 'auto' || modoFiltro === 'binario') {
+          const imageData = ctx.getImageData(0, 0, outW, outH);
+          const d = imageData.data;
+          const totalPx = outW * outH;
+          const gray = new Uint8Array(totalPx);
+          const hist = new Uint32Array(256);
+
+          for (let i = 0, p = 0; i < d.length; i += 4, p += 1) {
+            const g = Math.round(0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]);
+            gray[p] = g;
+            hist[g] += 1;
+          }
+
+          if (modoFiltro === 'binario') {
+            const umbral = calcularUmbralOtsu(gray);
+            for (let i = 0, p = 0; i < d.length; i += 4, p += 1) {
+              const v = gray[p] >= umbral ? 255 : 0;
+              d[i] = v; d[i + 1] = v; d[i + 2] = v;
+            }
+          } else {
+            // Estiramiento lineal de contraste (percentil 2% - 98%)
+            const lowCut = Math.floor(totalPx * 0.02);
+            const highCut = Math.floor(totalPx * 0.98);
+            let acc = 0; let minG = 0; let maxG = 255;
+            for (let t = 0; t < 256; t += 1) {
+              acc += hist[t];
+              if (acc >= lowCut) { minG = t; break; }
+            }
+            acc = 0;
+            for (let t = 255; t >= 0; t -= 1) {
+              acc += hist[t];
+              if (acc >= totalPx - highCut) { maxG = t; break; }
+            }
+            const span = Math.max(20, maxG - minG);
+            for (let i = 0, p = 0; i < d.length; i += 4, p += 1) {
+              const norm = Math.max(0, Math.min(255, Math.round(((gray[p] - minG) * 255) / span)));
+              d[i] = norm; d[i + 1] = norm; d[i + 2] = norm;
+            }
+          }
+          ctx.putImageData(imageData, 0, 0);
+        }
+
+        resolve(canvas);
+      };
+      img.onerror = () => reject(new Error('No se pudo procesar la imagen.'));
+      img.src = dataUrl;
+    });
+  }
+
+  function cargarTesseract() {
+    if (window.Tesseract && typeof window.Tesseract.recognize === 'function') {
+      return Promise.resolve(window.Tesseract);
+    }
+    if (tesseractLoadPromise) return tesseractLoadPromise;
+    tesseractLoadPromise = new Promise((resolve, reject) => {
+      const script = document.createElement('script');
+      script.src = TESSERACT_CDN_URL;
+      script.async = true;
+      script.onload = () => {
+        if (window.Tesseract && typeof window.Tesseract.recognize === 'function') {
+          resolve(window.Tesseract);
+        } else {
+          reject(new Error('No se pudo inicializar el motor OCR Tesseract.'));
+        }
+      };
+      script.onerror = () => {
+        tesseractLoadPromise = null;
+        reject(new Error('No se pudo descargar el motor OCR. Verifica tu conexión a internet.'));
+      };
+      document.head.appendChild(script);
+    });
+    return tesseractLoadPromise;
+  }
+
+  async function leerImagenConTesseract() {
+    setImportProgress(true, 'Cargando motor OCR (español)...', 8);
+    const Tesseract = await cargarTesseract();
+    setImportProgress(true, 'Preprocesando imagen...', 18);
+    const filtro = ocrFiltroImagen?.value || 'auto';
+    const canvas = await crearCanvasImagen(importImageDataUrl, importImageRotation, filtro, 2200);
+
+    const statusLabels = {
+      'loading tesseract core': 'Cargando núcleo OCR...',
+      'initializing tesseract': 'Inicializando OCR...',
+      'loading language traineddata': 'Descargando diccionario español...',
+      'initializing api': 'Preparando reconocimiento...',
+      'recognizing text': 'Leyendo texto del ticket...'
+    };
+
+    const result = await Tesseract.recognize(canvas, 'spa', {
+      logger: (info) => {
+        if (!info) return;
+        const pctBase = typeof info.progress === 'number' ? info.progress : 0;
+        const statusKey = String(info.status || '').toLowerCase();
+        const label = statusLabels[statusKey] || 'Procesando imagen...';
+        const pctGlobal = statusKey === 'recognizing text'
+          ? 35 + pctBase * 60
+          : 15 + pctBase * 20;
+        setImportProgress(true, label, pctGlobal);
+      }
+    });
+
+    const texto = result?.data?.text || '';
+    if (ocrTextoRaw) ocrTextoRaw.value = texto;
+    if (importRawDetails) importRawDetails.hidden = false;
+    return parsearTextoTicket(texto);
+  }
+
+  async function leerImagenConGemini() {
+    const apiKey = (geminiApiKeyInput?.value || '').trim();
+    if (!apiKey) {
+      throw new Error('Ingresa tu clave API de Gemini para usar el modo IA, o cambia a OCR Local.');
+    }
+    try { localStorage.setItem(GEMINI_KEY_STORAGE, apiKey); } catch (_) {}
+
+    const model = geminiModelSelect?.value || 'gemini-2.5-flash';
+    setImportProgress(true, 'Optimizando imagen...', 20);
+    const canvas = await crearCanvasImagen(importImageDataUrl, importImageRotation, 'jpeg_ia', 1600);
+    const base64Data = canvas.toDataURL('image/jpeg', 0.85).split(',')[1];
+
+    setImportProgress(true, `Analizando ticket con ${model}...`, 55);
+    const prompt = [
+      'Analiza esta imagen de un Ticket de Servicio venezolano (puede estar impreso o escrito a mano).',
+      'Extrae únicamente los datos visibles con la mayor precisión posible y devuelve un objeto JSON válido sin texto extra.',
+      'Usa exactamente estas claves (omite o deja "" si un campo no aparece o es un placeholder como "Ej: ..."):',
+      'numeroControl, fecha (YYYY-MM-DD), contratante, ods, contrato,',
+      'placaChuto, numeroUnidad, placaVacuum, codigoEquipo, capacidadBbl (solo número),',
+      'fluidos (arreglo con valores de: "Crudo", "Diluente", "Agua", "Otro"), fluidoOtroTexto,',
+      'origenLocacion, tanqueFosa, destinoDescarga, nivelInicial, nivelFinal, cantViajes (solo entero), totalHoras,',
+      'conductor, conductorCI, ayudante, ayudanteCI, observaciones,',
+      'despachadoNombre, despachadoCI, origenLlegada (HH:MM 24h), origenSalida (HH:MM 24h),',
+      'recibidoNombre, recibidoCI, destinoLlegada (HH:MM 24h), destinoSalida (HH:MM 24h).'
+    ].join(' ');
+
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        contents: [
+          {
+            parts: [
+              { text: prompt },
+              { inlineData: { mimeType: 'image/jpeg', data: base64Data } }
+            ]
+          }
+        ],
+        generationConfig: {
+          temperature: 0,
+          responseMimeType: 'application/json'
+        }
+      })
+    });
+
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      throw new Error(data?.error?.message || `Error HTTP ${res.status} al consultar Gemini.`);
+    }
+
+    const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+    if (ocrTextoRaw) ocrTextoRaw.value = rawText;
+    if (importRawDetails) importRawDetails.hidden = false;
+
+    let parsed;
+    try {
+      const cleaned = rawText.replace(/^```json\s*/i, '').replace(/```\s*$/, '').trim();
+      parsed = JSON.parse(cleaned);
+    } catch (_) {
+      throw new Error('La respuesta de IA no tuvo formato JSON válido.');
+    }
+
+    const limpio = {};
+    CAMPOS_IMPORTABLES.forEach(({ key, type }) => {
+      const val = parsed?.[key];
+      if (val === undefined || val === null) return;
+      if (type === 'fluidos') {
+        const arr = normalizarFluidos(val).filter((f) => ['Crudo', 'Diluente', 'Agua', 'Otro'].includes(f));
+        if (arr.length > 0) limpio.fluidos = arr;
+      } else if (type === 'date') {
+        const f = normalizarFechaTexto(val);
+        if (f) limpio[key] = f;
+      } else if (type === 'time') {
+        const h = normalizarHoraTexto(val);
+        if (h) limpio[key] = h;
+      } else if (type === 'number') {
+        const n = normalizarNumeroTexto(val, key === 'cantViajes');
+        if (n) limpio[key] = n;
+      } else {
+        const s = limpiarValorOcr(val);
+        if (s) limpio[key] = s;
+      }
+    });
+    return limpio;
+  }
+
+  function actualizarBotonToggleCampos() {
+    if (!btnToggleTodosCampos || !importFieldsList) return;
+    const checks = Array.from(importFieldsList.querySelectorAll('input[type="checkbox"][data-import-check]'));
+    const todosMarcados = checks.length > 0 && checks.every((c) => c.checked);
+    btnToggleTodosCampos.textContent = todosMarcados ? 'Desmarcar todos' : 'Marcar todos';
+    if (btnAplicarOcr) btnAplicarOcr.disabled = !checks.some((c) => c.checked);
+  }
+
+  function renderizarCamposImportados(datos) {
+    importDatosDetectados = { ...datos };
+    if (!importFieldsList || !importFieldsSection || !importPlaceholder) return;
+
+    const entradas = CAMPOS_IMPORTABLES.filter((c) => {
+      const v = datos[c.key];
+      return Array.isArray(v) ? v.length > 0 : Boolean(v && String(v).trim());
+    });
+
+    if (importFieldsCount) importFieldsCount.textContent = String(entradas.length);
+    importFieldsList.innerHTML = '';
+
+    if (entradas.length === 0) {
+      importFieldsSection.hidden = true;
+      importPlaceholder.hidden = false;
+      if (btnAplicarOcr) btnAplicarOcr.disabled = true;
+      setImportAlert(
+        'No se pudieron identificar campos con claridad. Prueba rotar la imagen, cambiar "Mejora de imagen" a "Alto contraste B/N", usar el modo IA para texto escrito a mano o revisar el texto OCR.',
+        'warning'
+      );
+      if (importRawDetails) importRawDetails.open = true;
+      return;
+    }
+
+    importPlaceholder.hidden = true;
+    importFieldsSection.hidden = false;
+
+    entradas.forEach(({ key, label, type }) => {
+      const val = Array.isArray(datos[key]) ? datos[key].join(', ') : String(datos[key] || '');
+      const row = document.createElement('div');
+      row.className = 'import-field-row';
+      row.dataset.fieldKey = key;
+
+      const check = document.createElement('input');
+      check.type = 'checkbox';
+      check.checked = true;
+      check.dataset.importCheck = key;
+      check.setAttribute('aria-label', `Aplicar ${label}`);
+      check.addEventListener('change', () => {
+        row.classList.toggle('unchecked', !check.checked);
+        actualizarBotonToggleCampos();
+      });
+
+      const lbl = document.createElement('label');
+      lbl.className = 'import-field-label';
+      lbl.textContent = label;
+      lbl.addEventListener('click', () => {
+        check.checked = !check.checked;
+        row.classList.toggle('unchecked', !check.checked);
+        actualizarBotonToggleCampos();
+      });
+
+      let input;
+      if (type === 'textarea') {
+        input = document.createElement('textarea');
+        input.rows = 2;
+      } else {
+        input = document.createElement('input');
+        input.type = type === 'date' || type === 'time' || type === 'number' ? type : 'text';
+        if (type === 'number') input.step = 'any';
+      }
+      input.className = 'import-field-input';
+      input.value = val;
+      input.dataset.importValue = key;
+      if (type === 'fluidos') {
+        input.placeholder = 'Crudo, Diluente, Agua, Otro';
+      }
+
+      row.appendChild(check);
+      row.appendChild(lbl);
+      row.appendChild(input);
+      importFieldsList.appendChild(row);
+    });
+
+    setImportAlert(
+      `Se detectaron ${entradas.length} campo(s). Verifica los valores y pulsa "Aplicar al Formulario".`,
+      'success'
+    );
+    actualizarBotonToggleCampos();
+  }
+
+  async function ejecutarLecturaTicket() {
+    if (!importImageDataUrl || importEnProceso) return;
+    importEnProceso = true;
+    setImportAlert('');
+    if (btnEjecutarOcr) {
+      btnEjecutarOcr.disabled = true;
+      btnEjecutarOcr.textContent = 'Leyendo...';
+    }
+    if (btnAplicarOcr) btnAplicarOcr.disabled = true;
+
+    try {
+      const usarGemini = ocrMotor?.value === 'gemini';
+      const datos = usarGemini ? await leerImagenConGemini() : await leerImagenConTesseract();
+      setImportProgress(true, 'Lectura completada', 100);
+      renderizarCamposImportados(datos);
+      setTimeout(() => {
+        if (!importEnProceso) setImportProgress(false);
+      }, 900);
+    } catch (err) {
+      setImportProgress(false);
+      setImportAlert(err?.message || 'Error al leer la imagen del ticket.', 'error');
+      showToast(err?.message || 'Error al leer la imagen.', 'error');
+    } finally {
+      importEnProceso = false;
+      if (btnEjecutarOcr) {
+        btnEjecutarOcr.disabled = !importImageDataUrl;
+        btnEjecutarOcr.textContent = 'Leer Imagen';
+      }
+    }
+  }
+
+  function marcarCampoImportado(el) {
+    if (!el) return;
+    el.classList.add('campo-importado');
+    const limpiar = () => el.classList.remove('campo-importado');
+    el.addEventListener('input', limpiar, { once: true });
+    el.addEventListener('change', limpiar, { once: true });
+    setTimeout(limpiar, 12000);
+  }
+
+  function aplicarDatosImportados() {
+    if (!importFieldsList) return;
+    const checks = Array.from(importFieldsList.querySelectorAll('input[type="checkbox"][data-import-check]:checked'));
+    if (checks.length === 0) {
+      showToast('Marca al menos un campo para aplicar al formulario.', 'error');
+      return;
+    }
+
+    const conservarContrato = Boolean(optConservarContrato?.checked);
+    const limpiarAntes = Boolean(optLimpiarAntes?.checked);
+    const contratoRespaldo = {};
+    if (conservarContrato) {
+      CONTRACT_FIELD_IDS.forEach((id) => {
+        const el = document.getElementById(id);
+        if (el) contratoRespaldo[id] = el.value;
+      });
+    }
+
+    if (limpiarAntes) {
+      form?.reset();
+      if (conservarContrato) {
+        CONTRACT_FIELD_IDS.forEach((id) => {
+          const el = document.getElementById(id);
+          if (el && contratoRespaldo[id] !== undefined) el.value = contratoRespaldo[id];
+        });
+      }
+      syncFluidoOtroState();
+    }
+
+    // Tratar el ticket importado como un nuevo registro listo para revisar y guardar
+    editingRecordId = null;
+    editingRecordKey = null;
+
+    const seleccionados = {};
+    checks.forEach((check) => {
+      const key = check.dataset.importCheck;
+      const valueEl = importFieldsList.querySelector(`[data-import-value="${key}"]`);
+      if (key && valueEl) {
+        seleccionados[key] = valueEl.value.trim();
+      }
+    });
+
+    let aplicados = 0;
+
+    if (seleccionados.fluidos !== undefined) {
+      const lista = normalizarFluidos(seleccionados.fluidos).map((f) => f.toLowerCase());
+      document.querySelectorAll('input[name="fluido"]').forEach((cb) => {
+        const debeMarcar = lista.some((item) => item === String(cb.value || '').toLowerCase());
+        cb.checked = debeMarcar;
+        if (debeMarcar) marcarCampoImportado(cb.closest('.fluid-pill'));
+      });
+      aplicados += 1;
+    }
+
+    Object.entries(seleccionados).forEach(([key, val]) => {
+      if (key === 'fluidos') return;
+      if (key === 'fluidoOtroTexto') {
+        if (fluidoOtroCheck) {
+          fluidoOtroCheck.checked = Boolean(val);
+          if (val) marcarCampoImportado(fluidoOtroCheck.closest('.fluid-pill'));
+        }
+        if (fluidoOtroTexto) {
+          fluidoOtroTexto.disabled = !fluidoOtroCheck?.checked;
+          fluidoOtroTexto.value = val;
+          marcarCampoImportado(fluidoOtroTexto);
+          aplicados += 1;
+        }
+        return;
+      }
+      if (key === 'numeroControl') {
+        if (numeroControlInput) {
+          numeroControlInput.value = val;
+          setControlLocked(false);
+          marcarCampoImportado(numeroControlInput);
+          aplicados += 1;
+        }
+        return;
+      }
+      if (key === 'fecha') {
+        const f = normalizarFechaInput(val);
+        if (fechaInput && f) {
+          fechaInput.value = f;
+          marcarCampoImportado(fechaInput);
+          aplicados += 1;
+        }
+        return;
+      }
+      if (['origenLlegada', 'origenSalida', 'destinoLlegada', 'destinoSalida'].includes(key)) {
+        const el = document.getElementById(key);
+        const h = normalizarHoraInput(val);
+        if (el && h) {
+          el.value = h;
+          marcarCampoImportado(el);
+          aplicados += 1;
+        }
+        return;
+      }
+      const el = document.getElementById(key);
+      if (el) {
+        el.value = val;
+        marcarCampoImportado(el);
+        aplicados += 1;
+      }
+    });
+
+    syncFluidoOtroState();
+    if (seleccionados.fluidoOtroTexto && fluidoOtroTexto && fluidoOtroCheck?.checked) {
+      fluidoOtroTexto.value = seleccionados.fluidoOtroTexto;
+    }
+
+    if (!seleccionados.totalHoras && (seleccionados.origenLlegada || seleccionados.destinoLlegada || seleccionados.origenSalida || seleccionados.destinoSalida)) {
+      calcularTotalHoras();
+    }
+
+    syncPrintHeader();
+    cerrarModalImportar();
+    showToast(`Ticket importado: ${aplicados} campo(s) rellenado(s). Revisa antes de guardar.`, 'success');
+  }
+
+  // Eventos del modal de importación
+  btnImportarTicket?.addEventListener('click', abrirModalImportar);
+  btnCerrarImportar?.addEventListener('click', cerrarModalImportar);
+  btnCancelarImportar?.addEventListener('click', cerrarModalImportar);
+  modalImportarTicket?.addEventListener('click', (e) => {
+    if (e.target === modalImportarTicket) cerrarModalImportar();
+  });
+
+  btnSeleccionarImagen?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    inputImagenTicket?.click();
+  });
+  btnTomarFoto?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    inputCamaraTicket?.click();
+  });
+  importDropzone?.addEventListener('click', () => inputImagenTicket?.click());
+  importDropzone?.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      inputImagenTicket?.click();
+    }
+  });
+  btnCambiarImagen?.addEventListener('click', resetearVistaImportacion);
+
+  inputImagenTicket?.addEventListener('change', (e) => {
+    const file = e.target.files?.[0];
+    if (file) cargarArchivoImagen(file);
+  });
+  inputCamaraTicket?.addEventListener('change', (e) => {
+    const file = e.target.files?.[0];
+    if (file) cargarArchivoImagen(file);
+  });
+
+  ['dragenter', 'dragover'].forEach((evtName) => {
+    importDropzone?.addEventListener(evtName, (e) => {
+      e.preventDefault();
+      importDropzone.classList.add('dragover');
+    });
+  });
+  ['dragleave', 'drop'].forEach((evtName) => {
+    importDropzone?.addEventListener(evtName, (e) => {
+      e.preventDefault();
+      importDropzone.classList.remove('dragover');
+    });
+  });
+  importDropzone?.addEventListener('drop', (e) => {
+    const file = e.dataTransfer?.files?.[0];
+    if (file) cargarArchivoImagen(file);
+  });
+
+  // Pegar imagen con Ctrl+V cuando el modal está abierto
+  document.addEventListener('paste', (e) => {
+    if (!modalImportarTicket?.classList.contains('open')) return;
+    const items = Array.from(e.clipboardData?.items || []);
+    const imgItem = items.find((item) => item.type.startsWith('image/'));
+    if (imgItem) {
+      const file = imgItem.getAsFile();
+      if (file) {
+        cargarArchivoImagen(file);
+        showToast('Imagen pegada desde el portapapeles.', 'info');
+      }
+    }
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && modalImportarTicket?.classList.contains('open')) {
+      cerrarModalImportar();
+    }
+  });
+
+  btnRotarIzq?.addEventListener('click', () => rotarVistaPrevia(-90));
+  btnRotarDer?.addEventListener('click', () => rotarVistaPrevia(90));
+  ocrMotor?.addEventListener('change', actualizarVisibilidadMotor);
+  btnBorrarGeminiKey?.addEventListener('click', () => {
+    try { localStorage.removeItem(GEMINI_KEY_STORAGE); } catch (_) {}
+    if (geminiApiKeyInput) geminiApiKeyInput.value = '';
+    showToast('Clave API de Gemini eliminada del navegador.', 'info');
+  });
+
+  btnEjecutarOcr?.addEventListener('click', ejecutarLecturaTicket);
+  btnReanalizarTexto?.addEventListener('click', () => {
+    const raw = ocrTextoRaw?.value || '';
+    if (!raw.trim()) {
+      showToast('No hay texto para analizar.', 'error');
+      return;
+    }
+    const datos = parsearTextoTicket(raw);
+    renderizarCamposImportados(datos);
+  });
+
+  btnToggleTodosCampos?.addEventListener('click', () => {
+    if (!importFieldsList) return;
+    const checks = Array.from(importFieldsList.querySelectorAll('input[type="checkbox"][data-import-check]'));
+    const marcar = !checks.every((c) => c.checked);
+    checks.forEach((c) => {
+      c.checked = marcar;
+      c.closest('.import-field-row')?.classList.toggle('unchecked', !marcar);
+    });
+    actualizarBotonToggleCampos();
+  });
+
+  btnAplicarOcr?.addEventListener('click', aplicarDatosImportados);
+
+  // --- Arranque inicial (100% Sheets) ---
   renderizarTopbar();
   setFechaHoy();
   syncFluidoOtroState();
