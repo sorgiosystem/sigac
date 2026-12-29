@@ -143,7 +143,7 @@
     if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) return raw;
     const matchIso = raw.match(/^(\d{4}-\d{2}-\d{2})[T\s]/);
     if (matchIso) return matchIso[1];
-    const matchLatam = raw.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+    const matchLatam = raw.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$/);
     if (matchLatam) {
       return `${matchLatam[3]}-${matchLatam[2].padStart(2, '0')}-${matchLatam[1].padStart(2, '0')}`;
     }
@@ -944,24 +944,18 @@
     }
   }
 
-  // --- Preprocesado de imagen para mejorar OCR en tablas y manuscritos ---
   async function preprocesarImagenParaOCR(file) {
     const bitmap = await createImageBitmap(file);
-    const escala = Math.min(2, Math.max(1.2, 1800 / Math.max(bitmap.width, bitmap.height)));
+    const maxLado = 1600;
+    const escala = Math.min(1.5, maxLado / Math.max(bitmap.width, bitmap.height));
     const canvas = document.createElement('canvas');
-    canvas.width = Math.round(bitmap.width * escala);
-    canvas.height = Math.round(bitmap.height * escala);
+    canvas.width = Math.max(1, Math.round(bitmap.width * escala));
+    canvas.height = Math.max(1, Math.round(bitmap.height * escala));
     const ctx = canvas.getContext('2d');
-    ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
 
-    const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
-    const d = imgData.data;
-    for (let i = 0; i < d.length; i += 4) {
-      const gray = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
-      const val = gray > 155 ? 255 : Math.max(0, (gray - 60) * 1.4);
-      d[i] = d[i + 1] = d[i + 2] = val;
-    }
-    ctx.putImageData(imgData, 0, 0);
+    ctx.filter = 'grayscale(100%) contrast(125%)';
+    ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    ctx.filter = 'none';
     return canvas;
   }
 
@@ -969,7 +963,7 @@
     for (const regex of patrones) {
       const match = texto.match(regex);
       if (match && match[1]) {
-        return match[1].replace(/^[:\s-]+/, '').trim();
+        return match[1].replace(/^[:|\s-]+/, '').trim();
       }
     }
     return '';
@@ -981,33 +975,34 @@
 
     const datos = {
       numeroControl: extraerCampoRegex(texto, [
-        /N[°ºo.]?\s*(?:DE\s*)?CONTROL\s*[:#-]?\s*N?[°ºo.]?\s*([A-Z0-9-]+)/i
+        /N[°ºo.]?\s*(?:DE\s*)?CONTROL[\s:|#-]*N?[°ºo.]?\s*([A-Z0-9-]+)/i,
+        /\bCONTROL[\s:|#-]+([0-9]{2,6})\b/i
       ]),
       fecha: normalizarFechaInput(
         extraerCampoRegex(texto, [
-          /FECHA\s*[:#-]?\s*(\d{1,2}\/\d{1,2}\/\d{4}|\d{4}-\d{2}-\d{2})/i
+          /FECHA[\s:|#-]*(\d{1,2}[/-]\d{1,2}[/-]\d{2,4}|\d{4}-\d{2}-\d{2})/i
         ])
       ),
-      ods: extraerCampoRegex(texto, [/N[°ºo.]?\s*ODS\s*[:#-]?\s*([A-Z0-9/-]+)/i]),
-      contrato: extraerCampoRegex(texto, [/CONTRATO\s*[:#-]?\s*([A-Z0-9/-]+)/i]),
-      contratante: extraerCampoRegex(texto, [/CONTRATANTE\s*[:#-]?\s*([^\n]+)/i]),
-      placaChuto: extraerCampoRegex(texto, [/PLACA\s*(?:DEL\s*)?CHUTO\s*[:#-]?\s*([A-Z0-9-]+)/i]),
-      numeroUnidad: extraerCampoRegex(texto, [/N[°ºo.]?\s*(?:DE\s*)?UNIDAD\s*[:#-]?\s*([A-Z0-9-]+)/i]),
-      placaVacuum: extraerCampoRegex(texto, [/PLACA\s*VACUUM\s*[:#-]?\s*([A-Z0-9-]+)/i]),
-      codigoEquipo: extraerCampoRegex(texto, [/C[ÓO]DIGO\s*[:#-]?\s*([A-Z0-9-]+)/i]),
-      capacidadBbl: extraerCampoRegex(texto, [/CAPACIDAD\s*(?:\(BBL\))?\s*[:#-]?\s*(\d+(?:[.,]\d+)?)/i]).replace(',', '.'),
-      origenLocacion: extraerCampoRegex(texto, [/ORIGEN\s*(?:\(LOCACI[ÓO]N\))?\s*[:#-]?\s*([^\n]+)/i]),
-      tanqueFosa: extraerCampoRegex(texto, [/TANQUE\s*\/?\s*FOSA\s*(?:N[°ºo.])?\s*[:#-]?\s*([^\n]+)/i]),
-      destinoDescarga: extraerCampoRegex(texto, [/DESTINO\s*(?:\(DESCARGA\))?\s*[:#-]?\s*([^\n]+)/i]),
-      nivelInicial: extraerCampoRegex(texto, [/NIVEL\s*INICIAL\s*[:#-]?\s*([^\n]+)/i]),
-      nivelFinal: extraerCampoRegex(texto, [/NIVEL\s*FINAL\s*[:#-]?\s*([^\n]+)/i]),
-      totalHoras: extraerCampoRegex(texto, [/TOTAL\s*DE\s*HORAS\s*[:#-]?\s*([^\n]+)/i]),
-      cantViajes: extraerCampoRegex(texto, [/CANT\.?\s*(?:DE\s*)?VIAJES\s*[:#-]?\s*(\d+)/i]),
-      conductor: extraerCampoRegex(texto, [/CONDUCTOR\s*[:#-]?\s*([A-Za-zÁÉÍÓÚÑáéíóúñ\s]{3,40})/i]),
-      conductorCI: extraerCampoRegex(texto, [/CONDUCTOR[\s\S]{0,60}?C\.?I\.?\s*[:#-]?\s*([VE]-?[\d.]+)/i]),
-      ayudante: extraerCampoRegex(texto, [/AYUDANTE\s*[:#-]?\s*([A-Za-zÁÉÍÓÚÑáéíóúñ\s]{3,40})/i]),
-      ayudanteCI: extraerCampoRegex(texto, [/AYUDANTE[\s\S]{0,60}?C\.?I\.?\s*[:#-]?\s*([VE]-?[\d.]+)/i]),
-      observaciones: extraerCampoRegex(texto, [/OBSERVACIONES\s*[:#-]?\s*([^\n]+)/i]),
+      ods: extraerCampoRegex(texto, [/ODS[\s:|#-]*([A-Z0-9/-]{4,})/i]),
+      contrato: extraerCampoRegex(texto, [/CONTRATO[\s:|#-]*([A-Z0-9/-]{4,})/i]),
+      contratante: extraerCampoRegex(texto, [/CONTRATANTE[\s:|#-]*([^\n|]+)/i]),
+      placaChuto: extraerCampoRegex(texto, [/PLACA\s*(?:DEL\s*)?CHUTO[\s:|#-]*([A-Z0-9-]{4,10})/i]),
+      numeroUnidad: extraerCampoRegex(texto, [/(?:N[°ºo.]?\s*(?:DE\s*)?UNIDAD|UNIDAD)[\s:|#-]*([A-Z0-9-]{1,6})/i]),
+      placaVacuum: extraerCampoRegex(texto, [/PLACA\s*VACUUM[\s:|#-]*([A-Z0-9-]{4,10})/i]),
+      codigoEquipo: extraerCampoRegex(texto, [/C[ÓO]DIGO[\s:|#-]*([A-Z0-9-]{2,12})/i]),
+      capacidadBbl: extraerCampoRegex(texto, [/CAPACIDAD[^\n\d]*(\d+(?:[.,]\d+)?)/i]).replace(',', '.'),
+      origenLocacion: extraerCampoRegex(texto, [/ORIGEN[^\n:|]*[:|]\s*([^\n|]+)/i]),
+      tanqueFosa: extraerCampoRegex(texto, [/TANQUE[^\n:|]*[:|]\s*([^\n|]+)/i]),
+      destinoDescarga: extraerCampoRegex(texto, [/DESTINO[^\n:|]*[:|]\s*([^\n|]+)/i]),
+      nivelInicial: extraerCampoRegex(texto, [/NIVEL\s*INICIAL[\s:|#-]*([^\n|]+)/i]),
+      nivelFinal: extraerCampoRegex(texto, [/NIVEL\s*FINAL[\s:|#-]*([^\n|]+)/i]),
+      totalHoras: extraerCampoRegex(texto, [/TOTAL\s*DE\s*HORAS[\s:|#-]*([0-9]+(?:[.,][0-9]+)?)/i]),
+      cantViajes: extraerCampoRegex(texto, [/VIAJES[\s:|#-]*([0-9]{1,3})/i]),
+      conductor: extraerCampoRegex(texto, [/CONDUCTOR[\s:|#-]*([A-Za-zÁÉÍÓÚÑáéíóúñ .]{3,40})/i]),
+      conductorCI: extraerCampoRegex(texto, [/CONDUCTOR[\s\S]{0,90}?C\.?\s*I\.?[\s:|#-]*([VE]?-?[\d.]{6,12})/i]),
+      ayudante: extraerCampoRegex(texto, [/AYUDANTE[\s:|#-]*([A-Za-zÁÉÍÓÚÑáéíóúñ .]{3,40})/i]),
+      ayudanteCI: extraerCampoRegex(texto, [/AYUDANTE[\s\S]{0,90}?C\.?\s*I\.?[\s:|#-]*([VE]?-?[\d.]{6,12})/i]),
+      observaciones: extraerCampoRegex(texto, [/OBSERVACIONES[\s:|#-]*([^\n]+)/i]),
       fluidos: []
     };
 
@@ -1052,7 +1047,7 @@
     if (!file || isImporting) return;
 
     if (typeof Tesseract === 'undefined') {
-      showToast('No se cargó el motor OCR (Tesseract). Verifica tu conexión.', 'error');
+      showToast('No se cargó Tesseract.js. Revisa la consola o CSP.', 'error');
       inputImportarTicket.value = '';
       return;
     }
@@ -1068,16 +1063,30 @@
       const { data: { text } } = await Tesseract.recognize(imagenProcesada, 'spa');
       console.log('OCR crudo:', text);
 
-      const extraidos = parsearTextoTicket(text);
+      const limpio = String(text || '').trim();
+      if (!limpio) {
+        showToast('El OCR no detectó texto legible en la imagen.', 'error');
+        return;
+      }
+
+      const extraidos = parsearTextoTicket(limpio);
+      const camposDetectados = Object.entries(extraidos).filter(([k, v]) =>
+        k !== 'fluidos' ? Boolean(v) : Array.isArray(v) && v.length > 0
+      ).length;
+
       editingRecordId = null;
       editingRecordKey = null;
       setControlLocked(false);
       llenarCamposDesdeOCR(extraidos);
 
-      showToast('Campos llenados desde la imagen. Revisa y pulsa Guardar.', 'success');
+      if (camposDetectados === 0) {
+        showToast('Se leyó texto, pero no coincidió con etiquetas. Revisa la consola.', 'info');
+      } else {
+        showToast(`Se llenaron ${camposDetectados} campo(s). Revisa y pulsa Guardar.`, 'success');
+      }
     } catch (err) {
       console.error('Error OCR:', err);
-      showToast('No se pudo analizar la imagen del ticket.', 'error');
+      showToast(`Error al analizar imagen: ${err?.message || err}`, 'error');
     } finally {
       isImporting = false;
       btnImportarTicket.disabled = false;
@@ -1098,7 +1107,6 @@
     });
   });
 
-  // --- Arranque inicial (100% Sheets) ---
   renderizarTopbar();
   setFechaHoy();
   syncFluidoOtroState();
