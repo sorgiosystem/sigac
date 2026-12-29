@@ -52,14 +52,6 @@
         <h2>Ticket de Servicio</h2>
       </div>
       <div class="toolbar-buttons">
-        <button type="button" class="btn btn-import" id="btnImportarTicket" title="Leer imagen de un ticket (OCR) y rellenar el formulario">
-          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <rect x="3" y="3" width="18" height="18" rx="2" ry="2" />
-            <circle cx="8.5" cy="8.5" r="1.5" />
-            <polyline points="21 15 16 10 5 21" />
-          </svg>
-          Importar Ticket
-        </button>
         <button type="button" class="btn btn-primary" id="btnGuardar">
           Guardar
         </button>
@@ -210,7 +202,7 @@
 
       <!-- Tarjeta 02: Equipo y Carga -->
       <section class="card">
-        <div class="card-header">
+        <div class="card-header" style="display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;">
           <div class="card-header-title">
             <span class="step-number">02</span>
             <div>
@@ -218,6 +210,14 @@
               <p>Datos de la unidad, fluido transportado, locaciones y niveles de operación</p>
             </div>
           </div>
+          <button type="button" class="btn btn-import no-print" id="btnImportarTicket" title="Leer imagen de un ticket (OCR) y rellenar el formulario">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="3" y="3" width="18" height="18" rx="2" ry="2" />
+              <circle cx="8.5" cy="8.5" r="1.5" />
+              <polyline points="21 15 16 10 5 21" />
+            </svg>
+            Importar Ticket
+          </button>
         </div>
 
         <div class="card-body form-sections">
