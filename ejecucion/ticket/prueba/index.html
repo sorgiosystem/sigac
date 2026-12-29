@@ -617,7 +617,41 @@
       </div>
     </div>
   </div>
-
+<!-- Modal de Crear Nuevo Reporte (Datos desde hoja Reportes en Google Sheets) -->
+  <div class="modal-backdrop no-print" id="modalReportes" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-wide">
+      <div class="modal-header">
+        <div>
+          <h3>Crear Nuevo Reporte</h3>
+          <p>Datos almacenados en la Base de Datos (Hoja: Reportes)</p>
+        </div>
+        <button type="button" class="modal-close" id="btnCerrarReportes" aria-label="Cerrar">&times;</button>
+      </div>
+      <div class="modal-body" id="listaReportes">
+        <div class="historial-toolbar" style="display:flex; flex-direction:column; gap:8px; margin-bottom:14px;">
+          <div class="historial-search-row" style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+            <input
+              type="search"
+              id="buscarReportesInput"
+              class="historial-search-input"
+              placeholder="Buscar en los registros de la hoja Reportes..."
+              style="flex:1; min-width:220px; padding:8px 12px; border:1px solid #cbd5e1; border-radius:6px; font-size:0.9rem;"
+            />
+            <button type="button" id="btnRecargarReportesSheet" class="btn btn-primary" style="white-space:nowrap;">
+              Actualizar
+            </button>
+          </div>
+          <div id="reportesSyncStatus" class="historial-sync-status" style="font-size:0.78rem; color:#64748b;"></div>
+        </div>
+        <div id="reportesItems" class="reportes-table-wrapper">
+          <!-- Generado dinámicamente por app.js -->
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" id="btnCerrarReportesFooter">Cerrar</button>
+      </div>
+    </div>
+  </div>
   <!-- Contenedor de Notificaciones Toast -->
   <div class="toast-container no-print" id="toastContainer"></div>
 
