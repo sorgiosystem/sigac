@@ -95,18 +95,35 @@
         </div>
       </div>
 
-      <!-- Tarjeta 01: Datos del Contrato y Control -->
+      <!-- Tarjeta 01: Datos del Contrato y del Servicio -->
       <section class="card">
         <div class="card-header">
           <div class="card-header-title">
+            <span class="step-number">01</span>
             <div>
-              <h3>Identificación del Contrato y Control del Ticket</h3>
+              <h3>Datos del Contrato y del Servicio</h3>
+              <p>Identificación administrativa, control del formato y fechas de ejecución</p>
             </div>
           </div>
         </div>
 
         <div class="card-body">
           <div class="form-grid">
+            <div class="form-group">
+              <label for="codigoFormato">Código de Formato</label>
+              <input type="text" id="codigoFormato" name="codigoFormato" placeholder="IAZ-MSA3-FOR-__-__-___" />
+            </div>
+
+            <div class="form-group">
+              <label for="revision">Revisión</label>
+              <input type="text" id="revision" name="revision" placeholder="00" />
+            </div>
+
+            <div class="form-group">
+              <label for="fechaFormato">Fecha de Formato</label>
+              <input type="text" id="fechaFormato" name="fechaFormato" placeholder="01/11/2027" />
+            </div>
+
             <div class="form-group">
               <label for="numeroControl">
                 N° de Control <span class="lock-hint no-print" id="lockStatusLabel">(Bloqueado)</span>
@@ -134,13 +151,18 @@
             </div>
 
             <div class="form-group">
-              <label for="fecha">Fecha</label>
+              <label for="fecha">Fecha del Ticket</label>
               <input type="date" id="fecha" name="fecha" />
             </div>
 
             <div class="form-group span-2">
-              <label for="contratante">Contratante</label>
+              <label for="contratante">Empresa Contratante</label>
               <input type="text" id="contratante" name="contratante" value="HAXCON INTERNACIONAL, C.A." />
+            </div>
+
+            <div class="form-group">
+              <label for="contrato">N° de Contrato</label>
+              <input type="text" id="contrato" name="contrato" value="HAXCON-MSA-3/MO-EQ-26" />
             </div>
 
             <div class="form-group span-2">
@@ -149,8 +171,38 @@
             </div>
 
             <div class="form-group span-2">
-              <label for="contrato">Contrato</label>
-              <input type="text" id="contrato" name="contrato" value="HAXCON-MSA-3/MO-EQ-26" />
+              <label for="numeroODT">N° ODT / Permiso</label>
+              <input type="text" id="numeroODT" name="numeroODT" placeholder="Sin especificar" />
+            </div>
+
+            <div class="form-group span-2">
+              <label for="lugarTrabajo">Lugar / Área de Trabajo</label>
+              <input type="text" id="lugarTrabajo" name="lugarTrabajo" placeholder="Ej: ESTACION O-16" />
+            </div>
+
+            <div class="form-group span-2">
+              <label for="dptoSolicitante">Dpto. Solicitante</label>
+              <input type="text" id="dptoSolicitante" name="dptoSolicitante" placeholder="Ej: LOGISTICA OPERACIONAL" />
+            </div>
+
+            <div class="form-group span-2">
+              <label for="personaSolicitante">Persona Solicitante</label>
+              <input type="text" id="personaSolicitante" name="personaSolicitante" placeholder="Nombre y apellido" />
+            </div>
+
+            <div class="form-group span-2">
+              <label for="telefonoContacto">Teléfono Contacto</label>
+              <input type="text" id="telefonoContacto" name="telefonoContacto" placeholder="Ej. 0414-0000000" />
+            </div>
+
+            <div class="form-group span-2">
+              <label for="fechaInicio">Fecha de Inicio</label>
+              <input type="date" id="fechaInicio" name="fechaInicio" />
+            </div>
+
+            <div class="form-group span-2">
+              <label for="fechaCulminacion">Fecha de Culminación</label>
+              <input type="date" id="fechaCulminacion" name="fechaCulminacion" />
             </div>
           </div>
         </div>
@@ -384,7 +436,7 @@
               type="search"
               id="buscarHistorialInput"
               class="historial-search-input"
-              placeholder="Buscar por N° control, contrato, fecha, ruta o conductor..."
+              placeholder="Buscar por N° control, contrato, fecha, lugar, ruta o conductor..."
               style="flex:1; min-width:220px; padding:8px 12px; border:1px solid #cbd5e1; border-radius:6px; font-size:0.9rem;"
             />
             <button type="button" id="btnRecargarHistorialSheet" class="btn btn-primary" style="white-space:nowrap;">
