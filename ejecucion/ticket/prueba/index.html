@@ -10,6 +10,7 @@
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
+
   <!-- Barra Superior de Estado -->
   <div class="tricolor-bar" aria-hidden="true"></div>
   <div class="user-topbar" id="user-topbar">
@@ -24,6 +25,7 @@
       </button>
     </div>
   </div>
+
   <!-- Encabezado Institucional SIGAC -->
   <header class="portal-header">
     <div class="header-inner">
@@ -40,8 +42,10 @@
       </div>
     </div>
   </header>
+
   <!-- Contenido Principal -->
   <main class="container main-content print-container">
+
     <!-- Barra de Herramientas Rápidas -->
     <section class="toolbar-card no-print">
       <div class="toolbar-title">
@@ -70,6 +74,12 @@
           Limpiar Todo
         </button>
         <button type="button" class="btn btn-primary" id="btnImprimir">
+          Imprimir / PDF
+        </button>
+      </div>
+    </section>
+
+    <form id="ticketForm" class="ticket-paper" autocomplete="off">
       <!-- Encabezado solo visible en Impresión -->
       <div class="print-doc-header print-only">
         <div>
@@ -84,12 +94,96 @@
           <div>Fecha: <strong id="printFechaText">—</strong></div>
         </div>
       </div>
+
       <!-- Tarjeta 01: Datos del Contrato y Control -->
       <section class="card">
         <div class="card-header">
           <div class="card-header-title">
             <div>
               <h3>Identificación del Contrato y Control del Ticket</h3>
+            </div>
+          </div>
+        </div>
+
+        <div class="card-body">
+          <div class="form-grid">
+            <div class="form-group">
+              <label for="numeroControl">
+                N° de Control <span class="lock-hint no-print" id="lockStatusLabel">(Bloqueado)</span>
+              </label>
+              <div class="control-input-group">
+                <input
+                  type="text"
+                  id="numeroControl"
+                  name="numeroControl"
+                  value="001"
+                  readonly
+                  aria-readonly="true"
+                  class="cell-mono control-locked"
+                />
+                <button
+                  type="button"
+                  id="btnIncrementarControl"
+                  title="Desbloquear, incrementar N° de control y limpiar datos del ticket conservando el contrato"
+                  aria-label="Incrementar número de control"
+                  class="btn btn-primary btn-increment-control no-print"
+                >
+                  +
+                </button>
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label for="fecha">Fecha</label>
+              <input type="date" id="fecha" name="fecha" />
+            </div>
+
+            <div class="form-group span-2">
+              <label for="contratante">Contratante</label>
+              <input type="text" id="contratante" name="contratante" value="HAXCON INTERNACIONAL, C.A." />
+            </div>
+
+            <div class="form-group span-2">
+              <label for="ods">N° ODS</label>
+              <input type="text" id="ods" name="ods" value="HAXCON-MSA-3/MO-EQ-26/1" />
+            </div>
+
+            <div class="form-group span-2">
+              <label for="contrato">Contrato</label>
+              <input type="text" id="contrato" name="contrato" value="HAXCON-MSA-3/MO-EQ-26" />
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Tarjeta 02: Equipo y Carga -->
+      <section class="card">
+        <div class="card-header">
+          <div class="card-header-title">
+            <span class="step-number">02</span>
+            <div>
+              <h3>Equipo y Carga</h3>
+              <p>Datos de la unidad, fluido transportado, locaciones y niveles de operación</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="card-body form-sections">
+          <!-- Datos de la unidad -->
+          <div class="form-grid-5">
+            <div class="form-group">
+              <label for="placaChuto">Placa del Chuto</label>
+              <input type="text" id="placaChuto" name="placaChuto" placeholder="Ej: A12BC3D" class="uppercase" />
+            </div>
+            <div class="form-group">
+              <label for="numeroUnidad">N° de Unidad</label>
+              <input type="text" id="numeroUnidad" name="numeroUnidad" placeholder="Ej: 04" />
+            </div>
+            <div class="form-group">
+              <label for="placaVacuum">Placa Vacuum</label>
+              <input type="text" id="placaVacuum" name="placaVacuum" placeholder="Ej: X98YZ7W" class="uppercase" />
+            </div>
+            <div class="form-group">
               <label for="codigoEquipo">Código</label>
               <input type="text" id="codigoEquipo" name="codigoEquipo" placeholder="Ej: VAC-04" class="uppercase" />
             </div>
@@ -98,13 +192,351 @@
               <input type="number" step="any" min="0" id="capacidadBbl" name="capacidadBbl" placeholder="Ej: 180" />
             </div>
           </div>
+
           <div class="section-divider"></div>
+
           <!-- Fluido transportado -->
           <div class="fluid-row">
             <span class="fluid-row-label">Fluido transportado:</span>
             <label class="fluid-pill">
               <input type="checkbox" name="fluido" value="Crudo" />
               <span>Crudo</span>
+            </label>
+            <label class="fluid-pill">
+              <input type="checkbox" name="fluido" value="Diluente" />
+              <span>Diluente</span>
+            </label>
+            <label class="fluid-pill">
+              <input type="checkbox" name="fluido" value="Agua" />
+              <span>Agua</span>
+            </label>
+            <div class="fluid-other-group">
+              <label class="fluid-pill">
+                <input type="checkbox" id="fluidoOtroCheck" name="fluido" value="Otro" />
+                <span>Otro:</span>
+              </label>
+              <input type="text" id="fluidoOtroTexto" name="fluidoOtroTexto" placeholder="Especifique fluido" disabled class="fluid-other-input" />
+            </div>
+          </div>
+
+          <div class="section-divider"></div>
+
+          <!-- Locaciones -->
+          <div class="form-grid-3">
+            <div class="form-group">
+              <label for="origenLocacion">Origen (locación)</label>
+              <input type="text" id="origenLocacion" name="origenLocacion" placeholder="Indique locación de origen" />
+            </div>
+            <div class="form-group">
+              <label for="tanqueFosa">Tanque / Fosa N°</label>
+              <input type="text" id="tanqueFosa" name="tanqueFosa" placeholder="Ej: TK-102 / Fosa 3" />
+            </div>
+            <div class="form-group">
+              <label for="destinoDescarga">Destino (descarga)</label>
+              <input type="text" id="destinoDescarga" name="destinoDescarga" placeholder="Indique locación de descarga" />
+            </div>
+          </div>
+
+          <!-- Niveles, viajes y horas -->
+          <div class="form-grid">
+            <div class="form-group">
+              <label for="nivelInicial">Nivel inicial</label>
+              <input type="text" id="nivelInicial" name="nivelInicial" placeholder="Ej: 12 pies / bbl" />
+            </div>
+            <div class="form-group">
+              <label for="nivelFinal">Nivel final</label>
+              <input type="text" id="nivelFinal" name="nivelFinal" placeholder="Ej: 4 pies / bbl" />
+            </div>
+            <div class="form-group">
+              <label for="cantViajes">Cant. de viajes</label>
+              <input type="number" min="0" step="1" id="cantViajes" name="cantViajes" placeholder="1" />
+            </div>
+            <div class="form-group">
+              <label for="totalHoras" class="label-with-badge">
+                <span>Total de horas</span>
+                <span class="auto-badge no-print">Auto</span>
+              </label>
+              <input type="text" id="totalHoras" name="totalHoras" placeholder="Ej: 3.5 hrs" class="cell-mono text-blue-bold" />
+            </div>
+          </div>
+
+          <div class="section-divider"></div>
+
+          <!-- Personal -->
+          <div class="form-grid">
+            <div class="form-group">
+              <label for="conductor">Conductor</label>
+              <input type="text" id="conductor" name="conductor" placeholder="Nombre y apellido" />
+            </div>
+            <div class="form-group">
+              <label for="conductorCI">C.I. (Conductor)</label>
+              <input type="text" id="conductorCI" name="conductorCI" placeholder="V-00.000.000" />
+            </div>
+            <div class="form-group">
+              <label for="ayudante">Ayudante</label>
+              <input type="text" id="ayudante" name="ayudante" placeholder="Nombre y apellido" />
+            </div>
+            <div class="form-group">
+              <label for="ayudanteCI">C.I. (Ayudante)</label>
+              <input type="text" id="ayudanteCI" name="ayudanteCI" placeholder="V-00.000.000" />
+            </div>
+          </div>
+
+          <!-- Observaciones -->
+          <div class="form-group">
+            <label for="observaciones">Observaciones</label>
+            <textarea id="observaciones" name="observaciones" rows="3" placeholder="Registre novedades, condiciones operativas o comentarios adicionales..."></textarea>
+          </div>
+        </div>
+      </section>
+
+      <!-- Tarjeta 03 y 04: Despachado / Recibido -->
+      <section class="summary-grid-equal">
+        <div class="card">
+          <div class="card-header">
+            <div class="card-header-title">
+              <span class="step-number">03</span>
+              <div>
+                <h3>Despachado por (Origen)</h3>
+                <p>Datos de entrega y registro de horas en locación de origen</p>
+              </div>
+            </div>
+          </div>
+          <div class="card-body form-sections">
+            <div class="form-group">
+              <label for="despachadoNombre">Nombre y apellido</label>
+              <input type="text" id="despachadoNombre" name="despachadoNombre" placeholder="Nombre completo" />
+            </div>
+            <div class="form-group">
+              <label for="despachadoCI">C.I.</label>
+              <input type="text" id="despachadoCI" name="despachadoCI" placeholder="V-00.000.000" />
+            </div>
+            <div class="form-grid-2">
+              <div class="form-group">
+                <label for="origenLlegada">Hora de llegada</label>
+                <input type="time" id="origenLlegada" name="origenLlegada" />
+              </div>
+              <div class="form-group">
+                <label for="origenSalida">Hora de salida</label>
+                <input type="time" id="origenSalida" name="origenSalida" />
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div class="card-header-title">
+              <span class="step-number">04</span>
+              <div>
+                <h3>Recibido por (Destino)</h3>
+                <p>Datos de recepción y registro de horas en punto de descarga</p>
+              </div>
+            </div>
+          </div>
+          <div class="card-body form-sections">
+            <div class="form-group">
+              <label for="recibidoNombre">Nombre y apellido</label>
+              <input type="text" id="recibidoNombre" name="recibidoNombre" placeholder="Nombre completo" />
+            </div>
+            <div class="form-group">
+              <label for="recibidoCI">C.I.</label>
+              <input type="text" id="recibidoCI" name="recibidoCI" placeholder="V-00.000.000" />
+            </div>
+            <div class="form-grid-2">
+              <div class="form-group">
+                <label for="destinoLlegada">Hora de llegada</label>
+                <input type="time" id="destinoLlegada" name="destinoLlegada" />
+              </div>
+              <div class="form-group">
+                <label for="destinoSalida">Hora de salida</label>
+                <input type="time" id="destinoSalida" name="destinoSalida" />
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </form>
+  </main>
+
+  <!-- Pie de Página Institucional -->
+  <footer class="app-footer no-print">
+    <div class="container footer-inner">
+      <span><strong>SIGAC</strong> • Sistema de Gestión y Administración de Contratos</span>
+      <span>Sorgio Systems • Todos los derechos reservados • 2026</span>
+    </div>
+  </footer>
+
+  <!-- Modal de Historial de Tickets Guardados (Solo Google Sheets) -->
+  <div class="modal-backdrop no-print" id="modalHistorial" aria-hidden="true">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <div>
+          <h3>Historial de Tickets Guardados</h3>
+          <p id="historialSubtitulo">Registros obtenidos desde Google Sheets</p>
+        </div>
+        <button type="button" class="modal-close" id="btnCerrarHistorial" aria-label="Cerrar">&times;</button>
+      </div>
+      <div class="modal-body" id="listaHistorial">
+        <div id="historialToolbar" class="historial-toolbar" style="display:flex; flex-direction:column; gap:8px; margin-bottom:14px;">
+          <div class="historial-search-row" style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+            <input
+              type="search"
+              id="buscarHistorialInput"
+              class="historial-search-input"
+              placeholder="Buscar por N° control, contrato, fecha, ruta o conductor..."
+              style="flex:1; min-width:220px; padding:8px 12px; border:1px solid #cbd5e1; border-radius:6px; font-size:0.9rem;"
+            />
+            <button type="button" id="btnRecargarHistorialSheet" class="btn btn-primary" style="white-space:nowrap;">
+              Actualizar Sheet
+            </button>
+          </div>
+          <div id="historialSyncStatus" class="historial-sync-status" style="font-size:0.78rem; color:#64748b;"></div>
+        </div>
+        <div id="historialItems">
+          <!-- Generado dinámicamente por app.js -->
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal de Importar Ticket desde Imagen (OCR + IA opcional) -->
+  <div class="modal-backdrop no-print" id="modalImportarTicket" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-wide">
+      <div class="modal-header">
+        <div>
+          <h3>Importar Ticket desde Imagen</h3>
+          <p>Sube o toma una foto del ticket para leer sus datos y rellenar el formulario</p>
+        </div>
+        <button type="button" class="modal-close" id="btnCerrarImportar" aria-label="Cerrar">&times;</button>
+      </div>
+
+      <div class="modal-body import-modal-body">
+        <!-- Zona de carga -->
+        <input type="file" id="inputImagenTicket" accept="image/*" hidden />
+        <input type="file" id="inputCamaraTicket" accept="image/*" capture="environment" hidden />
+
+        <div class="import-dropzone" id="importDropzone" tabindex="0" role="button" aria-label="Seleccionar o arrastrar una imagen del ticket">
+          <div class="import-dropzone-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+              <polyline points="17 8 12 3 7 8" />
+              <line x1="12" y1="3" x2="12" y2="15" />
+            </svg>
+          </div>
+          <div class="import-dropzone-text">
+            <strong>Arrastra una imagen aquí o haz clic para seleccionarla</strong>
+            <span>Compatible con JPG, PNG, WebP &bull; También puedes pegar con <code>Ctrl+V</code></span>
+          </div>
+          <div class="import-dropzone-actions">
+            <button type="button" class="btn btn-primary" id="btnSeleccionarImagen">Elegir imagen</button>
+            <button type="button" class="btn btn-secondary" id="btnTomarFoto">Usar cámara</button>
+          </div>
+        </div>
+
+        <!-- Vista previa y controles de lectura -->
+        <div class="import-workspace" id="importWorkspace" hidden>
+          <div class="import-preview-col">
+            <div class="import-preview-frame">
+              <img id="importPreviewImg" alt="Vista previa del ticket seleccionado" />
+            </div>
+            <div class="import-image-meta">
+              <span id="importImageName">ticket.jpg</span>
+              <div class="import-image-tools">
+                <button type="button" class="btn btn-secondary btn-xs" id="btnRotarIzq" title="Rotar 90° a la izquierda">↺ -90°</button>
+                <button type="button" class="btn btn-secondary btn-xs" id="btnRotarDer" title="Rotar 90° a la derecha">↻ +90°</button>
+                <button type="button" class="btn btn-secondary btn-xs" id="btnCambiarImagen">Cambiar</button>
+              </div>
+            </div>
+
+            <div class="import-controls-box">
+              <div class="form-group">
+                <label for="ocrFiltroImagen">Mejora de imagen para OCR</label>
+                <select id="ocrFiltroImagen">
+                  <option value="auto" selected>Automático (escala de grises y contraste)</option>
+                  <option value="binario">Alto contraste B/N (fotos de papel)</option>
+                  <option value="original">Original (capturas digitales nítidas)</option>
+                </select>
+              </div>
+
+              <div class="form-group">
+                <label for="ocrMotor">Motor de lectura</label>
+                <select id="ocrMotor">
+                  <option value="tesseract" selected>OCR Local (Gratis, sin clave API — texto impreso)</option>
+                  <option value="gemini">IA Gemini Vision (opcional — ideal para manuscrito)</option>
+                </select>
+              </div>
+
+              <div class="import-gemini-config" id="importGeminiConfig" hidden>
+                <div class="form-group">
+                  <label for="geminiApiKey">Clave API de Gemini (se guarda solo en tu navegador)</label>
+                  <div class="gemini-key-row">
+                    <input type="password" id="geminiApiKey" placeholder="AIza..." autocomplete="off" />
+                    <button type="button" class="btn btn-danger-ghost btn-xs" id="btnBorrarGeminiKey" title="Borrar clave guardada">Borrar</button>
+                  </div>
+                </div>
+                <div class="form-group">
+                  <label for="geminiModel">Modelo</label>
+                  <select id="geminiModel">
+                    <option value="gemini-2.5-flash" selected>gemini-2.5-flash (Recomendado)</option>
+                    <option value="gemini-2.0-flash">gemini-2.0-flash</option>
+                  </select>
+                </div>
+                <p class="import-hint">La imagen se envía directamente desde tu navegador a Google Gemini usando tu clave personal.</p>
+              </div>
+            </div>
+          </div>
+
+          <div class="import-results-col">
+            <!-- Progreso -->
+            <div class="import-progress" id="importProgress" hidden>
+              <div class="import-progress-header">
+                <span id="importProgressLabel">Preparando lectura...</span>
+                <strong id="importProgressPct">0%</strong>
+              </div>
+              <div class="import-progress-track">
+                <div class="import-progress-bar" id="importProgressBar" style="width: 0%;"></div>
+              </div>
+            </div>
+
+            <!-- Estado / Alerta -->
+            <div class="import-alert" id="importAlert" hidden></div>
+
+            <!-- Campos detectados -->
+            <div class="import-fields-section" id="importFieldsSection" hidden>
+              <div class="import-fields-header">
+                <div>
+                  <h4>Datos detectados (<span id="importFieldsCount">0</span>)</h4>
+                  <p>Revisa, corrige o desmarca cualquier campo antes de aplicarlo.</p>
+                </div>
+                <button type="button" class="btn btn-outline-primary btn-xs" id="btnToggleTodosCampos">Marcar todos</button>
+              </div>
+              <div class="import-fields-list" id="importFieldsList">
+                <!-- Generado dinámicamente por app.js -->
+              </div>
+              <div class="import-apply-options">
+                <label class="import-check-option">
+                  <input type="checkbox" id="optConservarContrato" checked />
+                  <span>Conservar Contrato / ODS / Contratante si no aparecen en la imagen</span>
+                </label>
+                <label class="import-check-option">
+                  <input type="checkbox" id="optLimpiarAntes" />
+                  <span>Limpiar el formulario antes de aplicar los datos</span>
+                </label>
+              </div>
+            </div>
+
+            <!-- Placeholder inicial -->
+            <div class="import-placeholder" id="importPlaceholder">
+              <p>Haz clic en <strong>Leer Imagen</strong> para extraer los datos del ticket automáticamente.</p>
+              <small>Los valores detectados aparecerán aquí para que puedas revisarlos antes de rellenar el formulario.</small>
+            </div>
+
+            <!-- Texto crudo OCR -->
+            <details class="import-raw-details" id="importRawDetails" hidden>
+              <summary>Ver / editar texto detectado (OCR)</summary>
+              <div class="import-raw-content">
+                <textarea id="ocrTextoRaw" rows="6" placeholder="Aquí aparecerá el texto leído de la imagen..."></textarea>
                 <button type="button" class="btn btn-secondary btn-xs" id="btnReanalizarTexto">Re-analizar texto</button>
               </div>
             </details>
