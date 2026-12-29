@@ -110,14 +110,13 @@
 
   const CONTRACT_FIELD_IDS = ['ods', 'contrato', 'contratante'];
 
-  // Exclusivamente en memoria desde Google Sheets
   let historialCache = [];
   let editingRecordId = null;
   let editingRecordKey = null;
   let isSaving = false;
   let isImporting = false;
   let isIncrementandoControl = false;
-  let origenUltimoHistorial = 'sheets'; // 'sheets' | 'error'
+  let origenUltimoHistorial = 'sheets';
   let errorUltimoHistorial = '';
   let cargaHistorialEnCurso = null;
 
@@ -291,7 +290,7 @@
     toast.className = `toast ${tipo}`;
     toast.textContent = mensaje;
     toastContainer.appendChild(toast);
-    setTimeout(() => toast.remove(), 3600);
+    setTimeout(() => toast.remove(), 4200);
   }
 
   function syncFluidoOtroState() {
@@ -318,10 +317,7 @@
     }
     const inicio = parseMinutos(origenLlegadaInput.value) ?? parseMinutos(destinoLlegadaInput.value);
     const fin = parseMinutos(destinoSalidaInput.value) ?? parseMinutos(origenSalidaInput.value);
-    if (inicio === null || fin === null) {
-      totalHorasInput.value = '';
-      return;
-    }
+    if (inicio === null || fin === null) return;
     let diff = fin - inicio;
     if (diff < 0) diff += 24 * 60;
     totalHorasInput.value = `${(diff / 60).toFixed(2).replace(/\.00$/, '')} hrs`;
@@ -341,7 +337,7 @@
     try {
       return JSON.parse(limpio);
     } catch (_) {
-      throw new Error('Respuesta no JSON de Apps Script (revisa permisos o URL de despliegue).');
+      throw new Error('Respuesta no JSON de Apps Script.');
     }
   }
 
@@ -429,9 +425,7 @@
           return { siguiente: formatearSiguienteControl(ultimoDirecto), origen: 'Google Sheets' };
         }
       }
-    } catch (err) {
-      console.warn('getUltimoControl falló:', err);
-    }
+    } catch (_) {}
 
     const lista = historialCache.length > 0 ? historialCache : await cargarHistorialDesdeSheets();
     const ultimoEnHistorial = obtenerUltimoControlDesdeLista(lista, contratoLimpio);
@@ -636,7 +630,6 @@
     if (badgeHistorial) badgeHistorial.textContent = String(cantidad ?? historialCache.length);
   }
 
-  // --- Conexión EXCLUSIVA con Google Sheets (con modulo=tickets) ---
   async function cargarHistorialDesdeSheets(forzar = false) {
     if (cargaHistorialEnCurso && !forzar) return cargaHistorialEnCurso;
 
@@ -951,7 +944,27 @@
     }
   }
 
-  // --- Importar Ticket desde Imagen (OCR + Llenado + Guardado) ---
+  // --- Preprocesado de imagen para mejorar OCR en tablas y manuscritos ---
+  async function preprocesarImagenParaOCR(file) {
+    const bitmap = await createImageBitmap(file);
+    const escala = Math.min(2, Math.max(1.2, 1800 / Math.max(bitmap.width, bitmap.height)));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.round(bitmap.width * escala);
+    canvas.height = Math.round(bitmap.height * escala);
+    const ctx = canvas.getContext('2d');
+    ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+
+    const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+    const d = imgData.data;
+    for (let i = 0; i < d.length; i += 4) {
+      const gray = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+      const val = gray > 155 ? 255 : Math.max(0, (gray - 60) * 1.4);
+      d[i] = d[i + 1] = d[i + 2] = val;
+    }
+    ctx.putImageData(imgData, 0, 0);
+    return canvas;
+  }
+
   function extraerCampoRegex(texto, patrones) {
     for (const regex of patrones) {
       const match = texto.match(regex);
@@ -968,19 +981,18 @@
 
     const datos = {
       numeroControl: extraerCampoRegex(texto, [
-        /(?:N[°ºo.]?\s*(?:DE\s*)?CONTROL|CONTROL|TICKET)\s*[:#-]?\s*([A-Z0-9-]+)/i
+        /N[°ºo.]?\s*(?:DE\s*)?CONTROL\s*[:#-]?\s*N?[°ºo.]?\s*([A-Z0-9-]+)/i
       ]),
       fecha: normalizarFechaInput(
         extraerCampoRegex(texto, [
-          /FECHA\s*[:#-]?\s*(\d{1,2}\/\d{1,2}\/\d{4}|\d{4}-\d{2}-\d{2})/i,
-          /(\d{1,2}\/\d{1,2}\/\d{4})/
+          /FECHA\s*[:#-]?\s*(\d{1,2}\/\d{1,2}\/\d{4}|\d{4}-\d{2}-\d{2})/i
         ])
       ),
-      ods: extraerCampoRegex(texto, [/(?:N[°ºo.]?\s*)?ODS\s*[:#-]?\s*([A-Z0-9/-]+)/i]),
+      ods: extraerCampoRegex(texto, [/N[°ºo.]?\s*ODS\s*[:#-]?\s*([A-Z0-9/-]+)/i]),
       contrato: extraerCampoRegex(texto, [/CONTRATO\s*[:#-]?\s*([A-Z0-9/-]+)/i]),
       contratante: extraerCampoRegex(texto, [/CONTRATANTE\s*[:#-]?\s*([^\n]+)/i]),
       placaChuto: extraerCampoRegex(texto, [/PLACA\s*(?:DEL\s*)?CHUTO\s*[:#-]?\s*([A-Z0-9-]+)/i]),
-      numeroUnidad: extraerCampoRegex(texto, [/(?:N[°ºo.]?\s*(?:DE\s*)?UNIDAD|UNIDAD)\s*[:#-]?\s*([A-Z0-9-]+)/i]),
+      numeroUnidad: extraerCampoRegex(texto, [/N[°ºo.]?\s*(?:DE\s*)?UNIDAD\s*[:#-]?\s*([A-Z0-9-]+)/i]),
       placaVacuum: extraerCampoRegex(texto, [/PLACA\s*VACUUM\s*[:#-]?\s*([A-Z0-9-]+)/i]),
       codigoEquipo: extraerCampoRegex(texto, [/C[ÓO]DIGO\s*[:#-]?\s*([A-Z0-9-]+)/i]),
       capacidadBbl: extraerCampoRegex(texto, [/CAPACIDAD\s*(?:\(BBL\))?\s*[:#-]?\s*(\d+(?:[.,]\d+)?)/i]).replace(',', '.'),
@@ -989,20 +1001,13 @@
       destinoDescarga: extraerCampoRegex(texto, [/DESTINO\s*(?:\(DESCARGA\))?\s*[:#-]?\s*([^\n]+)/i]),
       nivelInicial: extraerCampoRegex(texto, [/NIVEL\s*INICIAL\s*[:#-]?\s*([^\n]+)/i]),
       nivelFinal: extraerCampoRegex(texto, [/NIVEL\s*FINAL\s*[:#-]?\s*([^\n]+)/i]),
+      totalHoras: extraerCampoRegex(texto, [/TOTAL\s*DE\s*HORAS\s*[:#-]?\s*([^\n]+)/i]),
       cantViajes: extraerCampoRegex(texto, [/CANT\.?\s*(?:DE\s*)?VIAJES\s*[:#-]?\s*(\d+)/i]),
-      conductor: extraerCampoRegex(texto, [/CONDUCTOR\s*[:#-]?\s*([^\n]+)/i]),
-      conductorCI: extraerCampoRegex(texto, [/CONDUCTOR[\s\S]{0,40}?C\.?I\.?\s*[:#-]?\s*([VE]-?[\d.]+)/i]),
-      ayudante: extraerCampoRegex(texto, [/AYUDANTE\s*[:#-]?\s*([^\n]+)/i]),
-      ayudanteCI: extraerCampoRegex(texto, [/AYUDANTE[\s\S]{0,40}?C\.?I\.?\s*[:#-]?\s*([VE]-?[\d.]+)/i]),
-      observaciones: extraerCampoRegex(texto, [/OBSERVACIONES\s*[:#-]?\s*([\s\S]+?)(?:DESPACHADO|RECIBIDO|$)/i]),
-      despachadoNombre: extraerCampoRegex(texto, [/DESPACHADO\s*POR[\s\S]{0,40}?NOMBRE(?:\s*Y\s*APELLIDO)?\s*[:#-]?\s*([^\n]+)/i]),
-      despachadoCI: extraerCampoRegex(texto, [/DESPACHADO\s*POR[\s\S]{0,60}?C\.?I\.?\s*[:#-]?\s*([VE]-?[\d.]+)/i]),
-      origenLlegada: normalizarHoraInput(extraerCampoRegex(texto, [/DESPACHADO[\s\S]{0,140}?LLEGADA\s*[:#-]?\s*(\d{1,2}:\d{2})/i])),
-      origenSalida: normalizarHoraInput(extraerCampoRegex(texto, [/DESPACHADO[\s\S]{0,180}?SALIDA\s*[:#-]?\s*(\d{1,2}:\d{2})/i])),
-      recibidoNombre: extraerCampoRegex(texto, [/RECIBIDO\s*POR[\s\S]{0,40}?NOMBRE(?:\s*Y\s*APELLIDO)?\s*[:#-]?\s*([^\n]+)/i]),
-      recibidoCI: extraerCampoRegex(texto, [/RECIBIDO\s*POR[\s\S]{0,60}?C\.?I\.?\s*[:#-]?\s*([VE]-?[\d.]+)/i]),
-      destinoLlegada: normalizarHoraInput(extraerCampoRegex(texto, [/RECIBIDO[\s\S]{0,140}?LLEGADA\s*[:#-]?\s*(\d{1,2}:\d{2})/i])),
-      destinoSalida: normalizarHoraInput(extraerCampoRegex(texto, [/RECIBIDO[\s\S]{0,180}?SALIDA\s*[:#-]?\s*(\d{1,2}:\d{2})/i])),
+      conductor: extraerCampoRegex(texto, [/CONDUCTOR\s*[:#-]?\s*([A-Za-zÁÉÍÓÚÑáéíóúñ\s]{3,40})/i]),
+      conductorCI: extraerCampoRegex(texto, [/CONDUCTOR[\s\S]{0,60}?C\.?I\.?\s*[:#-]?\s*([VE]-?[\d.]+)/i]),
+      ayudante: extraerCampoRegex(texto, [/AYUDANTE\s*[:#-]?\s*([A-Za-zÁÉÍÓÚÑáéíóúñ\s]{3,40})/i]),
+      ayudanteCI: extraerCampoRegex(texto, [/AYUDANTE[\s\S]{0,60}?C\.?I\.?\s*[:#-]?\s*([VE]-?[\d.]+)/i]),
+      observaciones: extraerCampoRegex(texto, [/OBSERVACIONES\s*[:#-]?\s*([^\n]+)/i]),
       fluidos: []
     };
 
@@ -1024,19 +1029,17 @@
       'numeroControl', 'fecha', 'ods', 'contrato', 'contratante',
       'placaChuto', 'numeroUnidad', 'placaVacuum', 'codigoEquipo', 'capacidadBbl',
       'origenLocacion', 'tanqueFosa', 'destinoDescarga', 'nivelInicial', 'nivelFinal',
-      'cantViajes', 'conductor', 'conductorCI', 'ayudante', 'ayudanteCI',
-      'observaciones', 'despachadoNombre', 'despachadoCI', 'origenLlegada', 'origenSalida',
-      'recibidoNombre', 'recibidoCI', 'destinoLlegada', 'destinoSalida'
+      'totalHoras', 'cantViajes', 'conductor', 'conductorCI', 'ayudante', 'ayudanteCI',
+      'observaciones'
     ].forEach((id) => setIfFound(id, extraidos[id]));
 
     if (Array.isArray(extraidos.fluidos) && extraidos.fluidos.length > 0) {
       document.querySelectorAll('input[name="fluido"]').forEach((el) => {
-        if (extraidos.fluidos.includes(el.value)) el.checked = true;
+        el.checked = extraidos.fluidos.includes(el.value);
       });
     }
 
     syncFluidoOtroState();
-    calcularTotalHoras();
     syncPrintHeader();
   }
 
@@ -1061,15 +1064,17 @@
     showToast('Analizando imagen del ticket...', 'info');
 
     try {
-      const { data: { text } } = await Tesseract.recognize(file, 'spa');
-      const extraidos = parsearTextoTicket(text);
+      const imagenProcesada = await preprocesarImagenParaOCR(file);
+      const { data: { text } } = await Tesseract.recognize(imagenProcesada, 'spa');
+      console.log('OCR crudo:', text);
 
+      const extraidos = parsearTextoTicket(text);
       editingRecordId = null;
       editingRecordKey = null;
+      setControlLocked(false);
       llenarCamposDesdeOCR(extraidos);
 
-      showToast('Campos llenados. Guardando en Google Sheets...', 'info');
-      await guardarTicket();
+      showToast('Campos llenados desde la imagen. Revisa y pulsa Guardar.', 'success');
     } catch (err) {
       console.error('Error OCR:', err);
       showToast('No se pudo analizar la imagen del ticket.', 'error');
