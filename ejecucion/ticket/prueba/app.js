@@ -2656,7 +2656,185 @@
     window.__sigacTicketImportado = true;
     aplicarDatosImportados();
   });
+// =========================================================
+  // Modal "Crear Nuevo Reporte" (Hoja: Reportes )
+  // =========================================================
+  const API_MODULO_REPORTES = 'reportes';
+  const btnCrearNuevoReporte = document.getElementById('btnCrearNuevoReporte');
+  const modalReportes = document.getElementById('modalReportes');
+  const btnCerrarReportes = document.getElementById('btnCerrarReportes');
+  const btnCerrarReportesFooter = document.getElementById('btnCerrarReportesFooter');
+  const btnRecargarReportesSheet = document.getElementById('btnRecargarReportesSheet');
+  const buscarReportesInput = document.getElementById('buscarReportesInput');
+  const reportesSyncStatus = document.getElementById('reportesSyncStatus');
+  const reportesItems = document.getElementById('reportesItems');
 
+  let reportesCache = [];
+  let origenUltimoReportes = 'sheets';
+  let errorUltimoReportes = '';
+  let cargaReportesEnCurso = null;
+
+  async function consultarHojaReportes(paramsObj = {}) {
+    const sep = GOOGLE_SHEET_URL.includes('?') ? '&' : '?';
+    const params = new URLSearchParams({
+      modulo: API_MODULO_REPORTES,
+      hoja: 'Reportes',
+      ...paramsObj,
+      t: String(Date.now())
+    });
+    const response = await fetch(`${GOOGLE_SHEET_URL}${sep}${params.toString()}`, {
+      method: 'GET',
+      cache: 'no-store',
+      redirect: 'follow'
+    });
+    return parseJsonResponse(response);
+  }
+
+  async function cargarReportesDesdeSheets(forzar = false) {
+    if (cargaReportesEnCurso && !forzar) return cargaReportesEnCurso;
+
+    const ejecutar = async () => {
+      const consultas = [
+        { action: 'getReportes' },
+        { action: 'getHistorial' },
+        { action: 'listar' },
+        {}
+      ];
+      let ultimoError = null;
+
+      for (const params of consultas) {
+        try {
+          const json = await consultarHojaReportes(params);
+          let listaRemota = extraerListaRegistros(json);
+          if (!listaRemota && typeof json?.data === 'string') {
+            try {
+              listaRemota = extraerListaRegistros(JSON.parse(json.data));
+            } catch (_) {}
+          }
+
+          if (Array.isArray(listaRemota)) {
+            reportesCache = listaRemota;
+            origenUltimoReportes = 'sheets';
+            errorUltimoReportes = '';
+            return reportesCache;
+          }
+
+          const mensajeError = json?.message || json?.error || json?.msg || json?.mensaje;
+          ultimoError = new Error(mensajeError || 'La API no devolvió registros para la hoja Reportes');
+        } catch (err) {
+          ultimoError = err;
+        }
+      }
+
+      reportesCache = [];
+      origenUltimoReportes = 'error';
+      errorUltimoReportes = ultimoError?.message || 'Sin conexión con Google Sheets';
+      return reportesCache;
+    };
+
+    cargaReportesEnCurso = ejecutar().finally(() => {
+      cargaReportesEnCurso = null;
+    });
+    return cargaReportesEnCurso;
+  }
+
+  function filtrarReportes(lista, termino) {
+    const q = String(termino || '').trim().toLowerCase();
+    if (!q) return lista;
+    return lista.filter((item) => {
+      if (item && typeof item === 'object') {
+        return Object.values(item).join(' ').toLowerCase().includes(q);
+      }
+      return String(item || '').toLowerCase().includes(q);
+    });
+  }
+
+  function renderizarReportes(lista = reportesCache, filtro = '') {
+    if (!reportesItems) return;
+
+    if (origenUltimoReportes === 'error') {
+      if (reportesSyncStatus) {
+        reportesSyncStatus.textContent = `Error al cargar la hoja Reportes: ${errorUltimoReportes}`;
+      }
+      reportesItems.innerHTML = `<div class="reportes-empty">No se pudo cargar desde Google Sheets (${escapeHtml(errorUltimoReportes)}).</div>`;
+      return;
+    }
+
+    const filtrados = filtrarReportes(lista, filtro);
+    if (reportesSyncStatus) {
+      reportesSyncStatus.textContent = `Google Sheets (Hoja: Reportes) · ${filtrados.length} de ${lista.length} registro(s).`;
+    }
+
+    if (!filtrados.length) {
+      reportesItems.innerHTML = '<div class="reportes-empty">No hay registros en la hoja Reportes para este criterio.</div>';
+      return;
+    }
+
+    // Obtener columnas dinámicamente de los datos recibidos
+    const columnas = [];
+    filtrados.forEach((row) => {
+      if (row && typeof row === 'object') {
+        Object.keys(row).forEach((key) => {
+          if (!columnas.includes(key)) columnas.push(key);
+        });
+      }
+    });
+
+    const thead = `<thead><tr>${columnas.map((col) => `<th>${escapeHtml(col)}</th>`).join('')}</tr></thead>`;
+    const tbody = `<tbody>${filtrados
+      .map((row) => {
+        const celdas = columnas
+          .map((col) => {
+            const val = row?.[col];
+            const texto = Array.isArray(val) ? val.join(', ') : val ?? '';
+            return `<td>${escapeHtml(String(texto))}</td>`;
+          })
+          .join('');
+        return `<tr>${celdas}</tr>`;
+      })
+      .join('')}</tbody>`;
+
+    reportesItems.innerHTML = `<table class="reportes-table">${thead}${tbody}</table>`;
+  }
+
+  function abrirModalReportes() {
+    if (!modalReportes) return;
+    modalReportes.classList.add('open');
+    modalReportes.setAttribute('aria-hidden', 'false');
+  }
+
+  function cerrarModalReportes() {
+    if (!modalReportes) return;
+    modalReportes.classList.remove('open');
+    modalReportes.setAttribute('aria-hidden', 'true');
+  }
+
+  async function refrescarModalReportes() {
+    if (reportesItems) {
+      reportesItems.innerHTML = '<div class="reportes-empty">Consultando hoja Reportes en Google Sheets...</div>';
+    }
+    if (reportesSyncStatus) {
+      reportesSyncStatus.textContent = 'Consultando Google Sheets...';
+    }
+    await cargarReportesDesdeSheets(true);
+    renderizarReportes(reportesCache, buscarReportesInput?.value || '');
+  }
+
+  btnCrearNuevoReporte?.addEventListener('click', async () => {
+    abrirModalReportes();
+    await refrescarModalReportes();
+  });
+
+  btnCerrarReportes?.addEventListener('click', cerrarModalReportes);
+  btnCerrarReportesFooter?.addEventListener('click', cerrarModalReportes);
+  modalReportes?.addEventListener('click', (e) => {
+    if (e.target === modalReportes) cerrarModalReportes();
+  });
+
+  btnRecargarReportesSheet?.addEventListener('click', refrescarModalReportes);
+  buscarReportesInput?.addEventListener('input', () => {
+    renderizarReportes(reportesCache, buscarReportesInput.value);
+  });
   // --- Arranque inicial (100% Sheets) ---
   renderizarTopbar();
   setFechaHoy();
