@@ -106,7 +106,14 @@
   const btnGuardar = document.getElementById('btnGuardar');
   const toastContainer = document.getElementById('toastContainer');
 
-  const CONTRACT_FIELD_IDS = ['ods', 'contrato', 'contratante'];
+  const CONTRACT_FIELD_IDS = [
+    'codigoFormato',
+    'revision',
+    'fechaFormato',
+    'ods',
+    'contrato',
+    'contratante'
+  ];
 
   // Exclusivamente en memoria desde Google Sheets
   let historialCache = [];
@@ -187,9 +194,19 @@
       id,
       numeroControl,
       fecha,
+      codigoFormato: pickField(item, ['codigoFormato', 'codigo_formato'], ''),
+      revision: pickField(item, ['revision'], ''),
+      fechaFormato: pickField(item, ['fechaFormato', 'fecha_formato'], ''),
       ods: pickField(item, ['ods', 'n_ods'], ''),
       contrato,
       contratante: pickField(item, ['contratante', 'cliente'], ''),
+      numeroODT: pickField(item, ['numeroODT', 'numero_odt', 'odt'], ''),
+      lugarTrabajo: pickField(item, ['lugarTrabajo', 'lugar_trabajo', 'lugar'], ''),
+      dptoSolicitante: pickField(item, ['dptoSolicitante', 'dpto_solicitante'], ''),
+      personaSolicitante: pickField(item, ['personaSolicitante', 'persona_solicitante'], ''),
+      telefonoContacto: pickField(item, ['telefonoContacto', 'telefono_contacto', 'telefono'], ''),
+      fechaInicio: normalizarFechaInput(pickField(item, ['fechaInicio', 'fecha_inicio'], '')),
+      fechaCulminacion: normalizarFechaInput(pickField(item, ['fechaCulminacion', 'fecha_culminacion'], '')),
       placaChuto: pickField(item, ['placaChuto', 'placa_chuto'], ''),
       numeroUnidad: pickField(item, ['numeroUnidad', 'numero_unidad', 'unidad'], ''),
       placaVacuum: pickField(item, ['placaVacuum', 'placa_vacuum'], ''),
@@ -524,9 +541,19 @@
       usuarioRol: sesionActual.rol,
       numeroControl: (numeroControlInput?.value || '').trim() || '001',
       fecha: normalizarFechaInput(fechaInput?.value || ''),
+      codigoFormato: document.getElementById('codigoFormato')?.value || '',
+      revision: document.getElementById('revision')?.value || '',
+      fechaFormato: document.getElementById('fechaFormato')?.value || '',
       ods: document.getElementById('ods')?.value || '',
       contrato: document.getElementById('contrato')?.value || '',
       contratante: document.getElementById('contratante')?.value || '',
+      numeroODT: document.getElementById('numeroODT')?.value || '',
+      lugarTrabajo: document.getElementById('lugarTrabajo')?.value || '',
+      dptoSolicitante: document.getElementById('dptoSolicitante')?.value || '',
+      personaSolicitante: document.getElementById('personaSolicitante')?.value || '',
+      telefonoContacto: document.getElementById('telefonoContacto')?.value || '',
+      fechaInicio: normalizarFechaInput(document.getElementById('fechaInicio')?.value || ''),
+      fechaCulminacion: normalizarFechaInput(document.getElementById('fechaCulminacion')?.value || ''),
       placaChuto: document.getElementById('placaChuto')?.value || '',
       numeroUnidad: document.getElementById('numeroUnidad')?.value || '',
       placaVacuum: document.getElementById('placaVacuum')?.value || '',
@@ -570,8 +597,13 @@
       if (el) el.value = val || '';
     };
 
-    ['ods', 'contrato', 'contratante', 'placaChuto', 'numeroUnidad', 'placaVacuum', 'codigoEquipo', 'capacidadBbl']
-      .forEach((k) => setVal(k, data[k]));
+    [
+      'codigoFormato', 'revision', 'fechaFormato',
+      'ods', 'contrato', 'contratante', 'numeroODT',
+      'lugarTrabajo', 'dptoSolicitante', 'personaSolicitante',
+      'telefonoContacto', 'fechaInicio', 'fechaCulminacion',
+      'placaChuto', 'numeroUnidad', 'placaVacuum', 'codigoEquipo', 'capacidadBbl'
+    ].forEach((k) => setVal(k, data[k]));
 
     const fluidosGuardados = normalizarFluidos(data.fluidos).map((f) => f.toLowerCase());
     const conocidos = ['crudo', 'diluente', 'agua', 'otro'];
@@ -748,7 +780,10 @@
         item.fecha,
         item.contrato,
         item.ods,
+        item.numeroODT,
         item.contratante,
+        item.lugarTrabajo,
+        item.personaSolicitante,
         item.origenLocacion,
         item.destinoDescarga,
         item.conductor,
@@ -906,7 +941,6 @@
     const numeroControlActual = (numeroControlInput?.value || '').trim() || '001';
     const contratoActual = (contratoInput?.value || '').trim();
 
-    // Verifica contra Sheets antes de guardar para detectar duplicados o registros existentes
     let listaReferencia = historialCache;
     if (!editingRecordId || listaReferencia.length === 0) {
       try {
@@ -972,11 +1006,21 @@
   const GEMINI_KEY_STORAGE = 'sigac_gemini_api_key_v1';
 
   const CAMPOS_IMPORTABLES = [
+    { key: 'codigoFormato', label: 'Código de Formato', type: 'text' },
+    { key: 'revision', label: 'Revisión', type: 'text' },
+    { key: 'fechaFormato', label: 'Fecha de Formato', type: 'text' },
     { key: 'numeroControl', label: 'N° de Control', type: 'text' },
-    { key: 'fecha', label: 'Fecha', type: 'date' },
-    { key: 'contratante', label: 'Contratante', type: 'text' },
+    { key: 'fecha', label: 'Fecha del Ticket', type: 'date' },
+    { key: 'contratante', label: 'Empresa Contratante', type: 'text' },
     { key: 'ods', label: 'N° ODS', type: 'text' },
-    { key: 'contrato', label: 'Contrato', type: 'text' },
+    { key: 'numeroODT', label: 'N° ODT / Permiso', type: 'text' },
+    { key: 'contrato', label: 'N° de Contrato', type: 'text' },
+    { key: 'lugarTrabajo', label: 'Lugar / Área de Trabajo', type: 'text' },
+    { key: 'dptoSolicitante', label: 'Dpto. Solicitante', type: 'text' },
+    { key: 'personaSolicitante', label: 'Persona Solicitante', type: 'text' },
+    { key: 'telefonoContacto', label: 'Teléfono Contacto', type: 'text' },
+    { key: 'fechaInicio', label: 'Fecha de Inicio', type: 'date' },
+    { key: 'fechaCulminacion', label: 'Fecha de Culminación', type: 'date' },
     { key: 'placaChuto', label: 'Placa del Chuto', type: 'text' },
     { key: 'numeroUnidad', label: 'N° de Unidad', type: 'text' },
     { key: 'placaVacuum', label: 'Placa Vacuum', type: 'text' },
@@ -1060,7 +1104,6 @@
     const raw = limpiarValorOcr(valor);
     if (!raw) return '';
 
-    // YYYY-MM-DD
     const mIso = raw.match(/\b(\d{4})[\/\-.\s](\d{1,2})[\/\-.\s](\d{1,2})\b/);
     if (mIso) {
       const mm = mIso[2].padStart(2, '0');
@@ -1070,7 +1113,6 @@
       }
     }
 
-    // DD/MM/YYYY o DD-MM-YY
     const rawDigitFix = raw.replace(/\b([0-9OolI]{1,2})[\/\-.]([0-9OolI]{1,2})[\/\-.]([0-9OolI]{2,4})\b/, (_, d, m, y) => {
       return `${corregirDigitosOcr(d)}/${corregirDigitosOcr(m)}/${corregirDigitosOcr(y)}`;
     });
@@ -1085,7 +1127,6 @@
       }
     }
 
-    // "28 de diciembre de 2026"
     const mEs = stripAccents(raw).match(/\b(\d{1,2})\s+(?:de\s+)?([a-z]{3,12})\s+(?:de\s+|del\s+)?(\d{4})\b/);
     if (mEs && MESES_ES[mEs[2]]) {
       const dd = mEs[1].padStart(2, '0');
@@ -1135,7 +1176,6 @@
   }
 
   function extraerFluidosTexto(valor) {
-    // No recortar corchetes/casillas iniciales para no romper "[x] Crudo"
     const raw = String(valor || '').replace(/\s+/g, ' ').trim();
     const resultado = { fluidos: [], fluidoOtroTexto: '' };
     if (!raw) return resultado;
@@ -1147,7 +1187,6 @@
       { key: 'Otro', re: /\botro\b/i }
     ];
 
-    // Buscar marcas de casilla explícitas antes del nombre del fluido
     const checkedPattern = /(?:[\[({]\s*[xX✓✔■●☒]\s*[\])}]|[☑✓✔☒■●])\s*(crudo|diluente|agua|otro)/gi;
     let mCheck;
     while ((mCheck = checkedPattern.exec(raw)) !== null) {
@@ -1156,7 +1195,6 @@
       if (hit && !resultado.fluidos.includes(hit.key)) resultado.fluidos.push(hit.key);
     }
 
-    // Si no hubo marcas gráficas, aceptar mención directa salvo cuando aparecen los 3 juntos sin marcar
     if (resultado.fluidos.length === 0) {
       const presentes = conocidos.filter((c) => c.re.test(raw)).map((c) => c.key);
       const soloNombres = presentes.filter((k) => k !== 'Otro');
@@ -1186,7 +1224,7 @@
   function esLineaEncabezadoOSeccion(linea) {
     const s = stripAccents(linea).trim();
     if (!s) return true;
-    return /^(0?[1-4]\s+)?(identificacion del contrato|equipo y carga|datos de la unidad|despachado por|recibido por|ticket de servicio|modulo operativo|servicio en linea|inversiones mara|rif\s+[jvge]-?|datos de entrega|datos de recepcion)/.test(s);
+    return /^(0?[1-4]\s+)?(identificacion del contrato|datos del contrato|equipo y carga|datos de la unidad|despachado por|recibido por|ticket de servicio|modulo operativo|servicio en linea|inversiones mara|rif\s+[jvge]-?|datos de entrega|datos de recepcion)/.test(s);
   }
 
   const NRO_TOKEN = 'n(?:[°ºo*\\.]|ro\\.?)?';
@@ -1201,7 +1239,7 @@
     { key: 'placaChuto', re: /\bplaca\s*(?:del\s*)?chuto(?:\s*[:#]|\s+-\s+|\s*$|\s+)/gi },
     { key: 'numeroUnidad', re: new RegExp(`\\b(?:${NRO_TOKEN}\\s*(?:de\\s*)?unidad|unidad\\s*${NRO_TOKEN})(?:\\s*[:#]|\\s+-\\s+|\\s*$|\\s+)`, 'gi') },
     { key: 'placaVacuum', re: /\bplaca\s*(?:del\s*)?vacuum(?:\s*[:#]|\s+-\s+|\s*$|\s+)/gi },
-    { key: 'codigoEquipo', re: /\bc[oó]digo(?:\s*(?:de\s*)?equipo)?(?:\s*[:#]|\s+-\s+|\s*$|\s+)/gi },
+    { key: 'codigoEquipo', re: /\bc[oó]digo(?:\s*(?:de\\s*)?equipo)?(?:\s*[:#]|\s+-\s+|\s*$|\s+)/gi },
     { key: 'capacidadBbl', re: /\bcapacidad(?:\s*\(?\s*bbl\s*\)?)?(?:\s*[:#]|\s+-\s+|\s*$|\s+)/gi },
     { key: 'fluidos', re: /\bfluido\s*transportado(?:\s*[:#]|\s+-\s+|\s*$|\s+)/gi },
     { key: 'origenLocacion', re: /\borigen\s*\(\s*locaci[oó]n\s*\)(?:\s*[:#]|\s+-\s+|\s*$|\s+)|\borigen\s*[:#]\s*/gi },
@@ -1228,7 +1266,6 @@
       def.re.lastIndex = 0;
       let m;
       while ((m = def.re.exec(linea)) !== null) {
-        // Evitar que "ODS-2026-77" o "CT-9001" sean cortados como si la palabra fuera etiqueta
         const prevChar = m.index > 0 ? linea[m.index - 1] : '';
         if (prevChar && /[A-Za-z0-9\-/]/.test(prevChar)) continue;
         matches.push({
@@ -1240,7 +1277,6 @@
       }
     }
     matches.sort((a, b) => a.start - b.start || b.end - a.end);
-    // Eliminar solapamientos manteniendo el match más específico (más largo / primero)
     const filtrados = [];
     for (const item of matches) {
       const prev = filtrados[filtrados.length - 1];
@@ -1264,7 +1300,7 @@
       .map((l) => l.replace(/\s+/g, ' ').trim())
       .filter(Boolean);
 
-    let seccion = 'general'; // 'general' | 'despachado' | 'recibido'
+    let seccion = 'general';
     let modoDosColumnas = false;
     let capturandoObs = false;
     const obsLines = [];
@@ -1401,7 +1437,6 @@
       const linea = lines[i];
       const lineaSinAcentos = stripAccents(linea);
 
-      // Detectar cambios de sección
       const tieneDespachado = /despachad[oa]\s*por/.test(lineaSinAcentos);
       const tieneRecibido = /recibid[oa]\s*por/.test(lineaSinAcentos);
       if (tieneDespachado && tieneRecibido) {
@@ -1429,7 +1464,6 @@
         continue;
       }
 
-      // Saltar encabezados/títulos de tarjetas para no confundir palabras como "Contrato" o "Control"
       if (esLineaEncabezadoOSeccion(linea)) {
         capturandoObs = false;
         continue;
@@ -1437,7 +1471,6 @@
 
       const tags = encontrarEtiquetasEnLinea(linea);
 
-      // Continuación de observaciones si no hay etiquetas nuevas ni encabezado
       if (capturandoObs) {
         if (tags.length === 0 && !esLineaEncabezadoOSeccion(linea)) {
           const obsLine = limpiarValorOcr(linea);
@@ -1448,14 +1481,12 @@
       }
 
       if (tags.length === 0) {
-        // Casillas de fluido u "Otro: <texto>" en línea independiente
         if ((/\b(crudo|diluente)\b/i.test(linea) && /[\[({☑✓✔☒■●]|otro\s*:/i.test(linea)) || /^otro\s*[:\-]\s*\S/i.test(linea)) {
           asignarCampo('fluidos', linea, seccion);
         }
         continue;
       }
 
-      // Contar cuántas veces aparece cada etiqueta en la misma línea (útil para 2 columnas impresas)
       const conteoPorKey = {};
       tags.forEach((t) => {
         conteoPorKey[t.key] = (conteoPorKey[t.key] || 0) + 1;
@@ -1470,7 +1501,6 @@
 
         let valorSegmento = linea.slice(tag.end, nextTag ? nextTag.start : linea.length).trim();
 
-        // Si el valor está vacío y es la última etiqueta de la línea, mirar la línea siguiente
         if (!valorSegmento && !nextTag && i + 1 < lines.length) {
           const sigLinea = lines[i + 1];
           const sigTags = encontrarEtiquetasEnLinea(sigLinea);
@@ -1480,7 +1510,6 @@
           }
         }
 
-        // Caso especial: dos C.I. en una sola línea en modo 2 columnas
         if (modoDosColumnas && tag.key === 'ciGenerica' && conteoPorKey.ciGenerica === 1) {
           const todasCI = valorSegmento.match(/[VEve]?\s*[-.]?\s*\d[\d.\s]{4,11}\d/g) || [];
           if (todasCI.length >= 2) {
@@ -1490,7 +1519,6 @@
           }
         }
 
-        // Si una línea de etiqueta única tiene "Hora de llegada" sin ":" y la siguiente línea es un par de horas
         if (tag.key === 'horaLlegada' && !valorSegmento && i + 1 < lines.length) {
           const horas = lines[i + 1].match(/\d{1,2}[:;.]\d{2}(?:\s*(?:a\.?m\.?|p\.?m\.?))?/gi);
           if (horas && horas.length >= 1) {
@@ -1510,7 +1538,6 @@
       resultado.observaciones = obsLines.join('\n').trim();
     }
 
-    // Respaldos globales sobre el texto completo si aún faltan campos clave
     if (!resultado.fecha) {
       const mFechaGlobal = textNorm.match(/\b(\d{4}-\d{2}-\d{2}|\d{1,2}[\/\-]\d{1,2}[\/\-]\d{2,4})\b/);
       if (mFechaGlobal) {
@@ -1531,7 +1558,6 @@
       if (mContrato) resultado.contrato = limpiarValorOcr(mContrato[1]);
     }
 
-    // Limpiar entradas vacías
     Object.keys(resultado).forEach((k) => {
       if (Array.isArray(resultado[k])) {
         if (resultado[k].length === 0) delete resultado[k];
@@ -1793,7 +1819,6 @@
               d[i] = v; d[i + 1] = v; d[i + 2] = v;
             }
           } else {
-            // Estiramiento lineal de contraste (percentil 2% - 98%)
             const lowCut = Math.floor(totalPx * 0.02);
             const highCut = Math.floor(totalPx * 0.98);
             let acc = 0; let minG = 0; let maxG = 255;
@@ -1847,8 +1872,6 @@
     return tesseractLoadPromise;
   }
 
-  // Coordenadas normalizadas (x0, y0, x1, y1) calibradas para el formato
-  // INVERSIONES AZUL C.A. (INVERAZULCA) - TICKET DE SERVICIO / DESCARGA
   const INVERAZULCA_CELLS = [
     { key: 'headerContrato',   rect: [0.300, 0.072, 0.755, 0.140], kind: 'header', psm: '6' },
     { key: 'ods',              rect: [0.834, 0.025, 0.994, 0.068], kind: 'code',   psm: '7' },
@@ -1890,7 +1913,6 @@
     { key: 'destinoSalida',    rect: [0.688, 0.948, 0.990, 0.989], kind: 'time',   psm: '7', hand: true }
   ];
 
-  // Coordenadas exactas de las 4 casillas cuadradas de "Fluido transportado"
   const INVERAZULCA_CHECKBOXES = [
     { key: 'Crudo',    rect: [0.178, 0.326, 0.193, 0.355] },
     { key: 'Diluente', rect: [0.241, 0.326, 0.256, 0.355] },
@@ -1930,9 +1952,7 @@
   }
 
   function esCeldaVaciaORaya(stats) {
-    // Celda vacía o con ruido mínimo
     if (stats.density < 0.006) return true;
-    // Raya horizontal o ligeramente diagonal tipo "———" (como en Código / Capacidad)
     if (stats.density < 0.045 && stats.bboxH < 0.36 && stats.bboxW > 0.14) return true;
     return false;
   }
@@ -1943,14 +1963,12 @@
     const H = sourceCanvas.height;
     const scores = INVERAZULCA_CHECKBOXES.map(({ key, rect }) => {
       const [x0, y0, x1, y1] = rect;
-      // Medir densidad dentro del recuadro + pequeña franja superior donde suele salir el trazo del "✓"
       const inner = analizarTintaRegion(ctx, x0 * W, y0 * H, (x1 - x0) * W, (y1 - y0) * H, 165);
       const tail = analizarTintaRegion(ctx, x0 * W, (y0 - 0.018) * H, (x1 - x0 + 0.012) * W, 0.018 * H, 165);
       const score = inner.density + tail.density * 1.4;
       return { key, inner: inner.density, tail: tail.density, score };
     });
 
-    // Umbral relativo respecto a la mediana de las 4 casillas (funciona tanto con escaneo suave como alto contraste)
     const scoresOrdenados = scores.map((s) => s.score).sort((a, b) => a - b);
     const mediana = (scoresOrdenados[1] + scoresOrdenados[2]) / 2;
     const marcados = scores
@@ -1980,7 +1998,6 @@
     ctx.drawImage(sourceCanvas, sx, sy, sw, sh, padPx, padPx, Math.round(sw * scale), Math.round(sh * scale));
 
     if (!suave) {
-      // Limpiar bordes grises sutiles de línea en el perímetro de la celda
       const imgData = ctx.getImageData(0, 0, out.width, out.height);
       const d = imgData.data;
       for (let i = 0; i < d.length; i += 4) {
@@ -2054,17 +2071,14 @@
     const resultado = {};
     const logLines = ['=== MODO PLANTILLA: INVERAZULCA (por celdas) ==='];
 
-    // 1. Detectar casillas de fluido por análisis de tinta
     setImportProgress(true, 'Detectando casillas de fluido...', 22);
     const { marcados, scores } = detectarFluidosInverazulca(canvas);
     if (marcados.length > 0) resultado.fluidos = marcados;
     logLines.push(`Fluidos detectados: ${marcados.join(', ') || '(ninguno)'} [${scores.map((s) => `${s.key}:${(s.score * 100).toFixed(1)}%`).join(' ')}]`);
 
-    // 2. Crear un solo worker reutilizable para todas las celdas no vacías
     const celdasActivas = INVERAZULCA_CELLS.filter((cell) => {
       if (cell.onlyIfOtro && !marcados.includes('Otro')) return false;
       const [x0, y0, x1, y1] = cell.rect;
-      // Excluir margen fino de borde al medir si la celda tiene texto/escritura
       const stats = analizarTintaRegion(
         ctx,
         (x0 + 0.005) * W,
@@ -2208,7 +2222,8 @@
       '- En las cédulas ("C.I."), devuelve el formato "V-13.056.938" (si no hay prefijo E/V, usa "V-").',
       '- Ignora la fila "Firma:" en Despachado por / Recibido por.',
       'Devuelve ÚNICAMENTE un objeto JSON válido con estas claves exactas (deja "" o [] si está vacío):',
-      'numeroControl, fecha (YYYY-MM-DD), contratante, ods, contrato,',
+      'codigoFormato, revision, fechaFormato, numeroControl, fecha (YYYY-MM-DD), contratante, ods, numeroODT, contrato,',
+      'lugarTrabajo, dptoSolicitante, personaSolicitante, telefonoContacto, fechaInicio (YYYY-MM-DD), fechaCulminacion (YYYY-MM-DD),',
       'placaChuto, numeroUnidad, placaVacuum, codigoEquipo, capacidadBbl (solo número),',
       'fluidos (arreglo), fluidoOtroTexto,',
       'origenLocacion, tanqueFosa, destinoDescarga, nivelInicial, nivelFinal, cantViajes (solo entero), totalHoras,',
@@ -2446,7 +2461,6 @@
       syncFluidoOtroState();
     }
 
-    // Tratar el ticket importado como un nuevo registro listo para revisar y guardar
     editingRecordId = null;
     editingRecordKey = null;
 
@@ -2495,11 +2509,12 @@
         }
         return;
       }
-      if (key === 'fecha') {
+      if (key === 'fecha' || key === 'fechaInicio' || key === 'fechaCulminacion') {
+        const el = document.getElementById(key);
         const f = normalizarFechaInput(val);
-        if (fechaInput && f) {
-          fechaInput.value = f;
-          marcarCampoImportado(fechaInput);
+        if (el && f) {
+          el.value = f;
+          marcarCampoImportado(el);
           aplicados += 1;
         }
         return;
@@ -2587,7 +2602,6 @@
     if (file) cargarArchivoImagen(file);
   });
 
-  // Pegar imagen con Ctrl+V cuando el modal está abierto
   document.addEventListener('paste', (e) => {
     if (!modalImportarTicket?.classList.contains('open')) return;
     const items = Array.from(e.clipboardData?.items || []);
