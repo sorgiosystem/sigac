@@ -451,6 +451,14 @@
 
             <div class="import-controls-box">
               <div class="form-group">
+                <label for="ocrFormato">Formato del ticket</label>
+                <select id="ocrFormato">
+                  <option value="inverazulca" selected>INVERAZULCA — Ticket de Servicio / Descarga (por celdas)</option>
+                  <option value="general">Lectura general (otros formatos / texto impreso)</option>
+                </select>
+              </div>
+
+              <div class="form-group">
                 <label for="ocrFiltroImagen">Mejora de imagen para OCR</label>
                 <select id="ocrFiltroImagen">
                   <option value="auto" selected>Automático (escala de grises y contraste)</option>
@@ -462,8 +470,8 @@
               <div class="form-group">
                 <label for="ocrMotor">Motor de lectura</label>
                 <select id="ocrMotor">
-                  <option value="tesseract" selected>OCR Local (Gratis, sin clave API — texto impreso)</option>
-                  <option value="gemini">IA Gemini Vision (opcional — ideal para manuscrito)</option>
+                  <option value="tesseract" selected>OCR Local (Gratis, sin clave API)</option>
+                  <option value="gemini">IA Gemini Vision (Recomendado para manuscrito)</option>
                 </select>
               </div>
 
