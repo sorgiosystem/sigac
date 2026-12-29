@@ -1520,8 +1520,15 @@
     }
 
     if (!resultado.numeroControl) {
-      const mCtrl = textNorm.match(/(?:control|ticket)\s*(?:n[°ºo.]*)?\s*[:#]\s*([A-Za-z0-9\-/]+)/i);
+      const mCtrl = textNorm.match(/(?:control|ticket)\s*(?:n[°ºo*.\s]*|ro\.?\s*)?[:#]\s*(?:n[°ºo*.\s]*)?([A-Za-z0-9\-/]+)/i);
       if (mCtrl) resultado.numeroControl = limpiarValorOcr(mCtrl[1]);
+    }
+    if (resultado.numeroControl) {
+      resultado.numeroControl = resultado.numeroControl.replace(/^n[°ºo*.\s]+(?=\d)/i, '').trim();
+    }
+    if (!resultado.contrato) {
+      const mContrato = textNorm.match(/\bcontrato\s+([A-Z0-9][A-Z0-9\-\/]{4,})/i);
+      if (mContrato) resultado.contrato = limpiarValorOcr(mContrato[1]);
     }
 
     // Limpiar entradas vacías
@@ -1552,6 +1559,7 @@
   const btnRotarIzq = document.getElementById('btnRotarIzq');
   const btnRotarDer = document.getElementById('btnRotarDer');
   const btnCambiarImagen = document.getElementById('btnCambiarImagen');
+  const ocrFormato = document.getElementById('ocrFormato');
   const ocrFiltroImagen = document.getElementById('ocrFiltroImagen');
   const ocrMotor = document.getElementById('ocrMotor');
   const importGeminiConfig = document.getElementById('importGeminiConfig');
@@ -1839,12 +1847,312 @@
     return tesseractLoadPromise;
   }
 
+  // Coordenadas normalizadas (x0, y0, x1, y1) calibradas para el formato
+  // INVERSIONES AZUL C.A. (INVERAZULCA) - TICKET DE SERVICIO / DESCARGA
+  const INVERAZULCA_CELLS = [
+    { key: 'headerContrato',   rect: [0.300, 0.072, 0.755, 0.140], kind: 'header', psm: '6' },
+    { key: 'ods',              rect: [0.834, 0.025, 0.994, 0.068], kind: 'code',   psm: '7' },
+    { key: 'fecha',            rect: [0.834, 0.068, 0.994, 0.106], kind: 'date',   psm: '7' },
+    { key: 'numeroControl',    rect: [0.834, 0.106, 0.994, 0.150], kind: 'ctrl',   psm: '7' },
+
+    { key: 'placaChuto',       rect: [0.008, 0.242, 0.288, 0.309], kind: 'plate',  psm: '7', hand: true },
+    { key: 'numeroUnidad',     rect: [0.296, 0.242, 0.362, 0.309], kind: 'digits', psm: '7', hand: true },
+    { key: 'placaVacuum',      rect: [0.369, 0.242, 0.508, 0.309], kind: 'plate',  psm: '7', hand: true },
+    { key: 'codigoEquipo',     rect: [0.516, 0.242, 0.680, 0.309], kind: 'code',   psm: '7', hand: true },
+    { key: 'capacidadBbl',     rect: [0.690, 0.242, 0.830, 0.309], kind: 'number', psm: '7', hand: true },
+
+    { key: 'fluidoOtroTexto',  rect: [0.415, 0.320, 0.680, 0.362], kind: 'text',   psm: '7', hand: true, onlyIfOtro: true },
+
+    { key: 'origenLocacion',   rect: [0.180, 0.372, 0.506, 0.428], kind: 'loc',    psm: '7', hand: true },
+    { key: 'destinoDescarga',  rect: [0.688, 0.372, 0.990, 0.428], kind: 'loc',    psm: '7', hand: true },
+
+    { key: 'tanqueFosa',       rect: [0.184, 0.438, 0.285, 0.482], kind: 'loc',    psm: '7', hand: true },
+    { key: 'nivelInicial',     rect: [0.372, 0.432, 0.436, 0.486], kind: 'text',   psm: '7', hand: true },
+    { key: 'totalHoras',       rect: [0.764, 0.432, 0.990, 0.486], kind: 'hours',  psm: '7', hand: true },
+
+    { key: 'conductor',        rect: [0.176, 0.494, 0.506, 0.546], kind: 'name',   psm: '7', hand: true },
+    { key: 'conductorCI',      rect: [0.610, 0.494, 0.755, 0.546], kind: 'ci',     psm: '7', hand: true },
+    { key: 'cantViajes',       rect: [0.840, 0.494, 0.990, 0.546], kind: 'digits', psm: '7', hand: true },
+
+    { key: 'ayudante',         rect: [0.176, 0.553, 0.506, 0.606], kind: 'name',   psm: '7', hand: true },
+    { key: 'ayudanteCI',       rect: [0.610, 0.553, 0.755, 0.606], kind: 'ci',     psm: '7', hand: true },
+
+    { key: 'observaciones',    rect: [0.014, 0.652, 0.360, 0.978], kind: 'multi',  psm: '6', hand: true },
+
+    { key: 'despachadoNombre', rect: [0.374, 0.672, 0.678, 0.715], kind: 'name',   psm: '7', hand: true },
+    { key: 'despachadoCI',     rect: [0.374, 0.739, 0.678, 0.782], kind: 'ci',     psm: '7', hand: true },
+    { key: 'origenLlegada',    rect: [0.374, 0.880, 0.678, 0.923], kind: 'time',   psm: '7', hand: true },
+    { key: 'origenSalida',     rect: [0.374, 0.948, 0.678, 0.989], kind: 'time',   psm: '7', hand: true },
+
+    { key: 'recibidoNombre',   rect: [0.688, 0.672, 0.990, 0.715], kind: 'name',   psm: '7', hand: true },
+    { key: 'recibidoCI',       rect: [0.688, 0.739, 0.990, 0.782], kind: 'ci',     psm: '7', hand: true },
+    { key: 'destinoLlegada',   rect: [0.688, 0.880, 0.990, 0.923], kind: 'time',   psm: '7', hand: true },
+    { key: 'destinoSalida',    rect: [0.688, 0.948, 0.990, 0.989], kind: 'time',   psm: '7', hand: true }
+  ];
+
+  // Coordenadas exactas de las 4 casillas cuadradas de "Fluido transportado"
+  const INVERAZULCA_CHECKBOXES = [
+    { key: 'Crudo',    rect: [0.178, 0.326, 0.193, 0.355] },
+    { key: 'Diluente', rect: [0.241, 0.326, 0.256, 0.355] },
+    { key: 'Agua',     rect: [0.305, 0.326, 0.321, 0.355] },
+    { key: 'Otro',     rect: [0.359, 0.326, 0.374, 0.355] }
+  ];
+
+  function analizarTintaRegion(ctx, x, y, w, h, darkThreshold = 165) {
+    const ix = Math.max(0, Math.round(x));
+    const iy = Math.max(0, Math.round(y));
+    const iw = Math.max(1, Math.round(w));
+    const ih = Math.max(1, Math.round(h));
+    const data = ctx.getImageData(ix, iy, iw, ih).data;
+    let dark = 0;
+    let minX = iw; let maxX = -1;
+    let minY = ih; let maxY = -1;
+
+    for (let py = 0; py < ih; py += 1) {
+      for (let px = 0; px < iw; px += 1) {
+        const idx = (py * iw + px) * 4;
+        const lum = 0.299 * data[idx] + 0.587 * data[idx + 1] + 0.114 * data[idx + 2];
+        if (lum < darkThreshold) {
+          dark += 1;
+          if (px < minX) minX = px;
+          if (px > maxX) maxX = px;
+          if (py < minY) minY = py;
+          if (py > maxY) maxY = py;
+        }
+      }
+    }
+
+    const total = iw * ih;
+    const density = dark / Math.max(1, total);
+    const bboxW = maxX >= minX ? (maxX - minX + 1) / iw : 0;
+    const bboxH = maxY >= minY ? (maxY - minY + 1) / ih : 0;
+    return { dark, density, bboxW, bboxH };
+  }
+
+  function esCeldaVaciaORaya(stats) {
+    // Celda vacía o con ruido mínimo
+    if (stats.density < 0.006) return true;
+    // Raya horizontal o ligeramente diagonal tipo "———" (como en Código / Capacidad)
+    if (stats.density < 0.045 && stats.bboxH < 0.36 && stats.bboxW > 0.14) return true;
+    return false;
+  }
+
+  function detectarFluidosInverazulca(sourceCanvas) {
+    const ctx = sourceCanvas.getContext('2d');
+    const W = sourceCanvas.width;
+    const H = sourceCanvas.height;
+    const scores = INVERAZULCA_CHECKBOXES.map(({ key, rect }) => {
+      const [x0, y0, x1, y1] = rect;
+      // Medir densidad dentro del recuadro + pequeña franja superior donde suele salir el trazo del "✓"
+      const inner = analizarTintaRegion(ctx, x0 * W, y0 * H, (x1 - x0) * W, (y1 - y0) * H, 165);
+      const tail = analizarTintaRegion(ctx, x0 * W, (y0 - 0.018) * H, (x1 - x0 + 0.012) * W, 0.018 * H, 165);
+      const score = inner.density + tail.density * 1.4;
+      return { key, inner: inner.density, tail: tail.density, score };
+    });
+
+    // Umbral relativo respecto a la mediana de las 4 casillas (funciona tanto con escaneo suave como alto contraste)
+    const scoresOrdenados = scores.map((s) => s.score).sort((a, b) => a - b);
+    const mediana = (scoresOrdenados[1] + scoresOrdenados[2]) / 2;
+    const marcados = scores
+      .filter((s) => s.score > Math.max(mediana * 1.32, mediana + 0.065))
+      .map((s) => s.key);
+
+    return { marcados, scores };
+  }
+
+  function recortarCeldaCanvas(sourceCanvas, rect, scale = 2.0, padPx = 10, suave = false) {
+    const W = sourceCanvas.width;
+    const H = sourceCanvas.height;
+    const [x0, y0, x1, y1] = rect;
+    const sx = Math.max(0, Math.round(x0 * W));
+    const sy = Math.max(0, Math.round(y0 * H));
+    const sw = Math.max(2, Math.round((x1 - x0) * W));
+    const sh = Math.max(2, Math.round((y1 - y0) * H));
+
+    const out = document.createElement('canvas');
+    out.width = Math.round(sw * scale) + padPx * 2;
+    out.height = Math.round(sh * scale) + padPx * 2;
+    const ctx = out.getContext('2d');
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, out.width, out.height);
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(sourceCanvas, sx, sy, sw, sh, padPx, padPx, Math.round(sw * scale), Math.round(sh * scale));
+
+    if (!suave) {
+      // Limpiar bordes grises sutiles de línea en el perímetro de la celda
+      const imgData = ctx.getImageData(0, 0, out.width, out.height);
+      const d = imgData.data;
+      for (let i = 0; i < d.length; i += 4) {
+        const g = Math.round(0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]);
+        const v = g > 205 ? 255 : Math.max(0, Math.round((g - 40) * 1.25));
+        d[i] = v; d[i + 1] = v; d[i + 2] = v;
+      }
+      ctx.putImageData(imgData, 0, 0);
+    }
+    return out;
+  }
+
+  function limpiarValorCelda(kind, textoRaw) {
+    const t = String(textoRaw || '').replace(/\r?\n/g, ' ').replace(/\s+/g, ' ').trim();
+    if (!t) return '';
+    if (/^[_\-–—.=|]{1,10}$/.test(t)) return '';
+
+    if (kind === 'ctrl') {
+      const m = t.replace(/^n[°ºo*.\s]+/i, '').match(/(\d{1,8})/);
+      return m ? m[1] : limpiarValorOcr(t);
+    }
+    if (kind === 'digits') {
+      const digits = t.replace(/[^\d]/g, '');
+      return digits || '';
+    }
+    if (kind === 'number') {
+      return normalizarNumeroTexto(t, false);
+    }
+    if (kind === 'hours') {
+      const n = normalizarNumeroTexto(t, false);
+      return n ? `${n} hrs` : '';
+    }
+    if (kind === 'ci') {
+      return normalizarCedulaTexto(t) || t.replace(/[^0-9VEve.\-]/g, '').trim();
+    }
+    if (kind === 'date') {
+      return normalizarFechaTexto(t);
+    }
+    if (kind === 'time') {
+      return normalizarHoraTexto(t);
+    }
+    if (kind === 'plate') {
+      const clean = t.toUpperCase().replace(/[^A-Z0-9]/g, '');
+      return clean.length >= 4 ? clean : '';
+    }
+    if (kind === 'code') {
+      const clean = t.toUpperCase().replace(/\s+/g, '').replace(/[^A-Z0-9\-\/]/g, '');
+      return clean.length >= 2 ? clean : '';
+    }
+    if (kind === 'loc') {
+      const clean = t.replace(/[|~_]+/g, '').replace(/\s+/g, ' ').trim();
+      return clean.length >= 2 ? clean : '';
+    }
+    if (kind === 'name') {
+      const clean = t.replace(/[^A-Za-zÁÉÍÓÚÜÑáéíóúüñ\s.'-]/g, '').replace(/\s+/g, ' ').trim();
+      return clean.length >= 3 ? clean : '';
+    }
+    if (kind === 'multi') {
+      return limpiarValorOcr(textoRaw);
+    }
+    return limpiarValorOcr(t);
+  }
+
+  let ultimoFuePlantillaManusc = false;
+
+  async function leerPlantillaInverazulca(Tesseract, canvas) {
+    ultimoFuePlantillaManusc = true;
+    const ctx = canvas.getContext('2d');
+    const W = canvas.width;
+    const H = canvas.height;
+    const resultado = {};
+    const logLines = ['=== MODO PLANTILLA: INVERAZULCA (por celdas) ==='];
+
+    // 1. Detectar casillas de fluido por análisis de tinta
+    setImportProgress(true, 'Detectando casillas de fluido...', 22);
+    const { marcados, scores } = detectarFluidosInverazulca(canvas);
+    if (marcados.length > 0) resultado.fluidos = marcados;
+    logLines.push(`Fluidos detectados: ${marcados.join(', ') || '(ninguno)'} [${scores.map((s) => `${s.key}:${(s.score * 100).toFixed(1)}%`).join(' ')}]`);
+
+    // 2. Crear un solo worker reutilizable para todas las celdas no vacías
+    const celdasActivas = INVERAZULCA_CELLS.filter((cell) => {
+      if (cell.onlyIfOtro && !marcados.includes('Otro')) return false;
+      const [x0, y0, x1, y1] = cell.rect;
+      // Excluir margen fino de borde al medir si la celda tiene texto/escritura
+      const stats = analizarTintaRegion(
+        ctx,
+        (x0 + 0.005) * W,
+        (y0 + 0.006) * H,
+        Math.max(2, (x1 - x0 - 0.010) * W),
+        Math.max(2, (y1 - y0 - 0.012) * H),
+        170
+      );
+      if (esCeldaVaciaORaya(stats)) {
+        logLines.push(`[vacía/raya] ${cell.key} (tinta ${(stats.density * 100).toFixed(2)}%)`);
+        return false;
+      }
+      return true;
+    });
+
+    setImportProgress(true, 'Inicializando lector de celdas...', 28);
+    const worker = await Tesseract.createWorker('spa');
+
+    try {
+      for (let i = 0; i < celdasActivas.length; i += 1) {
+        const cell = celdasActivas[i];
+        const pct = 30 + ((i + 1) / Math.max(1, celdasActivas.length)) * 65;
+        setImportProgress(true, `Leyendo celda ${i + 1}/${celdasActivas.length}: ${cell.key}...`, pct);
+
+        const esImpreso = !cell.hand;
+        const cropCanvas = recortarCeldaCanvas(
+          canvas,
+          cell.rect,
+          esImpreso ? 3.2 : 2.5,
+          12,
+          esImpreso
+        );
+
+        const params = { tessedit_pageseg_mode: cell.psm || '7' };
+        if (cell.kind === 'digits' || cell.kind === 'ctrl') {
+          params.tessedit_char_whitelist = cell.kind === 'ctrl' ? 'N°0123456789' : '0123456789';
+        } else if (cell.kind === 'ci') {
+          params.tessedit_char_whitelist = 'VE0123456789.-';
+        } else if (cell.kind === 'plate') {
+          params.tessedit_char_whitelist = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
+        } else if (cell.kind === 'hours' || cell.kind === 'number') {
+          params.tessedit_char_whitelist = '0123456789.,';
+        } else if (cell.kind === 'time') {
+          params.tessedit_char_whitelist = '0123456789:ampAMP. ';
+        } else if (cell.key === 'ods') {
+          params.tessedit_char_whitelist = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-/';
+        } else {
+          params.tessedit_char_whitelist = '';
+        }
+
+        await worker.setParameters(params);
+        const { data } = await worker.recognize(cropCanvas);
+        const rawCell = (data?.text || '').trim();
+        logLines.push(`${cell.key}: ${JSON.stringify(rawCell)}`);
+
+        if (cell.kind === 'header') {
+          const mContrato = rawCell.match(/contrato\s*[:\-]?\s*(.+?)(?=\s+contratante|\n|$)/i);
+          if (mContrato && !resultado.contrato) {
+            const cVal = limpiarValorOcr(mContrato[1]).replace(/\s+/g, '');
+            if (cVal.length >= 6) resultado.contrato = cVal;
+          }
+          const mContratante = rawCell.match(/contratante\s*[:\-]?\s*([A-ZÁÉÍÓÚÑ0-9 ,.&\-]{3,})/i);
+          if (mContratante && !resultado.contratante) resultado.contratante = limpiarValorOcr(mContratante[1]);
+        } else {
+          const val = limpiarValorCelda(cell.kind, rawCell);
+          if (val) resultado[cell.key] = val;
+        }
+      }
+    } finally {
+      await worker.terminate();
+    }
+
+    if (ocrTextoRaw) ocrTextoRaw.value = logLines.join('\n');
+    if (importRawDetails) importRawDetails.hidden = false;
+    return resultado;
+  }
+
   async function leerImagenConTesseract() {
+    ultimoFuePlantillaManusc = false;
     setImportProgress(true, 'Cargando motor OCR (español)...', 8);
     const Tesseract = await cargarTesseract();
     setImportProgress(true, 'Preprocesando imagen...', 18);
     const filtro = ocrFiltroImagen?.value || 'auto';
     const canvas = await crearCanvasImagen(importImageDataUrl, importImageRotation, filtro, 2200);
+
+    if (ocrFormato?.value === 'inverazulca') {
+      return leerPlantillaInverazulca(Tesseract, canvas);
+    }
 
     const statusLabels = {
       'loading tesseract core': 'Cargando núcleo OCR...',
@@ -1874,6 +2182,7 @@
   }
 
   async function leerImagenConGemini() {
+    ultimoFuePlantillaManusc = false;
     const apiKey = (geminiApiKeyInput?.value || '').trim();
     if (!apiKey) {
       throw new Error('Ingresa tu clave API de Gemini para usar el modo IA, o cambia a OCR Local.');
@@ -1887,12 +2196,21 @@
 
     setImportProgress(true, `Analizando ticket con ${model}...`, 55);
     const prompt = [
-      'Analiza esta imagen de un Ticket de Servicio venezolano (puede estar impreso o escrito a mano).',
-      'Extrae únicamente los datos visibles con la mayor precisión posible y devuelve un objeto JSON válido sin texto extra.',
-      'Usa exactamente estas claves (omite o deja "" si un campo no aparece o es un placeholder como "Ej: ..."):',
+      'Analiza esta imagen de un Ticket de Servicio / Descarga venezolano (formato INVERSIONES AZUL C.A. / INVERAZULCA o similar).',
+      'Muchos campos están escritos a mano (placas, unidad, fluido marcado con check, origen, destino, horas, conductor, ayudante, cédulas, viajes).',
+      'Reglas importantes:',
+      '- En "N° de control", quita el prefijo "N° " (ej: "N° 201" -> "201").',
+      '- En el encabezado central lee "Contrato ..." y "Contratante: ...".',
+      '- En el recuadro superior derecho lee "N° ODS:" y "FECHA" (si está en blanco devuelve "").',
+      '- Si una celda tiene solo una raya horizontal "—" (como Código o Capacidad), devuelve "".',
+      '- En "Fluido transportado", devuelve en el arreglo SOLO la(s) opción(es) con marca/check/X dibujada: "Crudo", "Diluente", "Agua", "Otro".',
+      '- En "Total de horas", si hay un número como "12", devuelve "12 hrs".',
+      '- En las cédulas ("C.I."), devuelve el formato "V-13.056.938" (si no hay prefijo E/V, usa "V-").',
+      '- Ignora la fila "Firma:" en Despachado por / Recibido por.',
+      'Devuelve ÚNICAMENTE un objeto JSON válido con estas claves exactas (deja "" o [] si está vacío):',
       'numeroControl, fecha (YYYY-MM-DD), contratante, ods, contrato,',
       'placaChuto, numeroUnidad, placaVacuum, codigoEquipo, capacidadBbl (solo número),',
-      'fluidos (arreglo con valores de: "Crudo", "Diluente", "Agua", "Otro"), fluidoOtroTexto,',
+      'fluidos (arreglo), fluidoOtroTexto,',
       'origenLocacion, tanqueFosa, destinoDescarga, nivelInicial, nivelFinal, cantViajes (solo entero), totalHoras,',
       'conductor, conductorCI, ayudante, ayudanteCI, observaciones,',
       'despachadoNombre, despachadoCI, origenLlegada (HH:MM 24h), origenSalida (HH:MM 24h),',
@@ -2003,7 +2321,15 @@
 
       const check = document.createElement('input');
       check.type = 'checkbox';
-      check.checked = true;
+      const elActual = document.getElementById(key);
+      const valorActual = elActual ? String(elActual.value || '').trim() : '';
+      const sospechosoContrato =
+        ultimoFuePlantillaManusc &&
+        (key === 'ods' || key === 'contrato') &&
+        valorActual.length > 0 &&
+        !val.includes('/');
+      check.checked = !sospechosoContrato;
+      if (sospechosoContrato) row.classList.add('unchecked');
       check.dataset.importCheck = key;
       check.setAttribute('aria-label', `Aplicar ${label}`);
       check.addEventListener('change', () => {
@@ -2043,8 +2369,10 @@
     });
 
     setImportAlert(
-      `Se detectaron ${entradas.length} campo(s). Verifica los valores y pulsa "Aplicar al Formulario".`,
-      'success'
+      ultimoFuePlantillaManusc
+        ? `Se detectaron ${entradas.length} campo(s) con la plantilla INVERAZULCA. Por ser datos manuscritos, revisa placas/nombres o usa "IA Gemini Vision" para máxima precisión.`
+        : `Se detectaron ${entradas.length} campo(s). Verifica los valores y pulsa "Aplicar al Formulario".`,
+      ultimoFuePlantillaManusc ? 'info' : 'success'
     );
     actualizarBotonToggleCampos();
   }
@@ -2310,7 +2638,10 @@
     actualizarBotonToggleCampos();
   });
 
-  btnAplicarOcr?.addEventListener('click', aplicarDatosImportados);
+  btnAplicarOcr?.addEventListener('click', () => {
+    window.__sigacTicketImportado = true;
+    aplicarDatosImportados();
+  });
 
   // --- Arranque inicial (100% Sheets) ---
   renderizarTopbar();
@@ -2321,7 +2652,7 @@
 
   sincronizarPendientes().finally(() => {
     cargarHistorialDesdeSheets(true).then(() => {
-      if (contratoInput?.value && !editingRecordId) {
+      if (contratoInput?.value && !editingRecordId && !window.__sigacTicketImportado) {
         cargarSiguienteControl(contratoInput.value);
       }
     });
