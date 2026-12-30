@@ -11,7 +11,6 @@
   <div class="user-topbar" id="user-topbar">
     <div class="user-topbar-inner">
       <div class="user-session-info">
-        
         <span class="user-welcome">Bienvenido -</span>
         <strong id="topbar-nombre">Usuario Invitado</strong>
         <span class="user-role-badge" id="topbar-rol">SIN ROL</span>
@@ -37,15 +36,16 @@
 
   <div class="portal-layout">
     <button
-          type="button"
-          class="btn-sidebar-toggle"
-          id="btn-sidebar-toggle"
-          aria-label="Alternar menú lateral"
-          aria-controls="sidebar"
-          aria-expanded="false"
-        >
-          &#9776; Menú
-        </button>
+      type="button"
+      class="btn-sidebar-toggle"
+      id="btn-sidebar-toggle"
+      aria-label="Alternar menú lateral"
+      aria-controls="sidebar"
+      aria-expanded="false"
+    >
+      &#9776; Menú
+    </button>
+
     <aside class="sidebar" id="sidebar" aria-label="Navegación de módulos">
       <div class="sidebar-header">
         <span class="sidebar-title">Módulos del Sistema</span>
@@ -62,8 +62,9 @@
           </svg>
           <span>Panel Principal</span>
         </button>
-       <button type="button" class="sidebar-link" data-module="contrato">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+
+        <button type="button" class="sidebar-link" data-module="contrato">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h7"></path>
             <polyline points="14 2 14 8 20 8"></polyline>
             <line x1="8" y1="7" x2="10" y2="7"></line>
@@ -71,18 +72,62 @@
             <line x1="8" y1="15" x2="12" y2="15"></line>
             <path d="M13 18l2.5-2.5a2 2 0 0 1 2.8 0l2.7 2.7"></path>
             <path d="M15 20l2 2 4-4"></path>
-        </svg>
+          </svg>
           <span>Nuevo Contrato</span>
         </button>
-        <button type="button" class="sidebar-link" data-module="ejecucion">
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
-            <polyline points="14 2 14 8 20 8"></polyline>
-            <line x1="16" y1="13" x2="8" y2="13"></line>
-            <line x1="16" y1="17" x2="8" y2="17"></line>
-          </svg>
-          <span>Ejecucion de Contratos</span>
-        </button>
+
+        <!-- Ejecución de Contratos con submenú -->
+        <div class="sidebar-dropdown" data-dropdown="ejecucion">
+          <button
+            type="button"
+            class="sidebar-link sidebar-dropdown-toggle"
+            data-submenu-toggle="submenu-ejecucion"
+            aria-expanded="false"
+            aria-controls="submenu-ejecucion"
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+              <polyline points="14 2 14 8 20 8"></polyline>
+              <line x1="16" y1="13" x2="8" y2="13"></line>
+              <line x1="16" y1="17" x2="8" y2="17"></line>
+            </svg>
+            <span>Ejecucion de Contratos</span>
+            <svg class="dropdown-arrow" viewBox="0 0 24 24" aria-hidden="true">
+              <polyline points="6 9 12 15 18 9"></polyline>
+            </svg>
+          </button>
+
+          <div class="sidebar-submenu" id="submenu-ejecucion">
+            <button type="button" class="sidebar-sublink" data-module="administracion_contratos">
+              <span>Administracion de Contratos</span>
+            </button>
+
+            <!-- Submenú anidado: Operaciones -->
+            <div class="sidebar-dropdown sidebar-dropdown-nested" data-dropdown="operaciones">
+              <button
+                type="button"
+                class="sidebar-sublink sidebar-dropdown-toggle"
+                data-submenu-toggle="submenu-operaciones"
+                aria-expanded="false"
+                aria-controls="submenu-operaciones"
+              >
+                <span>Operaciones</span>
+                <svg class="dropdown-arrow" viewBox="0 0 24 24" aria-hidden="true">
+                  <polyline points="6 9 12 15 18 9"></polyline>
+                </svg>
+              </button>
+
+              <div class="sidebar-submenu sidebar-submenu-nested" id="submenu-operaciones">
+                <button type="button" class="sidebar-sublink" data-module="ticket">
+                  <span>Ticket</span>
+                </button>
+                <button type="button" class="sidebar-sublink" data-module="siaho">
+                  <span>SIAHO</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
 
         <div class="sidebar-group">
           <p class="sidebar-group-title">Sistema</p>
@@ -110,7 +155,7 @@
           <strong>Resumen Ejecutivo de Contratación</strong>
           <span>Indicadores calculados en tiempo real desde Presupuestos, Tickets y Reportes</span>
         </div>
-       </div>
+      </div>
 
       <!-- Paneles KPI -->
       <section class="kpi-grid" aria-label="Indicadores principales">
