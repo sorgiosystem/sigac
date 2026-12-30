@@ -12,7 +12,7 @@
   <div class="user-topbar" id="user-topbar">
     <div class="user-topbar-inner">
       <div class="user-session-info">
-        <button type="button" class="btn-sidebar-toggle" id="btn-sidebar-toggle" aria-label="Alternar menú lateral">
+        <button type="button" class="btn-sidebar-toggle" id="btn-sidebar-toggle" aria-label="Alternar menú lateral" aria-expanded="false">
           &#9776; Menú
         </button>
         <span class="user-welcome">Bienvenido -</span>
@@ -29,8 +29,8 @@
   <!-- Encabezado Institucional -->
   <header class="portal-header">
     <div class="header-inner">
-           <div>
-       <h1>SISTEMA INTEGRADO DE GESTIÓN Y ADMINISTRACIÓN DE CONTRATOS</h1>
+      <div>
+        <h1>SISTEMA INTEGRADO DE GESTIÓN Y ADMINISTRACIÓN DE CONTRATOS</h1>
       </div>
       <div class="header-status">
         <span>Contratos Guardados en la Base de Datos</span>
@@ -48,26 +48,27 @@
       <nav class="sidebar-nav">
         <div class="sidebar-group">
           <p class="sidebar-group-title">Contrato</p>
-            <a href="#sec-datos" class="sidebar-link active">Datos Generales</a>
-        <a href="#sec-partidas" class="sidebar-link">Partidas Presupuestarias</a>
-        <a href="#sec-resumen" class="sidebar-link">Resumen y Totales</a>
+          <a href="#sec-datos" class="sidebar-link active">Datos Generales</a>
+          <a href="#sec-partidas" class="sidebar-link">Partidas Presupuestarias</a>
+          <a href="#sec-resumen" class="sidebar-link">Resumen y Totales</a>
         </div>
-       <div class="sidebar-group">
-            <p class="sidebar-group-title">Informacion</p>
-              <button type="button" class="sidebar-link" id="btn-open-history">Historial de Obras</button>
-              <button type="button" class="sidebar-link" id="btn-import-csv">Importar CSV</button>
-              <input type="file" id="csv-file-input" accept=".csv" hidden />
-              <button type="button" class="sidebar-link" id="btn-export-csv">Exportar CSV</button>
+        <div class="sidebar-group">
+          <p class="sidebar-group-title">Información</p>
+          <button type="button" class="sidebar-link" id="btn-open-history">Historial de Obras</button>
+          <button type="button" class="sidebar-link" id="btn-load-sample">Cargar Ejemplo</button>
+          <button type="button" class="sidebar-link" id="btn-import-csv">Importar CSV</button>
+          <input type="file" id="csv-file-input" accept=".csv" hidden />
+          <button type="button" class="sidebar-link" id="btn-export-csv">Exportar CSV</button>
         </div>
-       <div class="sidebar-group">
-            <p class="sidebar-group-title">Sistema</p>
-           <button type="button" class="sidebar-link" id="btn-print">Imprimir / PDF</button>
-        <a href="https://sorgiosystem.github.io/sigac/principal/" target="_self" rel="noopener noreferrer" class="sidebar-link">
-         Inicio ↗
-        </a>
-        <button type="button" class="sidebar-link sidebar-link--danger" id="btn-clear-form">Limpiar Todo</button>
+        <div class="sidebar-group">
+          <p class="sidebar-group-title">Sistema</p>
+          <button type="button" class="sidebar-link" id="btn-print">Imprimir / PDF</button>
+          <a href="https://sorgiosystem.github.io/sigac/principal/" target="_self" class="sidebar-link">
+            Inicio ↗
+          </a>
+          <button type="button" class="sidebar-link sidebar-link--danger" id="btn-clear-form">Limpiar Todo</button>
         </div>
-        </nav>
+      </nav>
     </aside>
 
     <main class="main-container">
@@ -109,7 +110,7 @@
       <section class="panel-card section-block" id="sec-datos">
         <div class="panel-header">
           <div>
-            <h2>01. Identificación del Contrato y Datos Generales</h2>
+            <h2>Identificación del Contrato y Datos Generales</h2>
             <p>Especificaciones administrativas y fiscales antes de registrar las partidas</p>
           </div>
         </div>
@@ -174,7 +175,7 @@
       <section class="panel-card section-block" id="sec-partidas">
         <div class="panel-header panel-header--split">
           <div>
-            <h2>02. Relación de Partidas Presupuestarias</h2>
+            <h2>Relación de Partidas Presupuestarias</h2>
             <p>Código, descripción, tipo, unidad, cantidad, periodo, precio unitario, estado y observación</p>
           </div>
 
@@ -207,12 +208,12 @@
         </div>
       </section>
 
-      <!-- 03. Resumen y Guardado -->
+      <!-- Resumen y Guardado -->
       <section class="summary-grid section-block" id="sec-resumen">
         <div class="panel-card">
           <div class="panel-header">
             <div>
-              <h2>03. Observaciones Técnicas</h2>
+              <h2>Observaciones Técnicas</h2>
               <p>Notas del ingeniero inspector o condiciones de ejecución</p>
             </div>
           </div>
@@ -241,8 +242,8 @@
         <div class="panel-card financial-panel">
           <div class="panel-header">
             <div>
-              <h2>04. Resumen Financiero</h2>
-              <p>Consolidado y envío a Google Sheets</p>
+              <h2>Resumen Financiero</h2>
+              <p>Consolidado </p>
             </div>
           </div>
 
@@ -259,7 +260,7 @@
 
           <div class="submit-actions no-print">
             <button type="button" class="btn-save-primary" id="btn-save-budget">
-              GUARDAR EN SIGAC
+              GUARDAR 
             </button>
           </div>
         </div>
@@ -293,4 +294,3 @@
   <script src="app.js"></script>
 </body>
 </html>
-
