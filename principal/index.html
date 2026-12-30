@@ -43,8 +43,12 @@
       </div>
     </div>
   </header>
-
- <nav class="flex-1 overflow-y-auto py-5 px-3 space-y-1">
+ <div class="portal-layout">
+    <aside class="sidebar" id="sidebar" aria-label="Navegación de módulos">
+      <div class="sidebar-header">
+        <span class="sidebar-title">Módulos del Sistema</span>
+      </div>
+       <nav class="flex-1 overflow-y-auto py-5 px-3 space-y-1">
                 <p class="px-3 text-[11px] font-semibold text-slate-500 uppercase tracking-wider mb-2">Gestión Principal</p>
                 
                 <button onclick="switchSection('dashboard', this)" class="nav-item active w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium bg-brand-600 text-white shadow-sm transition-all">
