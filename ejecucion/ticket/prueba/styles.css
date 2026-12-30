@@ -71,14 +71,13 @@ body {
   font-size: 0.82rem;
 }
 
-.user-topbar-inner,
-.header-inner {
+.user-topbar-inner {
   max-width: 1120px;
-  margin: 0 0;
+  margin: 0 auto;
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
-  align-items: flex-start;
+  align-items: center;
   gap: 12px;
 }
 
@@ -123,6 +122,8 @@ body {
 }
 
 .header-inner {
+  max-width: 1120px;
+  margin: 0 auto;
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -313,6 +314,10 @@ body {
   background-color: var(--red-50);
 }
 
+.nowrap {
+  white-space: nowrap;
+}
+
 /* Main Content */
 .main-content {
   flex: 1;
@@ -384,6 +389,21 @@ body {
   padding: 16px 22px;
   border-bottom: 1px solid var(--slate-200);
   background-color: var(--slate-50);
+}
+
+.card-header-flex {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.card-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
 }
 
 .card-header-title {
@@ -511,6 +531,7 @@ input[type="text"],
 input[type="number"],
 input[type="date"],
 input[type="time"],
+input[type="search"],
 select,
 textarea {
   width: 100%;
@@ -736,6 +757,30 @@ input.control-locked[readonly]:focus {
   display: flex;
   flex-direction: column;
   gap: 12px;
+}
+
+.historial-toolbar {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.historial-search-row {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.historial-search-input {
+  flex: 1;
+  min-width: 220px;
+}
+
+.historial-sync-status {
+  font-size: 0.78rem;
+  color: var(--slate-500);
 }
 
 .history-item {
@@ -1178,6 +1223,13 @@ input.control-locked[readonly]:focus {
   .fluid-other-input {
     width: 100% !important;
   }
+  .card-header-actions {
+    width: 100%;
+    margin-left: 0;
+  }
+  .card-header-actions .btn {
+    width: 100%;
+  }
 }
 
 /* Impresión optimizada en 1 hoja Carta */
@@ -1566,6 +1618,7 @@ input.control-locked[readonly]:focus {
 }
 
 .import-progress-bar {
+  width: 0%;
   height: 100%;
   background: linear-gradient(90deg, var(--blue-600), var(--emerald-600));
   border-radius: 999px;
