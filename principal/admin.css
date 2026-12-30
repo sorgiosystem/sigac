@@ -85,6 +85,7 @@ body {
 .btn-topbar-logout,
 .btn-refresh,
 .sidebar-link,
+.sidebar-sublink,
 .activity-tab {
   touch-action: manipulation;
 }
@@ -171,7 +172,7 @@ body {
 }
 
 .sidebar {
-  width: 250px;
+  width: 268px;
   flex-shrink: 0;
   background-color: #082944;
   color: #ffffff;
@@ -202,6 +203,24 @@ body {
   flex-direction: column;
   padding: 10px;
   gap: 6px;
+}
+
+.sidebar-group {
+  margin-top: 8px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(255, 255, 255, 0.14);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.sidebar-group-title {
+  padding: 0 12px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.9px;
+  color: #bae6fd;
 }
 
 .sidebar-link {
@@ -249,6 +268,75 @@ body {
 .sidebar-link:hover svg,
 .sidebar-link.active svg {
   stroke: #ffffff;
+}
+
+/* Submenús y submenú anidado */
+.sidebar-dropdown {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.sidebar-dropdown-toggle .dropdown-arrow {
+  width: 15px;
+  height: 15px;
+  margin-left: auto;
+  stroke: #bae6fd;
+  transition: transform 0.2s ease;
+}
+
+.sidebar-dropdown.is-open > .sidebar-dropdown-toggle .dropdown-arrow {
+  transform: rotate(180deg);
+}
+
+.sidebar-submenu {
+  display: none;
+  flex-direction: column;
+  gap: 3px;
+  margin-left: 14px;
+  padding-left: 10px;
+  border-left: 1px solid rgba(186, 230, 253, 0.28);
+}
+
+.sidebar-dropdown.is-open > .sidebar-submenu {
+  display: flex;
+}
+
+.sidebar-sublink {
+  width: 100%;
+  min-height: 36px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 10px;
+  background-color: transparent;
+  color: #dbeafe;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  font-size: 0.82rem;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.sidebar-sublink:hover {
+  background-color: rgba(21, 91, 148, 0.42);
+  border-color: rgba(186, 230, 253, 0.22);
+  color: #ffffff;
+}
+
+.sidebar-sublink.active {
+  background-color: var(--ivss-blue);
+  border-color: rgba(255, 255, 255, 0.25);
+  color: #ffffff;
+  box-shadow: inset 3px 0 0 #38bdf8;
+}
+
+.sidebar-submenu-nested {
+  margin-left: 10px;
+  padding-left: 10px;
+  border-left-color: rgba(56, 189, 248, 0.35);
 }
 
 .main-container {
@@ -353,40 +441,41 @@ body {
   color: var(--text-muted);
 }
 
-/* Estilos personalizados para barra de desplazamiento suave */
+/* Scrollbar */
 ::-webkit-scrollbar {
-    width: 6px;
-    height: 6px;
+  width: 6px;
+  height: 6px;
 }
 
 ::-webkit-scrollbar-track {
-    background: #f1f5f9;
+  background: #f1f5f9;
 }
 
 ::-webkit-scrollbar-thumb {
-    background: #cbd5e1;
-    border-radius: 9999px;
+  background: #cbd5e1;
+  border-radius: 9999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-    background: #94a3b8;
+  background: #94a3b8;
 }
 
-/* Animación de entrada para modales */
+/* Animación modal */
 @keyframes modalFadeIn {
-    from {
-        opacity: 0;
-        transform: translateY(8px) scale(0.98);
-    }
-    to {
-        opacity: 1;
-        transform: translateY(0) scale(1);
-    }
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
 }
 
 .modal-enter {
-    animation: modalFadeIn 0.2s ease-out;
+  animation: modalFadeIn 0.2s ease-out;
 }
+
 /* Tarjeta de tabla y filtros */
 .panel-card {
   background-color: #ffffff;
@@ -511,8 +600,8 @@ body {
   }
 
   .sidebar-nav {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    display: flex;
+    flex-direction: column;
   }
 
   .filter-grow {
@@ -531,10 +620,6 @@ body {
   }
 
   .filters-bar {
-    grid-template-columns: 1fr;
-  }
-
-  .sidebar-nav {
     grid-template-columns: 1fr;
   }
 
