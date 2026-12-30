@@ -48,64 +48,49 @@
       <div class="sidebar-header">
         <span class="sidebar-title">Módulos del Sistema</span>
       </div>
-       <nav class="flex-1 overflow-y-auto py-5 px-3 space-y-1">
-                <p class="px-3 text-[11px] font-semibold text-slate-500 uppercase tracking-wider mb-2">Gestión Principal</p>
-                
-                <button onclick="switchSection('dashboard', this)" class="nav-item active w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium bg-brand-600 text-white shadow-sm transition-all">
-                    <div class="flex items-center space-x-3">
-                        <i data-lucide="layout-dashboard" class="w-4 h-4"></i>
-                        <span>Panel Principal</span>
-                    </div>
-                </button>
+      <nav class="sidebar-nav">
+        <button type="button" class="sidebar-link" data-module="gerencia">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M3 21h18"></path>
+            <path d="M5 21V7l8-4v18"></path>
+            <path d="M19 21V11l-6-4"></path>
+            <line x1="9" y1="9" x2="9" y2="9.01"></line>
+            <line x1="9" y1="12" x2="9" y2="12.01"></line>
+            <line x1="9" y1="15" x2="9" y2="15.01"></line>
+          </svg>
+         <span>Panel Principal</span>
+        </button>
 
-                <button onclick="switchSection('contratos', this)" class="nav-item w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium text-slate-300 hover:bg-slate-800 hover:text-white transition-all">
-                    <div class="flex items-center space-x-3">
-                        <i data-lucide="files" class="w-4 h-4"></i>
-                        <span>Contratos</span>
-                    </div>
-                </button>
-
-                <button onclick="switchSection('contrapartes', this)" class="nav-item w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium text-slate-300 hover:bg-slate-800 hover:text-white transition-all">
-                    <div class="flex items-center space-x-3">
-                        <i data-lucide="building-2" class="w-4 h-4"></i>
-                        <span>Proveedores / Clientes</span>
-                    </div>
-                </button>
-
-                <button onclick="switchSection('renovaciones', this)" class="nav-item w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium text-slate-300 hover:bg-slate-800 hover:text-white transition-all">
-                    <div class="flex items-center space-x-3">
-                        <i data-lucide="refresh-cw" class="w-4 h-4"></i>
-                        <span>Renovaciones</span>
-                    </div>
-                </button>
-
-                <button onclick="switchSection('aprobaciones', this)" class="nav-item w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium text-slate-300 hover:bg-slate-800 hover:text-white transition-all">
-                    <div class="flex items-center space-x-3">
-                        <i data-lucide="check-circle-2" class="w-4 h-4"></i>
-                        <span>Aprobaciones</span>
-                    </div>
-                    <span id="sidebarPendingBadge" class="px-2 py-0.5 text-[11px] font-bold bg-amber-500/20 text-amber-400 rounded-full">14</span>
-                </button>
-
-                <div class="pt-5">
+        <button type="button" class="sidebar-link" data-module="administracion">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+            <polyline points="14 2 14 8 20 8"></polyline>
+            <line x1="16" y1="13" x2="8" y2="13"></line>
+            <line x1="16" y1="17" x2="8" y2="17"></line>
+          </svg>
+          <span>Ejecucion de Contratos</span>
+        </button>
+       <div class="pt-5">
                     <p class="px-3 text-[11px] font-semibold text-slate-500 uppercase tracking-wider mb-2">Sistema</p>
-                    <button onclick="switchSection('reportes', this)" class="nav-item w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium text-slate-300 hover:bg-slate-800 hover:text-white transition-all">
-                        <div class="flex items-center space-x-3">
-                            <i data-lucide="bar-chart-3" class="w-4 h-4"></i>
-                            <span>Reportes</span>
-                        </div>
-                    </button>
-
-                    <button onclick="switchSection('configuracion', this)" class="nav-item w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium text-slate-300 hover:bg-slate-800 hover:text-white transition-all">
-                        <div class="flex items-center space-x-3">
-                            <i data-lucide="settings" class="w-4 h-4"></i>
-                            <span>Configuración</span>
-                        </div>
-                    </button>
-                </div>
-            </nav>
-       </aside>
-    <main class="main-container">
+        <button type="button" class="sidebar-link" data-module="operaciones">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M9 11l3 3L22 4"></path>
+            <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path>
+          </svg>   
+          <span>Reportes</span>
+           </div>
+        </button>
+         <button type="button" class="sidebar-link" data-module="operaciones">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M9 11l3 3L22 4"></path>
+            <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path>
+          </svg>   
+          <span>Configuración</span>
+           </div>
+        </button>
+      </nav>
+    </aside>
+      <main class="main-container">
       <div class="section-banner">
         <div>
           <strong>Resumen Ejecutivo de Contratación</strong>
