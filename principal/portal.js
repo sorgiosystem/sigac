@@ -1,7 +1,7 @@
 const SESSION_KEY = "usuario_sesion";
 const URL_LOGIN = "https://sorgiosystem.github.io/sigac/inicio";
 
-// Coloca aquí la URL de despliegue (/exec) de tu Apps Script unificado
+// URL de despliegue (/exec) de tu Apps Script unificado
 const APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbxvfGRNe7R-TrOo-l5AXgFZJXc28n3WQHhMv0B6UlLdp83p4nUyTzSfqCgRItWTjQDG9Q/exec";
 
 const ENLACES_MODULOS = Object.freeze({
@@ -203,7 +203,6 @@ function mapearPresupuestosAContratos(records, ticketsRows) {
       .map(normalizarClaveContrato)
       .filter(Boolean);
 
-    // Evitar duplicar el mismo ticket si coincide más de un candidato en el mismo contrato
     const vistos = new Set();
     const ticketsContrato = [];
 
@@ -251,12 +250,7 @@ function actualizarResumenActividadOperativa(ticketsRows = []) {
   totalTicketsGlobal = tickets.length;
 
   const elTotal = document.getElementById("kpi-tickets-asociados");
-  const elSub = document.getElementById("kpi-actividad-sub");
-  const elDetalle = document.getElementById("kpi-actividad-detalle");
-
   if (elTotal) elTotal.textContent = totalTicketsGlobal.toLocaleString("es-VE");
-  if (elSub) elSub.textContent = "";
-  if (elDetalle) elDetalle.textContent = "";
 }
 
 async function cargarContratosDesdeSheet() {
@@ -383,28 +377,6 @@ function poblarFiltroEmpresas() {
   }
 }
 
-function formatearCeldaTickets(registro) {
-  const count = Number(registro.ticketsCount) || 0;
-  const etiquetas = (registro.ticketsDetalle || [])
-    .map((item) => item.etiqueta)
-    .filter(Boolean);
-
-  if (!count) {
-    return '<span>0 tickets</span>';
-  }
-
-  const listaVista = etiquetas.slice(0, 3).join(", ");
-  const extra = etiquetas.length > 3 ? ` +${etiquetas.length - 3}` : "";
-  const titleAttr = escaparHtml(etiquetas.join(", "));
-
-  return `
-    <div title="${titleAttr}">
-      <strong>${escaparHtml(count)}</strong> ${count === 1 ? "ticket" : "tickets"}
-      ${listaVista ? `<div class="ticket-chips">${escaparHtml(listaVista + extra)}</div>` : ""}
-    </div>
-  `;
-}
-
 function renderizarPortal() {
   const filtrados = obtenerRegistrosFiltrados();
 
@@ -433,7 +405,7 @@ function renderizarPortal() {
 
   if (filtrados.length === 0) {
     tbody.innerHTML =
-      '<tr><td colspan="5">No hay contratos para mostrar con los filtros actuales.</td></tr>';
+      '<tr><td colspan="4">No hay contratos para mostrar con los filtros actuales.</td></tr>';
     return;
   }
 
@@ -445,7 +417,6 @@ function renderizarPortal() {
         <td>${escaparHtml(r.empresa)}</td>
         <td>${escaparHtml(r.estado)}</td>
         <td>${formatearMonto(r.montoContratado, r.moneda)}</td>
-       
       </tr>
     `
     )
@@ -466,7 +437,9 @@ function abrirModulo(clave) {
   marcarModuloActivo(clave);
 
   const sidebar = document.getElementById("sidebar");
+  const btnToggleSidebar = document.getElementById("btn-sidebar-toggle");
   if (sidebar) sidebar.classList.remove("is-open");
+  if (btnToggleSidebar) btnToggleSidebar.setAttribute("aria-expanded", "false");
 
   if (modulo.url && /^https:\/\//i.test(modulo.url.trim())) {
     window.location.assign(modulo.url.trim());
@@ -482,7 +455,8 @@ function inicializarEventos() {
   const sidebar = document.getElementById("sidebar");
   if (btnToggleSidebar && sidebar) {
     btnToggleSidebar.addEventListener("click", () => {
-      sidebar.classList.toggle("is-open");
+      const abierto = sidebar.classList.toggle("is-open");
+      btnToggleSidebar.setAttribute("aria-expanded", String(abierto));
     });
   }
 
