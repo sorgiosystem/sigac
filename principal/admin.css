@@ -70,6 +70,7 @@ body {
 }
 
 .user-role-badge {
+  background-color: rgba(255, 255, 255, 0.16);
   color: #ffffff;
   padding: 2px 9px;
   border-radius: 3px;
@@ -130,29 +131,12 @@ body {
   flex: 1 1 320px;
 }
 
-.inst-tag {
-  display: inline-block;
-  font-size: 0.72rem;
-  letter-spacing: 1.2px;
-  text-transform: uppercase;
-  padding: 4px 10px;
-  border-radius: 3px;
-  margin-bottom: 6px;
-  font-weight: 600;
-}
-
 .portal-header h1 {
   font-size: clamp(1.12rem, 2vw, 1.45rem);
   font-weight: 700;
   letter-spacing: 0.3px;
   line-height: 1.25;
   overflow-wrap: anywhere;
-}
-
-.portal-header p {
-  font-size: clamp(0.8rem, 1.2vw, 0.88rem);
-  color: #d6e6f5;
-  margin-top: 4px;
 }
 
 .header-status {
@@ -221,6 +205,7 @@ body {
 }
 
 .sidebar-link {
+  position: relative;
   width: 100%;
   min-height: 42px;
   display: flex;
@@ -235,7 +220,7 @@ body {
   font-weight: 600;
   text-align: left;
   cursor: pointer;
-  transition: background-color 0.15s ease, border-color 0.15s ease;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
 }
 
 .sidebar-link svg {
@@ -245,13 +230,25 @@ body {
   fill: none;
   stroke-width: 2;
   flex-shrink: 0;
+  transition: stroke 0.15s ease;
 }
 
-.sidebar-link:hover,
+.sidebar-link:hover {
+  background-color: rgba(21, 91, 148, 0.45);
+  border-color: rgba(186, 230, 253, 0.25);
+  color: #ffffff;
+}
+
 .sidebar-link.active {
   background-color: var(--ivss-blue);
-  border-color: rgba(255, 255, 255, 0.22);
+  border-color: rgba(255, 255, 255, 0.28);
   color: #ffffff;
+  box-shadow: inset 3px 0 0 #38bdf8;
+}
+
+.sidebar-link:hover svg,
+.sidebar-link.active svg {
+  stroke: #ffffff;
 }
 
 .main-container {
@@ -330,16 +327,6 @@ body {
   min-width: 0;
 }
 
-.kpi-card--clickable {
-  cursor: pointer;
-  transition: transform 0.15s ease, box-shadow 0.15s ease;
-}
-
-.kpi-card--clickable:hover {
-  transform: translateY(-1px);
-  box-shadow: 0 6px 16px rgba(11, 59, 96, 0.12);
-}
-
 .kpi-blue { border-top-color: #0369a1; }
 .kpi-slate { border-top-color: #243b53; }
 .kpi-teal { border-top-color: #0f766e; }
@@ -361,8 +348,7 @@ body {
   overflow-wrap: anywhere;
 }
 
-.kpi-sub,
-.kpi-meta {
+.kpi-sub {
   font-size: 0.76rem;
   color: var(--text-muted);
 }
@@ -375,50 +361,6 @@ body {
   padding: clamp(12px, 2vw, 18px);
   box-shadow: 0 4px 12px rgba(11, 59, 96, 0.07);
   min-width: 0;
-}
-
-.activity-drawer {
-  margin-bottom: 18px;
-}
-
-.activity-drawer-header {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: center;
-  gap: 12px;
-  margin-bottom: 14px;
-}
-
-.activity-summary {
-  font-size: 0.84rem;
-  color: var(--text-muted);
-  margin-top: 2px;
-}
-
-.activity-tabs {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.activity-tab {
-  min-height: 36px;
-  padding: 7px 13px;
-  border: 1px solid var(--border-color);
-  border-radius: var(--radius-sm);
-  background-color: #f8fafc;
-  color: var(--ivss-navy);
-  font-size: 0.82rem;
-  font-weight: 700;
-  cursor: pointer;
-  white-space: nowrap;
-}
-
-.activity-tab.active {
-  background-color: var(--ivss-navy);
-  border-color: var(--ivss-navy);
-  color: #ffffff;
 }
 
 .filters-bar {
@@ -507,14 +449,12 @@ body {
   margin-top: 28px;
 }
 
-/* Tabletas horizontales / portátiles pequeños */
 @media (max-width: 1100px) {
   .kpi-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
-/* Tabletas verticales y teléfonos */
 @media (max-width: 920px) {
   .btn-sidebar-toggle {
     display: inline-flex;
@@ -546,7 +486,6 @@ body {
   }
 }
 
-/* Teléfonos */
 @media (max-width: 640px) {
   .header-status {
     width: 100%;
@@ -554,14 +493,6 @@ body {
   }
 
   .btn-refresh {
-    width: 100%;
-  }
-
-  .activity-tabs {
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    -webkit-overflow-scrolling: touch;
-    padding-bottom: 4px;
     width: 100%;
   }
 
