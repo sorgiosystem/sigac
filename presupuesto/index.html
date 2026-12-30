@@ -46,19 +46,27 @@
         <span class="sidebar-title">Navegación y Acciones</span>
       </div>
       <nav class="sidebar-nav">
-        <a href="#sec-datos" class="sidebar-link active">01. Datos Generales</a>
-        <a href="#sec-partidas" class="sidebar-link">02. Partidas</a>
-        <a href="#sec-resumen" class="sidebar-link">03. Resumen y Totales</a>
-        <button type="button" class="sidebar-link" id="btn-open-history">Historial de Obras</button>
-        <button type="button" class="sidebar-link" id="btn-load-sample">Cargar Obra de Ejemplo</button>
-        <button type="button" class="sidebar-link" id="btn-import-csv">Importar CSV</button>
-        <input type="file" id="csv-file-input" accept=".csv" hidden />
-        <button type="button" class="sidebar-link" id="btn-export-csv">Exportar CSV</button>
-        <button type="button" class="sidebar-link" id="btn-print">Imprimir / PDF</button>
+        <div class="sidebar-group">
+          <p class="sidebar-group-title">Contrato</p>
+            <a href="#sec-datos" class="sidebar-link active">Datos Generales</a>
+        <a href="#sec-partidas" class="sidebar-link">Partidas Presupuestarias</a>
+        <a href="#sec-resumen" class="sidebar-link">Resumen y Totales</a>
+        </div>
+       <div class="sidebar-group">
+            <p class="sidebar-group-title">Informacion</p>
+              <button type="button" class="sidebar-link" id="btn-open-history">Historial de Obras</button>
+              <button type="button" class="sidebar-link" id="btn-import-csv">Importar CSV</button>
+              <input type="file" id="csv-file-input" accept=".csv" hidden />
+              <button type="button" class="sidebar-link" id="btn-export-csv">Exportar CSV</button>
+        </div>
+       <div class="sidebar-group">
+           <button type="button" class="sidebar-link" id="btn-print">Imprimir / PDF</button>
         <a href="https://sorgiosystem.github.io/sigac/principal/" target="_self" rel="noopener noreferrer" class="sidebar-link">
           Portal Inicio ↗
         </a>
         <button type="button" class="sidebar-link sidebar-link--danger" id="btn-clear-form">Limpiar Todo</button>
+        </div>
+       
       </nav>
     </aside>
 
