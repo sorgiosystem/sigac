@@ -11,7 +11,14 @@
   <div class="user-topbar" id="user-topbar">
     <div class="user-topbar-inner">
       <div class="user-session-info">
-        <button type="button" class="btn-sidebar-toggle" id="btn-sidebar-toggle" aria-label="Alternar menú lateral">
+        <button
+          type="button"
+          class="btn-sidebar-toggle"
+          id="btn-sidebar-toggle"
+          aria-label="Alternar menú lateral"
+          aria-controls="sidebar"
+          aria-expanded="false"
+        >
           &#9776; Menú
         </button>
         <span class="user-welcome">Bienvenido -</span>
@@ -28,7 +35,7 @@
   <header class="portal-header">
     <div class="header-inner">
       <div>
-       <h1>SISTEMA INTEGRADO DE GESTIÓN Y ADMINISTRACIÓN DE CONTRATOS</h1>
+        <h1>SISTEMA INTEGRADO DE GESTIÓN Y ADMINISTRACIÓN DE CONTRATOS</h1>
       </div>
       <div class="header-status">
         <span>Estado de Conexión</span>
@@ -78,7 +85,10 @@
           <strong>Resumen Ejecutivo de Contratación</strong>
           <span>Indicadores calculados en tiempo real desde Presupuestos, Tickets y Reportes</span>
         </div>
-       </div>
+        <button type="button" class="btn-refresh" id="btn-refresh-sheet">
+          Actualizar datos
+        </button>
+      </div>
 
       <!-- Paneles KPI -->
       <section class="kpi-grid" aria-label="Indicadores principales">
@@ -100,11 +110,11 @@
           <span class="kpi-sub">Suma de presupuestos cargados</span>
         </article>
 
-       <article class="kpi-card kpi-teal" id="kpi-actividad-card">
-        <span class="kpi-label">Tickets registrados</span>
-        <strong class="kpi-value" id="kpi-tickets-asociados">0</strong>
-        <span class="kpi-sub">Tickets cargados</span>
-</article>
+        <article class="kpi-card kpi-teal" id="kpi-actividad-card">
+          <span class="kpi-label">Tickets registrados</span>
+          <strong class="kpi-value" id="kpi-tickets-asociados">0</strong>
+          <span class="kpi-sub">Tickets cargados</span>
+        </article>
       </section>
 
       <!-- Filtros y Tabla de Contratos -->
@@ -135,11 +145,11 @@
                 <th>Empresa Contratante</th>
                 <th>Estado</th>
                 <th>Monto Contratado</th>
-             </tr>
+              </tr>
             </thead>
             <tbody id="contratos-tbody">
               <tr>
-                <td colspan="5">Cargando información desde la Base de Datos...</td>
+                <td colspan="4">Cargando información desde la Base de Datos...</td>
               </tr>
             </tbody>
           </table>
