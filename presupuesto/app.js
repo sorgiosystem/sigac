@@ -2,8 +2,6 @@
   'use strict';
   const SESSION_KEY = "usuario_sesion";
   const URL_LOGIN = "https://sorgiosystem.github.io/sigac/inicio";
-  let registrosContratos = [];
-  let totalTicketsGlobal = 0;
 
   /* ---------------- Sesión (solo sessionStorage) ---------------- */
   function leerSessionStorage() {
@@ -166,13 +164,11 @@
 
     const str = String(rawDate).trim();
 
-    // Formato YYYY-MM-DD o ISO (ej. 2026-12-15T04:00:00.000Z)
     const isoDateMatch = str.match(/^(\d{4})-(\d{2})-(\d{2})/);
     if (isoDateMatch) {
       return `${isoDateMatch[1]}-${isoDateMatch[2]}-${isoDateMatch[3]}`;
     }
 
-    // Formato DD/MM/YYYY o DD-MM-YYYY
     const dmyMatch = str.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})/);
     if (dmyMatch) {
       const day = dmyMatch[1].padStart(2, '0');
@@ -215,7 +211,8 @@
 
   // Formateo numérico estándar venezolano
   function formatCurrency(amount, currencyOverride = null) {
-    const currency = currencyOverride || (els.moneda.value === 'USD' ? 'USD' : 'Bs.');
+    const selectedCurrency = els.moneda && els.moneda.value === 'USD' ? 'USD' : 'Bs.';
+    const currency = currencyOverride || selectedCurrency;
     const formatted = Number(amount || 0).toLocaleString('es-VE', {
       minimumFractionDigits: 2,
       maximumFractionDigits: 2
@@ -244,6 +241,7 @@
   }
 
   function showToast(message, type = 'info') {
+    if (!els.toastContainer) return;
     const toast = document.createElement('div');
     toast.className = `toast ${type}`;
     toast.textContent = message;
@@ -260,6 +258,12 @@
         els.sidebarToggle.setAttribute('aria-expanded', 'false');
       }
     }
+  }
+
+  function setHistoryModalOpen(isOpen) {
+    if (!els.historyModal) return;
+    els.historyModal.classList.toggle('open', isOpen);
+    els.historyModal.setAttribute('aria-hidden', String(!isOpen));
   }
 
   // Gestión de filas de partidas
@@ -289,7 +293,9 @@
           : data.Observación;
 
     return {
-      id: crypto.randomUUID ? crypto.randomUUID() : `row_${Date.now()}_${Math.random()}`,
+      id: typeof crypto !== 'undefined' && crypto.randomUUID
+        ? crypto.randomUUID()
+        : `row_${Date.now()}_${Math.random().toString(36).slice(2)}`,
       codigo: String(data.codigo || data.Codigo_COVENIN || '').trim(),
       descripcion: String(data.descripcion || data.Descripcion || '').trim(),
       tipo: matchedTipo || rawTipo || 'Arranque',
@@ -309,9 +315,10 @@
     markAsDraft();
   }
 
-  function duplicateRow(index) {
+  function duplicateRowById(id) {
+    const index = partidas.findIndex((p) => p.id === id);
+    if (index === -1) return;
     const source = partidas[index];
-    if (!source) return;
     const copy = createPartidaObject({
       codigo: source.codigo,
       descripcion: source.descripcion,
@@ -330,7 +337,9 @@
     showToast('Partida duplicada correctamente.');
   }
 
-  function removeRow(index) {
+  function removeRowById(id) {
+    const index = partidas.findIndex((p) => p.id === id);
+    if (index === -1) return;
     if (partidas.length === 1) {
       partidas[0] = createPartidaObject();
     } else {
@@ -352,7 +361,8 @@
   }
 
   function renderTable() {
-    const filterText = els.searchPartidas.value.trim().toLowerCase();
+    if (!els.tbody) return;
+    const filterText = els.searchPartidas ? els.searchPartidas.value.trim().toLowerCase() : '';
     els.tbody.innerHTML = '';
 
     partidas.forEach((item, index) => {
@@ -368,6 +378,7 @@
       }
 
       const tr = document.createElement('tr');
+      tr.dataset.id = item.id;
       const parcial = calculatePartidaTotal(item);
       const tipoOptions = buildSelectOptions(TIPOS_PARTIDA, item.tipo);
       const unitOptions = buildSelectOptions(UNIDADES_COVENIN, item.unidad);
@@ -378,51 +389,51 @@
           <span class="item-number-badge">${String(index + 1).padStart(2, '0')}</span>
         </td>
         <td>
-          <input type="text" class="cell-input" data-field="codigo" data-index="${index}"
+          <input type="text" class="cell-input" data-field="codigo" data-id="${item.id}"
             value="${escapeHtml(item.codigo)}" placeholder="C-000-000" />
         </td>
         <td>
-          <input type="text" class="cell-input" data-field="descripcion" data-index="${index}"
+          <input type="text" class="cell-input" data-field="descripcion" data-id="${item.id}"
             value="${escapeHtml(item.descripcion)}" placeholder="Descripción técnica de la partida..." />
         </td>
         <td>
-          <select class="cell-input" data-field="tipo" data-index="${index}">
+          <select class="cell-input" data-field="tipo" data-id="${item.id}">
             ${tipoOptions}
           </select>
         </td>
         <td>
-          <select class="cell-input" data-field="unidad" data-index="${index}">
+          <select class="cell-input" data-field="unidad" data-id="${item.id}">
             ${unitOptions}
           </select>
         </td>
         <td>
           <input type="number" step="0.01" min="0" class="cell-input text-right"
-            data-field="cantidad" data-index="${index}" value="${item.cantidad}" />
+            data-field="cantidad" data-id="${item.id}" value="${item.cantidad}" />
         </td>
         <td>
-          <input type="number" step="1" min="0" class="cell-input text-right"
-            data-field="veces_periodo" data-index="${index}" value="${item.veces_periodo}" />
+          <input type="number" step="1" min="1" class="cell-input text-right"
+            data-field="veces_periodo" data-id="${item.id}" value="${item.veces_periodo}" />
         </td>
         <td>
           <input type="number" step="0.01" min="0" class="cell-input text-right"
-            data-field="precio" data-index="${index}" value="${item.precio}" />
+            data-field="precio" data-id="${item.id}" value="${item.precio}" />
         </td>
         <td class="text-right">
-          <span class="cell-total-value" id="row-total-${index}">${formatCurrency(parcial)}</span>
+          <span class="cell-total-value" id="row-total-${item.id}">${formatCurrency(parcial)}</span>
         </td>
         <td>
-          <select class="cell-input" data-field="estado" data-index="${index}">
+          <select class="cell-input" data-field="estado" data-id="${item.id}">
             ${estadoOptions}
           </select>
         </td>
         <td>
-          <input type="text" class="cell-input" data-field="observacion" data-index="${index}"
+          <input type="text" class="cell-input" data-field="observacion" data-id="${item.id}"
             value="${escapeHtml(item.observacion)}" placeholder="Observación..." />
         </td>
         <td class="text-center no-print">
           <div class="row-action-group">
-            <button type="button" class="icon-btn" data-action="duplicate" data-index="${index}" title="Duplicar partida">⧉</button>
-            <button type="button" class="icon-btn delete" data-action="delete" data-index="${index}" title="Eliminar partida">✕</button>
+            <button type="button" class="icon-btn" data-action="duplicate" data-id="${item.id}" title="Duplicar partida">⧉</button>
+            <button type="button" class="icon-btn delete" data-action="delete" data-id="${item.id}" title="Eliminar partida">✕</button>
           </div>
         </td>
       `;
@@ -436,12 +447,13 @@
       .replace(/&/g, '&amp;')
       .replace(/</g, '&lt;')
       .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;');
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
   }
 
   function calculatePartidaTotal(partida) {
     const cantidad = Number(partida.cantidad) || 0;
-    const vecesPeriodo = Number(partida.veces_periodo) || 1;
+    const vecesPeriodo = Number(partida.veces_periodo) || 0;
     const precio = Number(partida.precio) || 0;
 
     return cantidad * vecesPeriodo * precio;
@@ -456,7 +468,7 @@
 
     partidas.forEach((item, index) => {
       const qty = Number(item.cantidad) || 0;
-      const vecesPeriodo = Number(item.veces_periodo) || 1;
+      const vecesPeriodo = Number(item.veces_periodo) || 0;
       const rowTotal = calculatePartidaTotal(item);
 
       subtotal += rowTotal;
@@ -469,17 +481,16 @@
           : `Partida #${index + 1}`;
       }
 
-      const rowTotalEl = document.getElementById(`row-total-${index}`);
+      const rowTotalEl = document.getElementById(`row-total-${item.id}`);
       if (rowTotalEl) {
         rowTotalEl.textContent = formatCurrency(rowTotal);
       }
     });
 
-    const ivaValue = parseFloat(els.porcentajeIva.value) || 0;
+    const ivaValue = els.porcentajeIva ? (parseFloat(els.porcentajeIva.value) || 0) : 0;
     const ivaRate = Math.min(100, Math.max(0, ivaValue));
     const ivaAmount = subtotal * (ivaRate / 100);
 
-    els.porcentajeIva.value = ivaRate;
     if (els.statTotalItems) els.statTotalItems.textContent = partidas.length;
     if (els.statTotalQty) els.statTotalQty.textContent = formatNumber(totalQty);
     if (els.statTopItem) els.statTopItem.textContent = maxItemLabel;
@@ -533,6 +544,7 @@
 
     let valid = true;
     requiredFields.forEach((field) => {
+      if (!field) return;
       if (!field.value.trim()) {
         field.classList.add('input-error');
         valid = false;
@@ -549,7 +561,7 @@
     );
 
     if (!hasValidPartida) {
-      showToast('Debe registrar al menos una partida con descripción, cantidad y precio mayor a cero.', 'error');
+      showToast('Debe registrar al menos una partida con descripción, cantidad, periodo y precio mayor a cero.', 'error');
       return false;
     }
 
@@ -568,9 +580,11 @@
       return false;
     }
 
-    const originalText = els.btnSaveBudget.textContent;
-    els.btnSaveBudget.disabled = true;
-    els.btnSaveBudget.textContent = 'Guardando...';
+    const originalText = els.btnSaveBudget ? els.btnSaveBudget.textContent : '';
+    if (els.btnSaveBudget) {
+      els.btnSaveBudget.disabled = true;
+      els.btnSaveBudget.textContent = 'Guardando...';
+    }
 
     try {
       const response = await fetch(targetUrl, {
@@ -595,8 +609,10 @@
       showToast('No se pudo guardar en Google Sheets. Verifique la conexión o el script.', 'error');
       return false;
     } finally {
-      els.btnSaveBudget.disabled = false;
-      els.btnSaveBudget.textContent = originalText;
+      if (els.btnSaveBudget) {
+        els.btnSaveBudget.disabled = false;
+        els.btnSaveBudget.textContent = originalText;
+      }
     }
   }
 
@@ -610,6 +626,7 @@
 
     const ivaValue = parseFloat(els.porcentajeIva.value) || 0;
     const ivaRate = Math.min(100, Math.max(0, ivaValue));
+    els.porcentajeIva.value = ivaRate;
     const grandTotal = subtotal * (1 + ivaRate / 100);
 
     const normalizedFecha = normalizeDateInputValue(els.fechaPresupuesto.value);
@@ -686,11 +703,13 @@
   }
 
   function renderHistoryLoading() {
+    if (!els.historyListContainer) return;
     els.historyListContainer.innerHTML =
       '<p style="color:#526071; text-align:center; padding:24px 0;">Cargando presupuestos y partidas...</p>';
   }
 
   function renderHistoryModal(errorMessage = '') {
+    if (!els.historyListContainer) return;
     if (isLoadingHistory) {
       renderHistoryLoading();
       return;
@@ -786,7 +805,7 @@
     renderTable();
     recalculateTotals();
     markAsSaved();
-    els.historyModal.classList.remove('open');
+    setHistoryModalOpen(false);
   }
 
   async function deleteBudgetFromHistory(index) {
@@ -799,7 +818,12 @@
       return;
     }
 
-    const codigo = (record.meta && record.meta.codigoObra) || record.id;
+    const codigo = String((record.meta && record.meta.codigoObra) || record.id || '').trim();
+    if (!codigo) {
+      showToast('El registro seleccionado no tiene un código válido para eliminar.', 'error');
+      return;
+    }
+
     renderHistoryLoading();
 
     try {
@@ -812,6 +836,10 @@
       const data = await response.json();
       if (!data || !data.ok) {
         throw new Error((data && data.error) || 'No se pudo eliminar en Google Sheets');
+      }
+
+      if (els.codigoObra && els.codigoObra.value.trim() === codigo) {
+        markAsDraft();
       }
 
       await fetchBudgetsFromGoogleSheets({ silent: true });
@@ -998,16 +1026,17 @@
       } else {
         showToast('No se pudieron interpretar partidas válidas en el CSV.', 'error');
       }
-      els.csvFileInput.value = '';
+      if (els.csvFileInput) els.csvFileInput.value = '';
       closeMobileSidebar();
     };
     reader.readAsText(file, 'UTF-8');
   }
 
   function clearAllForm() {
-    document.getElementById('project-meta-form').reset();
-    els.observaciones.value = '';
-    els.porcentajeIva.value = '16';
+    const metaForm = document.getElementById('project-meta-form');
+    if (metaForm) metaForm.reset();
+    if (els.observaciones) els.observaciones.value = '';
+    if (els.porcentajeIva) els.porcentajeIva.value = '16';
     setTodayDates();
     partidas = [createPartidaObject()];
     renderTable();
@@ -1045,82 +1074,138 @@
       });
     });
 
-    document.getElementById('btn-add-row').addEventListener('click', () => addEmptyRow());
-    document.getElementById('btn-add-row-bottom').addEventListener('click', () => addEmptyRow());
-    document.getElementById('btn-load-sample').addEventListener('click', loadSampleProject);
-    document.getElementById('btn-export-csv').addEventListener('click', exportToCsv);
-    document.getElementById('btn-import-csv').addEventListener('click', () => els.csvFileInput.click());
-    els.csvFileInput.addEventListener('change', handleCsvImport);
-    document.getElementById('btn-print').addEventListener('click', () => {
-      closeMobileSidebar();
-      window.print();
-    });
-    document.getElementById('btn-clear-form').addEventListener('click', clearAllForm);
-    els.btnSaveBudget.addEventListener('click', saveBudgetToStorage);
+    const btnAddRow = document.getElementById('btn-add-row');
+    if (btnAddRow) btnAddRow.addEventListener('click', () => addEmptyRow());
 
-    els.rifContratista.addEventListener('input', handleRifMask);
-    els.moneda.addEventListener('change', () => {
-      renderTable();
-      recalculateTotals();
-    });
-    els.porcentajeIva.addEventListener('input', recalculateTotals);
-    els.searchPartidas.addEventListener('input', renderTable);
+    const btnAddRowBottom = document.getElementById('btn-add-row-bottom');
+    if (btnAddRowBottom) btnAddRowBottom.addEventListener('click', () => addEmptyRow());
 
-    els.tbody.addEventListener('input', (e) => {
-      const target = e.target;
-      const index = Number(target.dataset.index);
-      const field = target.dataset.field;
-      if (Number.isNaN(index) || !field || !partidas[index]) return;
+    const btnLoadSample = document.getElementById('btn-load-sample');
+    if (btnLoadSample) btnLoadSample.addEventListener('click', loadSampleProject);
 
-      partidas[index][field] = target.value;
-      recalculateTotals();
-      markAsDraft();
-    });
+    const btnExportCsv = document.getElementById('btn-export-csv');
+    if (btnExportCsv) btnExportCsv.addEventListener('click', exportToCsv);
 
-    els.tbody.addEventListener('change', (e) => {
-      const target = e.target;
-      const index = Number(target.dataset.index);
-      const field = target.dataset.field;
-      if (Number.isNaN(index) || !field || !partidas[index]) return;
+    const btnImportCsv = document.getElementById('btn-import-csv');
+    if (btnImportCsv && els.csvFileInput) {
+      btnImportCsv.addEventListener('click', () => els.csvFileInput.click());
+    }
 
-      partidas[index][field] = target.value;
-      recalculateTotals();
-    });
+    if (els.csvFileInput) {
+      els.csvFileInput.addEventListener('change', handleCsvImport);
+    }
 
-    els.tbody.addEventListener('click', (e) => {
-      const btn = e.target.closest('button[data-action]');
-      if (!btn) return;
-      const index = Number(btn.dataset.index);
-      const action = btn.dataset.action;
+    const btnPrint = document.getElementById('btn-print');
+    if (btnPrint) {
+      btnPrint.addEventListener('click', () => {
+        closeMobileSidebar();
+        window.print();
+      });
+    }
 
-      if (action === 'duplicate') duplicateRow(index);
-      if (action === 'delete') removeRow(index);
-    });
+    const btnClearForm = document.getElementById('btn-clear-form');
+    if (btnClearForm) btnClearForm.addEventListener('click', clearAllForm);
 
-    document.getElementById('btn-open-history').addEventListener('click', async () => {
-      closeMobileSidebar();
-      els.historyModal.classList.add('open');
-      renderHistoryLoading();
-      await fetchBudgetsFromGoogleSheets({ silent: false });
-      renderHistoryModal();
-    });
+    if (els.btnSaveBudget) {
+      els.btnSaveBudget.addEventListener('click', saveBudgetToStorage);
+    }
 
-    document.getElementById('btn-close-history').addEventListener('click', () => {
-      els.historyModal.classList.remove('open');
-    });
+    if (els.rifContratista) {
+      els.rifContratista.addEventListener('input', handleRifMask);
+    }
 
-    els.historyModal.addEventListener('click', (e) => {
-      if (e.target === els.historyModal) {
-        els.historyModal.classList.remove('open');
-      }
-    });
+    if (els.moneda) {
+      els.moneda.addEventListener('change', () => {
+        renderTable();
+        recalculateTotals();
+      });
+    }
 
-    els.historyListContainer.addEventListener('click', async (e) => {
-      const loadBtn = e.target.closest('[data-history-load]');
-      const delBtn = e.target.closest('[data-history-delete]');
-      if (loadBtn) loadBudgetFromHistory(Number(loadBtn.dataset.historyLoad));
-      if (delBtn) await deleteBudgetFromHistory(Number(delBtn.dataset.historyDelete));
-    });
+    if (els.porcentajeIva) {
+      els.porcentajeIva.addEventListener('input', recalculateTotals);
+      els.porcentajeIva.addEventListener('change', () => {
+        const val = parseFloat(els.porcentajeIva.value) || 0;
+        els.porcentajeIva.value = Math.min(100, Math.max(0, val));
+        recalculateTotals();
+      });
+    }
+
+    if (els.searchPartidas) {
+      els.searchPartidas.addEventListener('input', renderTable);
+    }
+
+    if (els.tbody) {
+      els.tbody.addEventListener('input', (e) => {
+        const target = e.target;
+        const id = target.dataset.id;
+        const field = target.dataset.field;
+        if (!id || !field) return;
+        const item = partidas.find((p) => p.id === id);
+        if (!item) return;
+
+        item[field] = target.value;
+        recalculateTotals();
+        markAsDraft();
+      });
+
+      els.tbody.addEventListener('change', (e) => {
+        const target = e.target;
+        const id = target.dataset.id;
+        const field = target.dataset.field;
+        if (!id || !field) return;
+        const item = partidas.find((p) => p.id === id);
+        if (!item) return;
+
+        item[field] = target.value;
+        recalculateTotals();
+      });
+
+      els.tbody.addEventListener('click', (e) => {
+        const btn = e.target.closest('button[data-action]');
+        if (!btn) return;
+        const id = btn.dataset.id;
+        const action = btn.dataset.action;
+        if (!id) return;
+
+        if (action === 'duplicate') duplicateRowById(id);
+        if (action === 'delete') removeRowById(id);
+      });
+    }
+
+    const btnOpenHistory = document.getElementById('btn-open-history');
+    if (btnOpenHistory) {
+      btnOpenHistory.addEventListener('click', async () => {
+        closeMobileSidebar();
+        setHistoryModalOpen(true);
+        renderHistoryLoading();
+        await fetchBudgetsFromGoogleSheets({ silent: false });
+        renderHistoryModal();
+      });
+    }
+
+    const btnCloseHistory = document.getElementById('btn-close-history');
+    if (btnCloseHistory) {
+      btnCloseHistory.addEventListener('click', () => {
+        setHistoryModalOpen(false);
+      });
+    }
+
+    if (els.historyModal) {
+      els.historyModal.addEventListener('click', (e) => {
+        if (e.target === els.historyModal) {
+          setHistoryModalOpen(false);
+        }
+      });
+    }
+
+    if (els.historyListContainer) {
+      els.historyListContainer.addEventListener('click', async (e) => {
+        const loadBtn = e.target.closest('[data-history-load]');
+        const delBtn = e.target.closest('[data-history-delete]');
+        if (loadBtn) loadBudgetFromHistory(Number(loadBtn.dataset.historyLoad));
+        if (delBtn) await deleteBudgetFromHistory(Number(delBtn.dataset.historyDelete));
+      });
+    }
   }
 
   init();
