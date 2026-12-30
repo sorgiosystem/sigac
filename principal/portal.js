@@ -11,10 +11,16 @@ const ENLACES_MODULOS = Object.freeze({
   contrato: {
     url: "https://sorgiosystem.github.io/sigac/presupuesto/index.html"
   },
-  ejecucion: {
+  administracion_contratos: {
     url: "https://sorgiosystem.github.io/sigac/ejecucion/principal/index.html"
   },
-   reportes: {
+  ticket: {
+    url: "https://sorgiosystem.github.io/sigac/ejecucion/operaciones/ticket/index.html"
+  },
+  siaho: {
+    url: "https://sorgiosystem.github.io/sigac/ejecucion/operaciones/siaho/index.html"
+  },
+  reportes: {
     url: "https://sorgiosystem.github.io/sigac/presupuesto/index.html"
   },
   configuracion: {
@@ -429,12 +435,35 @@ function renderizarPortal() {
     .join("");
 }
 
-/* ---------------- Navegación y Eventos ---------------- */
+/* ---------------- Navegación, Submenús y Eventos ---------------- */
 
 function marcarModuloActivo(clave) {
-  document.querySelectorAll(".sidebar-link[data-module]").forEach((btn) => {
-    btn.classList.toggle("active", btn.dataset.module === clave);
+  const items = document.querySelectorAll(
+    ".sidebar-link[data-module], .sidebar-sublink[data-module]"
+  );
+
+  items.forEach((btn) => {
+    const esActivo = btn.dataset.module === clave;
+    btn.classList.toggle("active", esActivo);
+
+    if (esActivo) {
+      let dropdown = btn.parentElement?.closest(".sidebar-dropdown");
+      while (dropdown) {
+        dropdown.classList.add("is-open");
+        const toggle = dropdown.querySelector(":scope > .sidebar-dropdown-toggle");
+        if (toggle) toggle.setAttribute("aria-expanded", "true");
+        dropdown = dropdown.parentElement?.closest(".sidebar-dropdown");
+      }
+    }
   });
+}
+
+function alternarSubmenu(botonToggle) {
+  const dropdown = botonToggle.closest(".sidebar-dropdown");
+  if (!dropdown) return;
+
+  const abierto = dropdown.classList.toggle("is-open");
+  botonToggle.setAttribute("aria-expanded", String(abierto));
 }
 
 function abrirModulo(clave) {
@@ -453,6 +482,14 @@ function abrirModulo(clave) {
 }
 
 function inicializarEventos() {
+  document.querySelectorAll("[data-submenu-toggle]").forEach((btn) => {
+    btn.addEventListener("click", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      alternarSubmenu(btn);
+    });
+  });
+
   document.querySelectorAll("[data-module]").forEach((btn) => {
     btn.addEventListener("click", () => abrirModulo(btn.dataset.module));
   });
