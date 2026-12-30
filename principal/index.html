@@ -43,7 +43,8 @@
       </div>
     </div>
   </header>
- <div class="portal-layout">
+
+  <div class="portal-layout">
     <aside class="sidebar" id="sidebar" aria-label="Navegación de módulos">
       <div class="sidebar-header">
         <span class="sidebar-title">Módulos del Sistema</span>
@@ -58,7 +59,7 @@
             <line x1="9" y1="12" x2="9" y2="12.01"></line>
             <line x1="9" y1="15" x2="9" y2="15.01"></line>
           </svg>
-         <span>Panel Principal</span>
+          <span>Panel Principal</span>
         </button>
 
         <button type="button" class="sidebar-link" data-module="administracion">
@@ -70,27 +71,28 @@
           </svg>
           <span>Ejecucion de Contratos</span>
         </button>
-       <div class="pt-5">
-             <p class="px-3 text-[11px] font-semibold text-slate-500 uppercase tracking-wider mb-2">Sistema</p>
-        <button type="button" class="sidebar-link" data-module="operaciones">
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M9 11l3 3L22 4"></path>
-            <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path>
-          </svg>   
-          <span>Reportes</span>
-           </div>
-        </button>
-         <button type="button" class="sidebar-link" data-module="operaciones">
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M9 11l3 3L22 4"></path>
-            <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path>
-          </svg>   
-          <span>Configuración</span>
-         </button>
+
+        <div class="sidebar-group">
+          <p class="sidebar-group-title">Sistema</p>
+          <button type="button" class="sidebar-link" data-module="reportes">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M9 11l3 3L22 4"></path>
+              <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path>
+            </svg>
+            <span>Reportes</span>
+          </button>
+          <button type="button" class="sidebar-link" data-module="configuracion">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M9 11l3 3L22 4"></path>
+              <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path>
+            </svg>
+            <span>Configuración</span>
+          </button>
+        </div>
       </nav>
     </aside>
-    </div>
-      <main class="main-container">
+
+    <main class="main-container">
       <div class="section-banner">
         <div>
           <strong>Resumen Ejecutivo de Contratación</strong>
