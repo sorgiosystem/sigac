@@ -564,7 +564,7 @@
     }
   }
 
-  // Validación y Guardado en Google Sheets
+  // Validación y Guardado en la Base de Datos
   function validateForm() {
     const requiredFields = [
       els.codigoObra,
@@ -632,7 +632,7 @@
       if (data && data.ok) {
         markAsSaved();
         refreshSheetsConnectionIndicator(true);
-        showToast(`Presupuesto ${data.codigoObra || record.id} guardado en Google Sheets.`, 'success');
+        showToast(`Presupuesto ${data.codigoObra || record.id} guardado en la Base de Datos.`, 'success');
         await fetchBudgetsFromGoogleSheets({ silent: true });
         return true;
       }
@@ -640,7 +640,7 @@
       return false;
     } catch (_) {
       refreshSheetsConnectionIndicator(false);
-      showToast('No se pudo guardar en Google Sheets. Verifique la conexión o el script.', 'error');
+      showToast('No se pudo guardar en la Base de Datos. Verifique la conexión.', 'error');
       return false;
     } finally {
       if (els.btnSaveBudget) {
@@ -716,7 +716,7 @@
 
       const data = await response.json();
       if (!data || !data.ok || !Array.isArray(data.records)) {
-        throw new Error((data && data.error) || 'Respuesta inválida de Google Sheets');
+        throw new Error((data && data.error) || 'Respuesta inválida de la Base de Datos');
       }
 
       historyRecords = data.records.map((rec) => ({
@@ -730,7 +730,7 @@
     } catch (_) {
       refreshSheetsConnectionIndicator(false);
       if (!silent) {
-        showToast('No se pudo cargar el historial desde Google Sheets.', 'error');
+        showToast('No se pudo cargar el historial desde la Base de Datos.', 'error');
       }
       return historyRecords;
     } finally {
@@ -759,7 +759,7 @@
 
     if (!historyRecords.length) {
       els.historyListContainer.innerHTML =
-        '<p style="color:#526071; text-align:center; padding:24px 0;">No existen presupuestos registrados en Google Sheets.</p>';
+        '<p style="color:#526071; text-align:center; padding:24px 0;">No existen presupuestos registrados en la Base de Datos.</p>';
       return;
     }
 
@@ -832,10 +832,10 @@
     const rawPartidas = Array.isArray(record.partidas) ? record.partidas : [];
     if (rawPartidas.length > 0) {
       partidas = rawPartidas.map((p) => createPartidaObject(p));
-      showToast(`Expediente ${els.codigoObra.value || record.id} (${partidas.length} partidas) cargado desde Google Sheets.`, 'success');
+      showToast(`Expediente ${els.codigoObra.value || record.id} (${partidas.length} partidas) cargado desde la Base de Datos.`, 'success');
     } else {
       partidas = [createPartidaObject()];
-      showToast('Expediente cargado, pero no se encontraron partidas asociadas en Google Sheets.', 'error');
+      showToast('Expediente cargado, pero no se encontraron partidas asociadas en la Base de Datos.', 'error');
     }
 
     renderTable();
@@ -871,7 +871,7 @@
 
       const data = await response.json();
       if (!data || !data.ok) {
-        throw new Error((data && data.error) || 'No se pudo eliminar en Google Sheets');
+        throw new Error((data && data.error) || 'No se pudo eliminar en la Base de Datos');
       }
 
       if (els.codigoObra && els.codigoObra.value.trim() === codigo) {
@@ -880,10 +880,10 @@
 
       await fetchBudgetsFromGoogleSheets({ silent: true });
       renderHistoryModal();
-      showToast(`Registro ${codigo} eliminado de Google Sheets.`, 'success');
+      showToast(`Registro ${codigo} eliminado de la Base de Datos.`, 'success');
     } catch (_) {
-      renderHistoryModal('No se pudo eliminar el registro en Google Sheets.');
-      showToast('Error al eliminar en Google Sheets.', 'error');
+      renderHistoryModal('No se pudo eliminar el registro en la Base de Datos.');
+      showToast('Error al eliminar en la Base de Datos.', 'error');
     }
   }
 
