@@ -82,7 +82,7 @@
 
   // URL de implementación Web App (/exec) de Google Apps Script
   const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbxvfGRNe7R-TrOo-l5AXgFZJXc28n3WQHhMv0B6UlLdp83p4nUyTzSfqCgRItWTjQDG9Q/exec';
-  const CATEGORIAS_PARTIDA = ['Obra Civil', 'Mecánica', 'Eléctrica', 'Suministro', 'Servicios', 'General'];
+  const CATEGORIAS_PARTIDA = ['Combustible — Gasoil', 'Combustible — Gasolina de Carros', 'Comida', 'Gastos Administrativos de Oficina', 'Gastos de Mantenimiento y Reparaciones', 'Gastos Varios e Imprevistos', 'Hospedaje', 'Implementos de Seguridad', 'Logística', 'Nómina'];
   const UNIDADES_COVENIN = ['m²', 'm³', 'ml', 'Litro', 'kgf', 'ton', 'und', 'pza', 'pto', 'Global', 'Día', 'Mes', 'hr', 'Persona', 'Cama', 'Equipo', 'Par'];
   const TIPOS_PARTIDA = ['Arranque', 'Diario', 'Mensual', 'Otro'];
   const ESTADOS_PARTIDA = ['Cancelada', 'Confirmado', 'Por confirmar', 'Propuesta', 'Suspendida'];
