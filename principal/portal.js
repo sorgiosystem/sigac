@@ -11,7 +11,7 @@ const ENLACES_MODULOS = Object.freeze({
   contrato: {
     url: "https://sorgiosystem.github.io/sigac/presupuesto/index.html"
   },
-  administracion_contratos: {
+  gastos: {
     url: "https://sorgiosystem.github.io/sigac/ejecucion/principal/index.html"
   },
   ticket: {
