@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Registro Diario de Gastos y Facturas</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+
+  <!-- Barra Superior -->
+  <div class="user-topbar" id="user-topbar">
+    <div class="user-topbar-inner">
+      <div class="user-session-info">
+        <button type="button" class="btn-sidebar-toggle" id="btn-sidebar-toggle" aria-label="Alternar menú lateral" aria-expanded="false">
+          &#9776; Menú
+        </button>
+        <span class="user-welcome">Bienvenido -</span>
+        <strong id="topbar-nombre">Usuario Invitado</strong>
+        <span class="user-role-badge" id="topbar-rol">SIN ROL</span>
+      </div>
+
+      <button type="button" class="btn-topbar-logout" id="btn-topbar-action">
+        Cerrar Sesión
+      </button>
+    </div>
+  </div>
+
+  <!-- Encabezado Institucional -->
+  <header class="portal-header">
+    <div class="header-inner">
+      <div>
+        <h1>SISTEMA INTEGRADO DE GESTIÓN Y ADMINISTRACIÓN DE CONTRATOS</h1>
+      </div>
+      <div class="header-status">
+        <span>Lotes Guardados en la Base de Datos</span>
+        <strong id="saved-count">0</strong>
+      </div>
+    </div>
+  </header>
+
+  <!-- Layout con Sidebar -->
+  <div class="portal-layout">
+    <aside class="sidebar" id="app-sidebar">
+      <div class="sidebar-header">
+        <span class="sidebar-title">Navegación y Acciones</span>
+      </div>
+      <nav class="sidebar-nav">
+        <div class="sidebar-group">
+          <p class="sidebar-group-title">Registro de Gastos</p>
+          <a href="#sec-datos" class="sidebar-link active">Datos del Contrato</a>
+          <a href="#sec-gastos" class="sidebar-link">Detalle de Gastos y Facturas</a>
+          <a href="#sec-resumen" class="sidebar-link">Resumen y Totales</a>
+        </div>
+        <div class="sidebar-group">
+          <p class="sidebar-group-title">Información</p>
+          <button type="button" class="sidebar-link" id="btn-open-history">Historial Guardado</button>
+          <button type="button" class="sidebar-link" id="btn-import-csv">Importar CSV</button>
+          <input type="file" id="csv-file-input" accept=".csv" hidden />
+          <button type="button" class="sidebar-link" id="btn-export-csv">Exportar CSV</button>
+        </div>
+        <div class="sidebar-group">
+          <p class="sidebar-group-title">Sistema</p>
+          <button type="button" class="sidebar-link" id="btn-print">Imprimir / PDF</button>
+          <a href="https://sorgiosystem.github.io/sigac/principal/" target="_self" class="sidebar-link">
+            Inicio ↗
+          </a>
+          <button type="button" class="sidebar-link sidebar-link--danger" id="btn-clear-form">Limpiar Todo</button>
+        </div>
+      </nav>
+    </aside>
+
+    <main class="main-container">
+
+      <!-- Cinta Informativa -->
+      <section class="section-banner">
+        <div>
+          <strong>REGISTRO DIARIO DE GASTOS Y FACTURAS</strong>
+          <span>Registre cada egreso en la siguiente fila disponible. Use las listas desplegables en Rubro, Forma de Pago y Estado para mantener el control exacto.</span>
+        </div>
+      </section>
+
+      <!-- KPIs Rápidos -->
+      <section class="kpi-grid">
+        <div class="kpi-card kpi-blue">
+          <span class="kpi-label">Total Registros</span>
+          <strong class="kpi-value" id="stat-total-items">0</strong>
+          <span class="kpi-sub">Facturas / egresos en tabla</span>
+        </div>
+        <div class="kpi-card kpi-teal">
+          <span class="kpi-label">Subtotal Acumulado</span>
+          <strong class="kpi-value kpi-value--sm" id="stat-subtotal">Bs. 0,00</strong>
+          <span class="kpi-sub">Antes de IVA / Impuestos</span>
+        </div>
+        <div class="kpi-card kpi-slate">
+          <span class="kpi-label">Total IVA / Imp.</span>
+          <strong class="kpi-value kpi-value--sm" id="stat-iva-total">Bs. 0,00</strong>
+          <span class="kpi-sub">Impuestos registrados</span>
+        </div>
+        <div class="kpi-card kpi-navy">
+          <span class="kpi-label">Total General</span>
+          <strong class="kpi-value kpi-value--sm" id="summary-grand-total">Bs. 0,00</strong>
+          <span class="kpi-sub">Subtotal + IVA / Imp.</span>
+        </div>
+      </section>
+
+      <!-- 01. Datos Generales del Lote / Contrato -->
+      <section class="panel-card section-block" id="sec-datos">
+        <div class="panel-header">
+          <div>
+            <h2>Identificación del Contrato / Referencia</h2>
+            <p>Datos administrativos para asociar este registro diario de gastos</p>
+          </div>
+        </div>
+
+        <form id="project-meta-form" class="form-grid" novalidate>
+          <div class="form-group">
+            <label for="codigo-obra">Código de Obra / Expediente *</label>
+            <input type="text" id="codigo-obra" placeholder="Ej. OBR-2026-048" required />
+          </div>
+
+          <div class="form-group">
+            <label for="fecha-presupuesto">Fecha de Registro *</label>
+            <input type="date" id="fecha-presupuesto" required />
+          </div>
+
+          <div class="form-group">
+            <label for="moneda">Moneda</label>
+            <select id="moneda">
+              <option value="Bs.">Bolívares (Bs.)</option>
+              <option value="USD">Dólares Referenciales (USD)</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label for="ente-contratante">Ente Contratante / Cliente</label>
+            <input type="text" id="ente-contratante" placeholder="Ej. PDVSA" />
+          </div>
+
+          <div class="form-group span-2">
+            <label for="empresa-contratista">Empresa / Responsable</label>
+            <input type="text" id="empresa-contratista" placeholder="Nombre de la empresa o responsable" />
+          </div>
+
+          <div class="form-group span-2">
+            <label for="ubicacion-obra">Ubicación / Proyecto</label>
+            <input type="text" id="ubicacion-obra" placeholder="Ej. Los Puertos de Altagracia, Edo. Zulia" />
+          </div>
+        </form>
+      </section>
+
+      <!-- 02. Tabla de Gastos (Formato Excel) -->
+      <section class="panel-card section-block" id="sec-gastos">
+        <div class="panel-header panel-header--split">
+          <div>
+            <h2>Detalle de Gastos y Facturas</h2>
+            <p>ID, Fecha, N° Factura / Rec., Proveedor, Rubro, Partida / Concepto, Cantidad, Costo Unit., Subtotal, IVA / Imp., Total, Forma de Pago, Estado y Observaciones</p>
+          </div>
+
+          <div class="filters-inline">
+            <input type="text" id="search-partidas" placeholder="Filtrar ID, factura, proveedor, rubro, estado..." />
+            <button type="button" class="btn-refresh" id="btn-add-row">+ Agregar Gasto</button>
+          </div>
+        </div>
+
+        <div class="table-wrapper">
+          <table class="data-table budget-table" id="budget-table">
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>Fecha</th>
+                <th>N° Factura / Rec.</th>
+                <th>Proveedor / Beneficiario</th>
+                <th>Rubro</th>
+                <th>Partida / Concepto</th>
+                <th class="text-right">Cant.</th>
+                <th class="text-right">Costo Unit.</th>
+                <th class="text-right">Subtotal</th>
+                <th class="text-right">IVA / Imp.</th>
+                <th class="text-right">Total</th>
+                <th>Forma de Pago</th>
+                <th>Estado</th>
+                <th>Observaciones</th>
+                <th class="text-center no-print">Acciones</th>
+              </tr>
+            </thead>
+            <tbody id="partidas-tbody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- Resumen y Guardado -->
+      <section class="summary-grid section-block" id="sec-resumen">
+        <div class="panel-card">
+          <div class="panel-header">
+            <div>
+              <h2>Observaciones Generales</h2>
+              <p>Notas adicionales del período o cierre de caja</p>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="observaciones-tecnicas">Notas / Observaciones</label>
+            <textarea id="observaciones-tecnicas" rows="4" placeholder="Indique observaciones generales sobre los egresos registrados..."></textarea>
+          </div>
+
+          <div class="signatures-print-only">
+            <div class="sig-box">
+              <div class="sig-line"></div>
+              <span>Elaborado por</span>
+            </div>
+            <div class="sig-box">
+              <div class="sig-line"></div>
+              <span>Revisado por: Administración</span>
+            </div>
+            <div class="sig-box">
+              <div class="sig-line"></div>
+              <span>Aprobado por: Gerencia</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel-card financial-panel">
+          <div class="panel-header">
+            <div>
+              <h2>Resumen Financiero</h2>
+              <p>Totales automáticos de los gastos cargados</p>
+            </div>
+          </div>
+
+          <div class="financial-rows">
+            <div class="financial-row">
+              <span>Subtotal</span>
+              <strong id="summary-subtotal">Bs. 0,00</strong>
+            </div>
+            <div class="financial-row">
+              <span>IVA / Impuestos</span>
+              <strong id="summary-iva">Bs. 0,00</strong>
+            </div>
+            <div class="financial-row">
+              <span>Total General</span>
+              <strong id="summary-total-footer">Bs. 0,00</strong>
+            </div>
+          </div>
+
+          <div class="submit-actions no-print">
+            <button type="button" class="btn-save-primary" id="btn-save-budget">
+              GUARDAR
+            </button>
+          </div>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <!-- Footer -->
+  <footer class="portal-footer">
+    <strong>SIGAC</strong> • Sistema de Gestión y Administración de Contratos • Sorgio Systems • 2027
+  </footer>
+
+  <!-- Modal Historial -->
+  <div class="modal-backdrop" id="history-modal" aria-hidden="true">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <div>
+          <h3>Registros de Gastos en el Sistema</h3>
+          <p>Seleccione un expediente para cargarlo o eliminarlo</p>
+        </div>
+        <button type="button" class="modal-close" id="btn-close-history" aria-label="Cerrar">&times;</button>
+      </div>
+      <div class="modal-body" id="history-list-container"></div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div class="toast-container" id="toast-container"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>
