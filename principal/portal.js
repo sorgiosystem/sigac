@@ -5,27 +5,13 @@ const URL_LOGIN = "https://sorgiosystem.github.io/sigac/inicio";
 const APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbxvfGRNe7R-TrOo-l5AXgFZJXc28n3WQHhMv0B6UlLdp83p4nUyTzSfqCgRItWTjQDG9Q/exec";
 
 const ENLACES_MODULOS = Object.freeze({
-  inicio: {
-    url: "https://sorgiosystem.github.io/sigac/principal/index.html"
-  },
-  contrato: {
-    url: "https://sorgiosystem.github.io/sigac/presupuesto/index.html"
-  },
-  gastos: {
-    url: "https://sorgiosystem.github.io/sigac/ejecucion/principal/index.html"
-  },
-  ticket: {
-    url: "https://sorgiosystem.github.io/sigac/ejecucion/operaciones/ticket/index.html"
-  },
-  siaho: {
-    url: "https://sorgiosystem.github.io/sigac/ejecucion/operaciones/siaho/index.html"
-  },
-  reportes: {
-    url: "https://sorgiosystem.github.io/sigac/presupuesto/index.html"
-  },
-  configuracion: {
-    url: "https://sorgiosystem.github.io/sigac/reporte/principal/index.html"
-  }
+  inicio: {url: "https://sorgiosystem.github.io/sigac/principal/index.html"},
+  contrato: {url: "https://sorgiosystem.github.io/sigac/presupuesto/index.html"},
+  gastos: {url: "https://sorgiosystem.github.io/sigac/ejecucion/principal/index.html"},
+  ticket: {url: "https://sorgiosystem.github.io/sigac/ejecucion/operaciones/ticket/index.html"},
+  siaho: {url: "https://sorgiosystem.github.io/sigac/ejecucion/operaciones/siaho/index.html"},
+  reportes: {url: "https://sorgiosystem.github.io/sigac/presupuesto/index.html"},
+  configuracion: {url: "https://sorgiosystem.github.io/sigac/reporte/principal/index.html"}
 });
 
 let registrosContratos = [];
