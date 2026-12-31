@@ -542,7 +542,7 @@
       const response = await fetch(targetUrl, {
         method: 'POST',
         headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: JSON.stringify({ action: 'save', record })
+        body: JSON.stringify({ modulo: 'gastos', action: 'save', record })
       });
 
       const data = await response.json();
@@ -572,7 +572,9 @@
 
     isLoadingHistory = true;
     try {
-      const response = await fetch(`${targetUrl}?action=history&_t=${Date.now()}`, { method: 'GET' });
+      const response = await fetch(`${targetUrl}?modulo=gastos&action=history&_t=${Date.now()}`, {
+        method: 'GET'
+      });
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
       const data = await response.json();
       if (!data || !data.ok || !Array.isArray(data.records)) {
@@ -581,13 +583,13 @@
 
       historyRecords = data.records.map((rec) => ({
         ...rec,
-        gastos: Array.isArray(rec.gastos) ? rec.gastos : (Array.isArray(rec.partidas) ? rec.partidas : [])
+        gastos: Array.isArray(rec.gastos) ? rec.gastos : []
       }));
 
       updateSavedCounter();
       return historyRecords;
     } catch (_) {
-      if (!silent) showToast('No se pudo cargar el historial desde la Base de Datos.', 'error');
+      if (!silent) showToast('No se pudo cargar el historial de Gastos desde la Base de Datos.', 'error');
       return historyRecords;
     } finally {
       isLoadingHistory = false;
@@ -597,7 +599,7 @@
   function renderHistoryLoading() {
     if (!els.historyListContainer) return;
     els.historyListContainer.innerHTML =
-      '<p style="color:#526071; text-align:center; padding:24px 0;">Cargando registros...</p>';
+      '<p style="color:#526071; text-align:center; padding:24px 0;">Cargando registros de Gastos...</p>';
   }
 
   function renderHistoryModal(errorMessage = '') {
@@ -613,7 +615,7 @@
     }
     if (!historyRecords.length) {
       els.historyListContainer.innerHTML =
-        '<p style="color:#526071; text-align:center; padding:24px 0;">No existen registros guardados en la Base de Datos.</p>';
+        '<p style="color:#526071; text-align:center; padding:24px 0;">No existen registros guardados en la hoja Gastos.</p>';
       return;
     }
 
@@ -688,7 +690,7 @@
       const response = await fetch(targetUrl, {
         method: 'POST',
         headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: JSON.stringify({ action: 'delete', id: codigo, codigoObra: codigo })
+        body: JSON.stringify({ modulo: 'gastos', action: 'delete', id: codigo, codigoObra: codigo })
       });
       const data = await response.json();
       if (!data || !data.ok) throw new Error((data && data.error) || 'No se pudo eliminar');
