@@ -91,24 +91,38 @@
               <line x1="16" y1="13" x2="8" y2="13"></line>
               <line x1="16" y1="17" x2="8" y2="17"></line>
             </svg>
-            <span>Administracion de Contratos</span>
+            <span>Administración de Contratos</span>
             <svg class="dropdown-arrow" viewBox="0 0 24 24" aria-hidden="true">
               <polyline points="6 9 12 15 18 9"></polyline>
             </svg>
           </button>
 
           <div class="sidebar-submenu" id="submenu-ejecucion">
-            <button type="button" class="sidebar-sublink" data-module="administracion_contratos">
-              <span>Ejecucion de Contratos / Gastos</span>
-            </button>
-               <div class="sidebar-submenu sidebar-submenu-nested" id="administracion_contratos">
-                <button type="button" class="sidebar-sublink" data-module="ticket">
+            <!-- Submenú anidado: Ejecución de Contratos / Gastos -->
+            <div class="sidebar-dropdown sidebar-dropdown-nested" data-dropdown="administracion_contratos">
+              <button
+                type="button"
+                class="sidebar-sublink sidebar-dropdown-toggle"
+                data-submenu-toggle="submenu-administracion_contratos"
+                aria-expanded="false"
+                aria-controls="submenu-administracion_contratos"
+              >
+                <span>Ejecución de Contratos / Gastos</span>
+                <svg class="dropdown-arrow" viewBox="0 0 24 24" aria-hidden="true">
+                  <polyline points="6 9 12 15 18 9"></polyline>
+                </svg>
+              </button>
+
+              <div class="sidebar-submenu sidebar-submenu-nested" id="submenu-administracion_contratos">
+                <button type="button" class="sidebar-sublink" data-module="gastos">
                   <span>Gastos</span>
                 </button>
-                <button type="button" class="sidebar-sublink" data-module="siaho">
-                  <span>Nominas</span>
+                <button type="button" class="sidebar-sublink" data-module="nomina">
+                  <span>Nóminas</span>
                 </button>
               </div>
+            </div>
+
             <!-- Submenú anidado: Operaciones -->
             <div class="sidebar-dropdown sidebar-dropdown-nested" data-dropdown="operaciones">
               <button
@@ -126,7 +140,7 @@
 
               <div class="sidebar-submenu sidebar-submenu-nested" id="submenu-operaciones">
                 <button type="button" class="sidebar-sublink" data-module="ticket">
-                  <span>Relacion Diaria de Servicio / Ticket</span>
+                  <span>Relación Diaria de Servicio / Ticket</span>
                 </button>
                 <button type="button" class="sidebar-sublink" data-module="siaho">
                   <span>S I A H O</span>
@@ -233,7 +247,7 @@
   </div>
 
   <footer class="portal-footer">
-    Sorgio Systems • Todos los derechos reservados • 2027
+    Sorgio Systems • Todos los derechos reservados • 2026
   </footer>
 
   <script src="portal.js" defer></script>
