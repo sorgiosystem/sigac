@@ -5,13 +5,13 @@ const URL_LOGIN = "https://sorgiosystem.github.io/sigac/inicio";
 const APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbxvfGRNe7R-TrOo-l5AXgFZJXc28n3WQHhMv0B6UlLdp83p4nUyTzSfqCgRItWTjQDG9Q/exec";
 
 const ENLACES_MODULOS = Object.freeze({
-  inicio: {url: "https://sorgiosystem.github.io/sigac/principal/index.html"},
-  contrato: {url: "https://sorgiosystem.github.io/sigac/presupuesto/index.html"},
-  gastos: {url: "https://sorgiosystem.github.io/sigac/ejecucion/principal/index.html"},
-  ticket: {url: "https://sorgiosystem.github.io/sigac/ejecucion/operaciones/ticket/index.html"},
-  siaho: {url: "https://sorgiosystem.github.io/sigac/ejecucion/operaciones/siaho/index.html"},
-  reportes: {url: "https://sorgiosystem.github.io/sigac/presupuesto/index.html"},
-  configuracion: {url: "https://sorgiosystem.github.io/sigac/reporte/principal/index.html"}
+  inicio: { url: "https://sorgiosystem.github.io/sigac/principal/index.html" },
+  contrato: { url: "https://sorgiosystem.github.io/sigac/presupuesto/index.html" },
+  gastos: { url: "https://sorgiosystem.github.io/sigac/ejecucion/principal/index.html" },
+  ticket: { url: "https://sorgiosystem.github.io/sigac/ejecucion/operaciones/ticket/index.html" },
+  siaho: { url: "https://sorgiosystem.github.io/sigac/ejecucion/operaciones/siaho/index.html" },
+  reportes: { url: "https://sorgiosystem.github.io/sigac/reporte/principal/index.html" },
+  configuracion: { url: "https://sorgiosystem.github.io/sigac/presupuesto/index.html" }
 });
 
 let registrosContratos = [];
@@ -158,14 +158,69 @@ function obtenerIdentificadorTicket(ticket, index) {
   return limpio || `Ticket #${index + 1}`;
 }
 
-function inferirEstadoPresupuesto(rec) {
-  const partidas = Array.isArray(rec.partidas) ? rec.partidas : [];
-  if (!partidas.length) return "Activo";
+function normalizarTextoEstado(valor) {
+  const limpio = String(valor || "").trim().replace(/\s+/g, " ");
+  if (!limpio) return "";
+
+  const lower = limpio.toLowerCase();
+  const mapaEstados = {
+    activo: "Activo",
+    activa: "Activo",
+    vigente: "Activo",
+    "en ejecución": "En ejecución",
+    "en ejecucion": "En ejecución",
+    cerrado: "Cerrado",
+    cerrada: "Cerrado",
+    culminado: "Culminado",
+    culminada: "Culminado",
+    suspendido: "Suspendido",
+    suspendida: "Suspendido",
+    paralizado: "Paralizado",
+    paralizada: "Paralizado"
+  };
+
+  if (mapaEstados[lower]) return mapaEstados[lower];
+  return limpio.charAt(0).toUpperCase() + limpio.slice(1);
+}
+
+function inferirEstadoDesdePartidas(rec) {
+  const partidas = Array.isArray(rec?.partidas) ? rec.partidas : [];
+  if (!partidas.length) return "Sin estado";
   const hayEnEjecucion = partidas.some((p) => {
-    const est = String(p.estado || "").toLowerCase();
-    return est === "activo" || est === "en ejecución" || est === "en ejecucion" || est === "pendiente";
+    const est = String(p?.estado || "").trim().toLowerCase();
+    return (
+      est === "activo" ||
+      est === "en ejecución" ||
+      est === "en ejecucion" ||
+      est === "pendiente"
+    );
   });
   return hayEnEjecucion ? "Activo" : "Cerrado";
+}
+
+function obtenerEstadoDesdeSheet(rec) {
+  const meta = rec?.meta && typeof rec.meta === "object" ? rec.meta : {};
+
+  // Prioridad 1: campo estado directo desde la hoja Presupuestos
+  const rawEstado =
+    meta.estado ??
+    meta.Estado ??
+    meta.estatus ??
+    meta.Estatus ??
+    meta.status ??
+    meta.estado_contrato ??
+    meta.estadoContrato ??
+    rec?.estado ??
+    rec?.Estado ??
+    rec?.estatus ??
+    rec?.status ??
+    "";
+
+  const normalizado = normalizarTextoEstado(rawEstado);
+  if (normalizado) return normalizado;
+
+  // Respaldo solo si la celda en Google Sheets viene vacía
+  return inferirEstadoDesdePartidas(rec);
 }
 
 function mapearPresupuestosAContratos(records, ticketsRows) {
@@ -220,7 +275,7 @@ function mapearPresupuestosAContratos(records, ticketsRows) {
       empresa,
       objeto: String(meta.objetoObra || "").trim(),
       moneda: String(meta.moneda || "USD").trim(),
-      estado: inferirEstadoPresupuesto(rec),
+      estado: obtenerEstadoDesdeSheet(rec),
       montoContratado,
       ticketsCount: ticketsContrato.length,
       ticketsDetalle: ticketsContrato
