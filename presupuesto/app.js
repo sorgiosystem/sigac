@@ -1,7 +1,7 @@
 (() => {
   'use strict';
-  const SESSION_KEY = "usuario_sesion";
-  const URL_LOGIN = "https://sorgiosystem.github.io/sigac/inicio";
+  const SESSION_KEY = 'usuario_sesion';
+  const URL_LOGIN = 'https://sorgiosystem.github.io/sigac/inicio';
 
   /* ---------------- Sesión (solo sessionStorage) ---------------- */
   function leerSessionStorage() {
@@ -9,10 +9,10 @@
       const raw = sessionStorage.getItem(SESSION_KEY);
       if (!raw) return null;
       const parsed = JSON.parse(raw);
-      if (!parsed || typeof parsed !== "object") return null;
+      if (!parsed || typeof parsed !== 'object') return null;
       return {
-        nombre: String(parsed.nombre || "Usuario").trim(),
-        rol: String(parsed.rol || "usuario").trim()
+        nombre: String(parsed.nombre || 'Usuario').trim(),
+        rol: String(parsed.rol || 'usuario').trim()
       };
     } catch (_) {
       return null;
@@ -26,19 +26,19 @@
   }
 
   function limpiarQueryUrl() {
-    if (!window.history || typeof window.history.replaceState !== "function") return;
+    if (!window.history || typeof window.history.replaceState !== 'function') return;
     const cleanUrl = `${window.location.pathname}${window.location.hash}`;
     window.history.replaceState({}, document.title, cleanUrl);
   }
 
   function obtenerUsuarioSesion() {
     const params = new URLSearchParams(window.location.search);
-    const nombreUrl = params.get("nombre");
-    const rolUrl = params.get("rol");
+    const nombreUrl = params.get('nombre');
+    const rolUrl = params.get('rol');
     if (nombreUrl !== null || rolUrl !== null) {
       const datosUrl = {
-        nombre: String(nombreUrl || "Usuario").trim() || "Usuario",
-        rol: String(rolUrl || "usuario").trim() || "usuario"
+        nombre: String(nombreUrl || 'Usuario').trim() || 'Usuario',
+        rol: String(rolUrl || 'usuario').trim() || 'usuario'
       };
       guardarSessionStorage(datosUrl);
       limpiarQueryUrl();
@@ -50,22 +50,22 @@
 
   function renderizarTopbar() {
     const usuario = obtenerUsuarioSesion();
-    const elNombre = document.getElementById("topbar-nombre");
-    const elRol = document.getElementById("topbar-rol");
-    const btnAccion = document.getElementById("btn-topbar-action");
+    const elNombre = document.getElementById('topbar-nombre');
+    const elRol = document.getElementById('topbar-rol');
+    const btnAccion = document.getElementById('btn-topbar-action');
 
     if (!elNombre || !elRol || !btnAccion) return;
 
     if (!usuario) {
-      elRol.textContent = "SIN SESIÓN";
-      elNombre.textContent = "Usuario no identificado";
-      btnAccion.textContent = "Iniciar Sesión";
+      elRol.textContent = 'SIN SESIÓN';
+      elNombre.textContent = 'Usuario no identificado';
+      btnAccion.textContent = 'Iniciar Sesión';
       return;
     }
 
     elRol.textContent = usuario.rol.toUpperCase();
     elNombre.textContent = usuario.nombre;
-    btnAccion.textContent = "Cerrar Sesión";
+    btnAccion.textContent = 'Cerrar Sesión';
   }
 
   function cerrarSesionPortal() {
@@ -82,6 +82,7 @@
 
   // URL de implementación Web App (/exec) de Google Apps Script
   const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbxvfGRNe7R-TrOo-l5AXgFZJXc28n3WQHhMv0B6UlLdp83p4nUyTzSfqCgRItWTjQDG9Q/exec';
+  const CATEGORIAS_PARTIDA = ['Obra Civil', 'Mecánica', 'Eléctrica', 'Suministro', 'Servicios', 'General'];
   const UNIDADES_COVENIN = ['m²', 'm³', 'ml', 'Litro', 'kgf', 'ton', 'und', 'pza', 'pto', 'Global', 'Día', 'Mes', 'hr', 'Persona', 'Cama', 'Equipo', 'Par'];
   const TIPOS_PARTIDA = ['Arranque', 'Diario', 'Mensual', 'Otro'];
   const ESTADOS_PARTIDA = ['Cancelada', 'Confirmado', 'Por confirmar', 'Propuesta', 'Suspendida'];
@@ -126,6 +127,11 @@
     toastContainer: document.getElementById('toast-container'),
     btnSaveBudget: document.getElementById('btn-save-budget')
   };
+
+  function getDefaultRate() {
+    const raw = els.porcentajeIva ? parseFloat(els.porcentajeIva.value) : 3;
+    return Number.isFinite(raw) ? Math.min(100, Math.max(0, raw)) : 3;
+  }
 
   function getActiveScriptUrl() {
     const url = (APPS_SCRIPT_URL || '').trim();
@@ -209,7 +215,6 @@
     }
   }
 
-  // Formateo numérico estándar venezolano
   function formatCurrency(amount, currencyOverride = null) {
     const selectedCurrency = els.moneda && els.moneda.value === 'USD' ? 'USD' : 'Bs.';
     const currency = currencyOverride || selectedCurrency;
@@ -279,6 +284,13 @@
           : data.vecesPeriodo;
     const precRaw = data.precio !== undefined ? data.precio : data.Precio_Unitario;
 
+    const rawCategoria = String(
+      data.categoria ?? data.Categoria ?? data.Categoría ?? data.rubro ?? data.Rubro ?? 'General'
+    ).trim();
+    const matchedCategoria = CATEGORIAS_PARTIDA.find(
+      (c) => c.toLowerCase() === rawCategoria.toLowerCase()
+    );
+
     const rawTipo = String(data.tipo || data.Tipo || '').trim();
     const matchedTipo = TIPOS_PARTIDA.find((t) => t.toLowerCase() === rawTipo.toLowerCase());
 
@@ -297,6 +309,7 @@
         ? crypto.randomUUID()
         : `row_${Date.now()}_${Math.random().toString(36).slice(2)}`,
       codigo: String(data.codigo || data.Codigo_COVENIN || '').trim(),
+      categoria: matchedCategoria || rawCategoria || 'General',
       descripcion: String(data.descripcion || data.Descripcion || '').trim(),
       tipo: matchedTipo || rawTipo || 'Arranque',
       unidad: matchedUnit || rawUnit || 'm²',
@@ -321,6 +334,7 @@
     const source = partidas[index];
     const copy = createPartidaObject({
       codigo: source.codigo,
+      categoria: source.categoria,
       descripcion: source.descripcion,
       tipo: source.tipo,
       unidad: source.unidad,
@@ -365,21 +379,26 @@
     const filterText = els.searchPartidas ? els.searchPartidas.value.trim().toLowerCase() : '';
     els.tbody.innerHTML = '';
 
-    partidas.forEach((item, index) => {
-      if (
-        filterText &&
-        !item.codigo.toLowerCase().includes(filterText) &&
-        !item.descripcion.toLowerCase().includes(filterText) &&
-        !String(item.tipo || '').toLowerCase().includes(filterText) &&
-        !String(item.estado || '').toLowerCase().includes(filterText) &&
-        !String(item.observacion || '').toLowerCase().includes(filterText)
-      ) {
-        return;
-      }
+    let visibleCount = 0;
 
+    partidas.forEach((item, index) => {
+      const parcial = calculatePartidaTotal(item);
+      const matchesFilter =
+        !filterText ||
+        item.codigo.toLowerCase().includes(filterText) ||
+        String(item.categoria || '').toLowerCase().includes(filterText) ||
+        item.descripcion.toLowerCase().includes(filterText) ||
+        String(item.tipo || '').toLowerCase().includes(filterText) ||
+        String(item.estado || '').toLowerCase().includes(filterText) ||
+        String(item.observacion || '').toLowerCase().includes(filterText) ||
+        formatCurrency(parcial).toLowerCase().includes(filterText);
+
+      if (!matchesFilter) return;
+
+      visibleCount += 1;
       const tr = document.createElement('tr');
       tr.dataset.id = item.id;
-      const parcial = calculatePartidaTotal(item);
+      const catOptions = buildSelectOptions(CATEGORIAS_PARTIDA, item.categoria);
       const tipoOptions = buildSelectOptions(TIPOS_PARTIDA, item.tipo);
       const unitOptions = buildSelectOptions(UNIDADES_COVENIN, item.unidad);
       const estadoOptions = buildSelectOptions(ESTADOS_PARTIDA, item.estado);
@@ -391,6 +410,11 @@
         <td>
           <input type="text" class="cell-input" data-field="codigo" data-id="${item.id}"
             value="${escapeHtml(item.codigo)}" placeholder="C-000-000" />
+        </td>
+        <td>
+          <select class="cell-input" data-field="categoria" data-id="${item.id}">
+            ${catOptions}
+          </select>
         </td>
         <td>
           <input type="text" class="cell-input" data-field="descripcion" data-id="${item.id}"
@@ -440,6 +464,16 @@
 
       els.tbody.appendChild(tr);
     });
+
+    if (visibleCount === 0) {
+      const emptyTr = document.createElement('tr');
+      emptyTr.innerHTML = `
+        <td colspan="13" style="text-align:center; padding:18px; color:#526071;">
+          ${filterText ? 'No hay partidas que coincidan con el filtro aplicado.' : 'No hay partidas registradas.'}
+        </td>
+      `;
+      els.tbody.appendChild(emptyTr);
+    }
   }
 
   function escapeHtml(text) {
@@ -455,7 +489,6 @@
     const cantidad = Number(partida.cantidad) || 0;
     const vecesPeriodo = Number(partida.veces_periodo) || 0;
     const precio = Number(partida.precio) || 0;
-
     return cantidad * vecesPeriodo * precio;
   }
 
@@ -472,7 +505,9 @@
       const rowTotal = calculatePartidaTotal(item);
 
       subtotal += rowTotal;
-      totalQty += qty * vecesPeriodo;
+      if (item.descripcion.trim() !== '' || rowTotal > 0) {
+        totalQty += qty * vecesPeriodo;
+      }
 
       if (rowTotal > maxItemAmount) {
         maxItemAmount = rowTotal;
@@ -600,11 +635,10 @@
         showToast(`Presupuesto ${data.codigoObra || record.id} guardado en Google Sheets.`, 'success');
         await fetchBudgetsFromGoogleSheets({ silent: true });
         return true;
-      } else {
-        showToast(`Error al guardar en Sheets: ${(data && data.error) || 'respuesta inválida'}`, 'error');
-        return false;
       }
-    } catch (error) {
+      showToast(`Error al guardar en Sheets: ${(data && data.error) || 'respuesta inválida'}`, 'error');
+      return false;
+    } catch (_) {
       refreshSheetsConnectionIndicator(false);
       showToast('No se pudo guardar en Google Sheets. Verifique la conexión o el script.', 'error');
       return false;
@@ -619,7 +653,12 @@
   async function saveBudgetToStorage() {
     if (!validateForm()) return;
 
-    const subtotal = partidas.reduce(
+    const partidasLimpias = partidas.filter(
+      (p) => p.codigo.trim() !== '' || p.descripcion.trim() !== '' || calculatePartidaTotal(p) > 0
+    );
+    const partidasGuardar = partidasLimpias.length ? partidasLimpias : partidas;
+
+    const subtotal = partidasGuardar.reduce(
       (acc, partida) => acc + calculatePartidaTotal(partida),
       0
     );
@@ -647,7 +686,7 @@
         porcentajeIva: ivaRate,
         observaciones: els.observaciones.value.trim()
       },
-      partidas: JSON.parse(JSON.stringify(partidas)),
+      partidas: JSON.parse(JSON.stringify(partidasGuardar)),
       grandTotal
     };
 
@@ -660,7 +699,6 @@
     }
   }
 
-  // Carga del historial y sus partidas directamente desde Google Sheets
   async function fetchBudgetsFromGoogleSheets({ silent = false } = {}) {
     const targetUrl = getActiveScriptUrl();
     if (!targetUrl) {
@@ -674,9 +712,7 @@
         method: 'GET'
       });
 
-      if (!response.ok) {
-        throw new Error(`HTTP ${response.status}`);
-      }
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
 
       const data = await response.json();
       if (!data || !data.ok || !Array.isArray(data.records)) {
@@ -691,7 +727,7 @@
       updateSavedCounter();
       refreshSheetsConnectionIndicator(true);
       return historyRecords;
-    } catch (error) {
+    } catch (_) {
       refreshSheetsConnectionIndicator(false);
       if (!silent) {
         showToast('No se pudo cargar el historial desde Google Sheets.', 'error');
@@ -790,7 +826,7 @@
     els.objetoObra.value = meta.objetoObra || '';
     els.empresaContratista.value = meta.empresaContratista || '';
     els.rifContratista.value = meta.rifContratista || '';
-    els.porcentajeIva.value = meta.porcentajeIva ?? 16;
+    els.porcentajeIva.value = meta.porcentajeIva ?? getDefaultRate();
     els.observaciones.value = meta.observaciones || '';
 
     const rawPartidas = Array.isArray(record.partidas) ? record.partidas : [];
@@ -845,84 +881,17 @@
       await fetchBudgetsFromGoogleSheets({ silent: true });
       renderHistoryModal();
       showToast(`Registro ${codigo} eliminado de Google Sheets.`, 'success');
-    } catch (error) {
+    } catch (_) {
       renderHistoryModal('No se pudo eliminar el registro en Google Sheets.');
       showToast('Error al eliminar en Google Sheets.', 'error');
     }
-  }
-
-  function loadSampleProject() {
-    els.codigoObra.value = 'OBR-2026-014';
-    els.plazoEjecucion.value = '60';
-    els.moneda.value = 'Bs.';
-    els.enteContratante.value = 'Alcaldía Bolivariana • Dirección de Ingeniería y Obras Públicas';
-    els.ubicacionObra.value = 'Av. Principal Los Puertos de Altagracia, Parroquia Altagracia';
-    els.objetoObra.value =
-      'Rehabilitación de carpeta asfáltica, bacheo mecanizado y demarcación vial en tramo urbano principal.';
-    els.empresaContratista.value = 'Constructora Vial del Zulia, C.A.';
-    els.rifContratista.value = 'J-40892314-5';
-    els.porcentajeIva.value = '16';
-    els.observaciones.value =
-      'Precios unitarios formulados según tabulador referencial vigente. Sujeto a inspección y medición en sitio.';
-
-    partidas = [
-      createPartidaObject({
-        codigo: 'E-311.110.110',
-        descripcion: 'Demolición de pavimentos de concreto asfáltico con equipo liviano (compresor), incluye bote hasta 5 km.',
-        tipo: 'Arranque',
-        unidad: 'm³',
-        cantidad: 85.5,
-        veces_periodo: 1,
-        precio: 1450.0,
-        estado: 'Por confirmar',
-        observacion: 'Requiere permiso de intervención vial.'
-      }),
-      createPartidaObject({
-        codigo: 'C-121.300.101',
-        descripcion: 'Suministro, transporte y colocación de mezcla asfáltica en caliente tipo IV para bacheo mecanizado.',
-        tipo: 'Mensual',
-        unidad: 'ton',
-        cantidad: 210.0,
-        veces_periodo: 2,
-        precio: 4850.0,
-        estado: 'Confirmado',
-        observacion: 'Control de temperatura en planta y sitio.'
-      }),
-      createPartidaObject({
-        codigo: 'C-120.100.050',
-        descripcion: 'Riego de adherencia con emulsión asfáltica catiónica de rotura rápida (RC-250).',
-        tipo: 'Arranque',
-        unidad: 'm²',
-        cantidad: 1850.0,
-        veces_periodo: 1,
-        precio: 95.5,
-        estado: 'Por confirmar',
-        observacion: ''
-      }),
-      createPartidaObject({
-        codigo: 'C-200.410.012',
-        descripcion: 'Demarcación vial continua y discontinua con pintura de tráfico acrílica reflectorizada (ancho 12 cm).',
-        tipo: 'Diario',
-        unidad: 'ml',
-        cantidad: 1240.0,
-        veces_periodo: 1,
-        precio: 140.0,
-        estado: 'Por confirmar',
-        observacion: 'Aplicar al finalizar el bacheo.'
-      })
-    ];
-
-    renderTable();
-    recalculateTotals();
-    markAsDraft();
-    closeMobileSidebar();
-    showToast('Obra de ejemplo cargada para pruebas.', 'success');
   }
 
   function exportToCsv() {
     const headers = [
       'Item',
       'Codigo_COVENIN',
+      'Categoria',
       'Descripcion',
       'Tipo',
       'Unidad',
@@ -938,6 +907,7 @@
       return [
         i + 1,
         `"${(p.codigo || '').replace(/"/g, '""')}"`,
+        `"${(p.categoria || '').replace(/"/g, '""')}"`,
         `"${(p.descripcion || '').replace(/"/g, '""')}"`,
         `"${(p.tipo || '').replace(/"/g, '""')}"`,
         `"${p.unidad}"`,
@@ -982,7 +952,7 @@
       const separator = lines[0].includes(';') ? ';' : ',';
       const rawHeaders = lines[0].split(separator).map((h) => h.replace(/^"|"$/g, '').trim().toLowerCase());
       const hasNamedHeaders = rawHeaders.some((h) =>
-        ['codigo', 'codigo_covenin', 'descripcion', 'tipo', 'unidad', 'cantidad', 'veces_periodo', 'precio', 'precio_unitario', 'estado', 'observacion', 'observación'].includes(h)
+        ['codigo', 'codigo_covenin', 'categoria', 'categoría', 'rubro', 'descripcion', 'tipo', 'unidad', 'cantidad', 'veces_periodo', 'precio', 'precio_unitario', 'estado', 'observacion', 'observación'].includes(h)
       );
 
       const imported = [];
@@ -994,6 +964,7 @@
         if (hasNamedHeaders) {
           rawHeaders.forEach((h, idx) => {
             if (h === 'codigo' || h === 'codigo_covenin') itemData.codigo = cols[idx];
+            else if (h === 'categoria' || h === 'categoría' || h === 'rubro') itemData.categoria = cols[idx];
             else if (h === 'descripcion') itemData.descripcion = cols[idx];
             else if (h === 'tipo') itemData.tipo = cols[idx];
             else if (h === 'unidad') itemData.unidad = cols[idx];
@@ -1004,12 +975,13 @@
             else if (h === 'observacion' || h === 'observación') itemData.observacion = cols[idx];
           });
         } else {
-          const offset = cols.length >= 6 ? 1 : 0;
+          const offset = cols.length >= 7 ? 1 : 0;
           itemData.codigo = cols[offset] || '';
-          itemData.descripcion = cols[offset + 1] || '';
-          itemData.unidad = UNIDADES_COVENIN.includes(cols[offset + 2]) ? cols[offset + 2] : 'und';
-          itemData.cantidad = parseNumericValue(cols[offset + 3], 0);
-          itemData.precio = parseNumericValue(cols[offset + 4], 0);
+          itemData.categoria = cols[offset + 1] || 'General';
+          itemData.descripcion = cols[offset + 2] || '';
+          itemData.unidad = UNIDADES_COVENIN.includes(cols[offset + 3]) ? cols[offset + 3] : 'und';
+          itemData.cantidad = parseNumericValue(cols[offset + 4], 0);
+          itemData.precio = parseNumericValue(cols[offset + 5], 0);
         }
 
         if (itemData.codigo || itemData.descripcion) {
@@ -1036,7 +1008,7 @@
     const metaForm = document.getElementById('project-meta-form');
     if (metaForm) metaForm.reset();
     if (els.observaciones) els.observaciones.value = '';
-    if (els.porcentajeIva) els.porcentajeIva.value = '16';
+    if (els.porcentajeIva) els.porcentajeIva.value = String(getDefaultRate());
     setTodayDates();
     partidas = [createPartidaObject()];
     renderTable();
@@ -1076,12 +1048,6 @@
 
     const btnAddRow = document.getElementById('btn-add-row');
     if (btnAddRow) btnAddRow.addEventListener('click', () => addEmptyRow());
-
-    const btnAddRowBottom = document.getElementById('btn-add-row-bottom');
-    if (btnAddRowBottom) btnAddRowBottom.addEventListener('click', () => addEmptyRow());
-
-    const btnLoadSample = document.getElementById('btn-load-sample');
-    if (btnLoadSample) btnLoadSample.addEventListener('click', loadSampleProject);
 
     const btnExportCsv = document.getElementById('btn-export-csv');
     if (btnExportCsv) btnExportCsv.addEventListener('click', exportToCsv);
