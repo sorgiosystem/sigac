@@ -68,7 +68,11 @@ function escapeHtml(str) {
 function normalizePayload(json) {
   if (!json || typeof json !== 'object') return null;
 
-  const presupuestosRaw = json.presupuestos || json.contratos || (Array.isArray(json) ? json : []);
+  const presupuestosRaw = Array.isArray(json.presupuestos)
+    ? json.presupuestos
+    : Array.isArray(json.contratos)
+      ? json.contratos
+      : [];
   const partidasRaw = json.partidas || [];
   const gastosRaw = json.gastos || json.gastosDetalle || [];
 
@@ -181,9 +185,12 @@ function populateContractSelect() {
   const prev = sel.value || 'ALL';
   const ids = new Set();
 
-  rawData.contratos.forEach((c) => ids.add(c.id));
-  rawData.partidas.forEach((p) => ids.add(p.contrato));
-  rawData.gastos.forEach((g) => ids.add(g.contrato));
+  // Solo agrega los contratos provenientes de la pestaña Presupuestos
+  rawData.contratos.forEach((c) => {
+    if (c.id && c.id !== 'SIN-ID') {
+      ids.add(c.id);
+    }
+  });
 
   sel.innerHTML = '<option value="ALL">Todos los contratos</option>';
   Array.from(ids)
@@ -196,6 +203,7 @@ function populateContractSelect() {
       opt.textContent = meta && meta.nombre !== id ? `${id} — ${meta.nombre}` : id;
       sel.appendChild(opt);
     });
+
   sel.value = Array.from(ids).includes(prev) ? prev : 'ALL';
 }
 
