@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>SIGAC · Tablero de Administración de Contratos</title>
+  <title>Resportes de Contratos</title>
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
   <link rel="stylesheet" href="styles.css">
 </head>
@@ -31,13 +31,9 @@
     <div class="header-inner">
       <div>
         <h1>SISTEMA INTEGRADO DE GESTIÓN Y ADMINISTRACIÓN DE CONTRATOS</h1>
-        <p>Tablero en vivo desde Google Sheets · Avance, gastos, relación de obra y presupuesto vs. ejecutado</p>
+        <p>Tablero de Avance, gastos, relación de obra y presupuesto vs. ejecutado</p>
       </div>
-      <div class="header-status">
-        <span>Última sincronización</span>
-        <strong id="last-sync">Pendiente</strong>
-      </div>
-    </div>
+     </div>
   </header>
 
   <div class="portal-layout">
@@ -46,14 +42,14 @@
       <div class="section-banner">
         <div>
           <strong>Resumen Ejecutivo de Contratación</strong>
-          <span>Indicadores calculados en tiempo real desde Google Sheets (sin respaldo local)</span>
+          <span>Indicadores calculados en tiempo real </span>
         </div>
       </div>
 
       <div id="errorBanner" class="error-banner is-hidden no-print">
         <div>
-          <strong>Sin conexión con Google Sheets:</strong>
-          <span id="errorText">No se pudieron obtener datos desde Apps Script. Verifica <code>action=getDashboard</code> y la publicación del Web App.</span>
+          <strong>Sin conexión a la Base de Datos:</strong>
+          <span id="errorText">No se pudieron obtener datos desde la Base de Datos. Verifica <code>action=getDashboard</code> y la publicación del Web</span>
         </div>
         <button type="button" class="btn-danger" id="btnRetry">Reintentar</button>
       </div>
@@ -93,7 +89,7 @@
       <section class="panel-card no-print" aria-label="Filtros globales">
         <div class="filters-bar">
           <div class="filter-group">
-            <label for="filterContract">Contrato / Portafolio</label>
+            <label for="filterContract">Contratos</label>
             <select id="filterContract">
               <option value="ALL">Todos los contratos</option>
             </select>
@@ -104,7 +100,7 @@
             <select id="filterMode">
               <option value="ALL">Todo el período</option>
               <option value="RANGE">Por Rango de Fecha</option>
-              <option value="WEEK">Por Semana ISO</option>
+              <option value="WEEK">Por Semana</option>
             </select>
           </div>
 
@@ -119,7 +115,7 @@
           </div>
 
           <div class="filter-group is-hidden" id="weekWrap">
-            <label for="filterWeek">Semana ISO</label>
+            <label for="filterWeek">Semana</label>
             <input type="week" id="filterWeek">
           </div>
 
