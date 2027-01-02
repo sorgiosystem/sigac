@@ -1,197 +1,219 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>SIGAC - Tablero de Administración de Contratos</title>
-  <script src="https://cdn.tailwindcss.com"></script>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SIGAC · Tablero de Administración de Contratos</title>
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-  <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="styles.css">
 </head>
-<body class="min-h-screen flex flex-col">
+<body>
 
-  <!-- Header Institucional -->
-  <header class="bg-navy text-white shadow-md no-print">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-4 flex flex-col md:flex-row md:items-center md:justify-between gap-3">
-      <div>
-        <h1 class="text-xl sm:text-2xl font-bold tracking-tight">SIGAC · Administración de Contratos</h1>
-        <p class="text-xs sm:text-sm text-slate-300">Datos en vivo desde Google Sheets (avance, relación de obra y gastos)</p>
-      </div>
-      <div class="flex flex-wrap items-center gap-2">
-        <span id="connBadge" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-slate-500/20 text-slate-200 border border-slate-400/40">
-          <span class="w-2 h-2 rounded-full bg-slate-400"></span>
+  <div class="user-topbar no-print">
+    <div class="user-topbar-inner">
+      <div class="user-session-info">
+        <span id="connBadge" class="status-pill">
+          <span class="status-dot"></span>
           Conectando...
         </span>
-        <button id="btnSync" class="px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-semibold transition border border-white/20">
-          Sincronizar ahora
-        </button>
-        <button id="btnConfigUrl" class="px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-semibold transition border border-white/20">
-          Configurar URL
-        </button>
-        <button id="btnExportCsv" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-xs font-semibold transition">
-          Exportar CSV
-        </button>
-        <button onclick="window.print()" class="px-3 py-1.5 rounded-lg bg-white text-navy hover:bg-slate-100 text-xs font-semibold transition">
-          Imprimir / PDF
-        </button>
-      </div>
-    </div>
-  </header>
-
-  <main class="max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 flex-1 space-y-6">
-
-    <!-- Aviso de error (solo visible si falla la conexión con el Sheet) -->
-    <div id="errorBanner" class="hidden rounded-xl border border-rose-300 bg-rose-50 p-4 text-xs sm:text-sm text-rose-900 no-print flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-      <div>
-        <strong>Sin conexión con Google Sheets:</strong>
-        <span id="errorText">No se pudieron obtener datos desde la URL de Apps Script. Verifica que <code>action=getDashboard</code> esté implementado en <code>Code.gs</code> y publicado como nueva versión.</span>
-      </div>
-      <button id="btnRetry" class="shrink-0 px-3 py-1.5 rounded-lg bg-rose-700 hover:bg-rose-600 text-white text-xs font-semibold transition">
-        Reintentar
-      </button>
-    </div>
-
-    <!-- Barra de Filtros Global -->
-    <section class="bg-white rounded-xl shadow-sm border border-slate-200 p-4 no-print">
-      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 items-end">
-        <div>
-          <label for="filterContract" class="block text-xs font-semibold text-slate-600 mb-1">Contrato / Portafolio</label>
-          <select id="filterContract" class="filter-input">
-            <option value="ALL">Todos los contratos</option>
-          </select>
-        </div>
-
-        <div>
-          <label for="filterMode" class="block text-xs font-semibold text-slate-600 mb-1">Filtro Temporal</label>
-          <select id="filterMode" class="filter-input">
-            <option value="ALL">Todo el período</option>
-            <option value="RANGE">Por Rango de Fecha</option>
-            <option value="WEEK">Por Semana ISO</option>
-          </select>
-        </div>
-
-        <div id="rangeFromWrap" class="hidden">
-          <label for="filterFrom" class="block text-xs font-semibold text-slate-600 mb-1">Desde</label>
-          <input id="filterFrom" type="date" class="filter-input" />
-        </div>
-
-        <div id="rangeToWrap" class="hidden">
-          <label for="filterTo" class="block text-xs font-semibold text-slate-600 mb-1">Hasta</label>
-          <input id="filterTo" type="date" class="filter-input" />
-        </div>
-
-        <div id="weekWrap" class="hidden">
-          <label for="filterWeek" class="block text-xs font-semibold text-slate-600 mb-1">Semana ISO</label>
-          <input id="filterWeek" type="week" class="filter-input" />
-        </div>
-
-        <div class="flex gap-2">
-          <button id="btnClearFilters" class="w-full rounded-lg border border-slate-300 bg-slate-50 hover:bg-slate-100 px-3 py-2 text-sm font-semibold text-slate-700 transition">
-            Limpiar filtros
-          </button>
-        </div>
-      </div>
-    </section>
-
-    <!-- KPIs -->
-    <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 print-break">
-      <div class="kpi-card">
-        <p class="kpi-label">Presupuesto Total</p>
-        <p id="kpiBudget" class="kpi-value text-navy">$0.00</p>
-      </div>
-      <div class="kpi-card">
-        <p class="kpi-label">Ejecutado / Valuado</p>
-        <p id="kpiExecuted" class="kpi-value text-emerald-700">$0.00</p>
-      </div>
-      <div class="kpi-card">
-        <p class="kpi-label">Gasto Real</p>
-        <p id="kpiSpent" class="kpi-value text-amber-600">$0.00</p>
-      </div>
-      <div class="kpi-card">
-        <p class="kpi-label">Variación (Ejec - Gasto)</p>
-        <p id="kpiVariance" class="kpi-value text-slate-800">$0.00</p>
-      </div>
-      <div class="kpi-card">
-        <p class="kpi-label">% Avance Global</p>
-        <p id="kpiProgress" class="kpi-value text-navy">0.0%</p>
-        <div class="mt-2 w-full bg-slate-100 rounded-full h-2 overflow-hidden">
-          <div id="kpiProgressBar" class="bg-navy h-2 rounded-full transition-all duration-300" style="width: 0%"></div>
-        </div>
-      </div>
-    </section>
-
-    <!-- Gráficos -->
-    <section class="grid grid-cols-1 lg:grid-cols-3 gap-6">
-      <div class="lg:col-span-2 bg-white rounded-xl shadow-sm border border-slate-200 p-5 print-break">
-        <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
-          <div>
-            <h2 class="text-base font-bold text-navy">Curva S: Presupuesto vs. Ejecutado vs. Gasto Real</h2>
-            <p class="text-xs text-slate-500">Valores acumulados según el período seleccionado</p>
-          </div>
-          <div class="inline-flex rounded-lg border border-slate-200 p-0.5 bg-slate-50 no-print">
-            <button id="btnGroupMonth" class="toggle-btn toggle-active">Mensual</button>
-            <button id="btnGroupWeek" class="toggle-btn">Semanal</button>
-          </div>
-        </div>
-        <div class="h-72 relative">
-          <canvas id="sCurveChart"></canvas>
-        </div>
       </div>
 
-      <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-5 print-break">
-        <div class="mb-4">
-          <h2 class="text-base font-bold text-navy">Distribución de Gastos</h2>
-          <p class="text-xs text-slate-500">Egresos reales por categoría</p>
-        </div>
-        <div class="h-72 relative flex items-center justify-center">
-          <canvas id="expenseChart"></canvas>
-        </div>
-      </div>
-    </section>
-
-    <!-- Barras Presupuesto vs Ejecutado -->
-    <section class="bg-white rounded-xl shadow-sm border border-slate-200 p-5 print-break">
-      <div class="mb-4">
-        <h2 class="text-base font-bold text-navy">Presupuesto vs. Ejecutado por Contrato / Partida</h2>
-        <p class="text-xs text-slate-500">Comparación directa de montos asignados y ejecutados</p>
-      </div>
-      <div class="h-72 relative">
-        <canvas id="budgetBarChart"></canvas>
-      </div>
-    </section>
-
-    <!-- Tabla Detallada con Pestañas -->
-    <section class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden print-break">
-      <div class="p-4 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-        <div class="inline-flex rounded-lg border border-slate-200 p-0.5 bg-slate-50 no-print">
-          <button id="tabPartidas" class="toggle-btn toggle-active">Partidas / Relación de Obra</button>
-          <button id="tabGastos" class="toggle-btn">Movimientos / Gastos</button>
-        </div>
-        <input id="searchInput" type="text" placeholder="Buscar por contrato, partida, descripción o categoría..." class="w-full sm:w-80 rounded-lg border border-slate-300 px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#082944] no-print" />
-      </div>
-
-      <div class="overflow-x-auto">
-        <table class="min-w-full divide-y divide-slate-200 text-sm">
-          <thead id="tableHead" class="bg-slate-50 text-slate-600 text-xs uppercase tracking-wider"></thead>
-          <tbody id="tableBody" class="divide-y divide-slate-100 bg-white"></tbody>
-        </table>
-      </div>
-    </section>
-  </main>
-
-  <!-- Modal Configurar URL -->
-  <div id="configModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4 no-print">
-    <div class="bg-white rounded-xl shadow-xl max-w-lg w-full p-6 space-y-4">
-      <h3 class="text-lg font-bold text-navy">Configurar URL de Google Apps Script</h3>
-      <p class="text-xs text-slate-600">Ingresa la URL del Web App (<code>/exec</code>) publicada en Google Apps Script.</p>
-      <input id="inputApiUrl" type="url" class="filter-input" />
-      <div class="flex justify-end gap-2 pt-2">
-        <button id="btnCancelConfig" class="px-4 py-2 rounded-lg border border-slate-300 text-sm font-semibold text-slate-700 hover:bg-slate-50">Cancelar</button>
-        <button id="btnSaveConfig" class="px-4 py-2 rounded-lg bg-navy text-white text-sm font-semibold hover:bg-[#0f3d63]">Guardar y sincronizar</button>
+      <div class="topbar-actions">
+        <button type="button" class="btn-topbar-action" id="btnSync">Sincronizar ahora</button>
+        <button type="button" class="btn-topbar-action" id="btnConfigUrl">Configurar URL</button>
+        <button type="button" class="btn-topbar-action btn-topbar-export" id="btnExportCsv">Exportar CSV</button>
+        <button type="button" class="btn-topbar-action btn-topbar-light" onclick="window.print()">Imprimir / PDF</button>
       </div>
     </div>
   </div>
 
-  <script src="app.js"></script>
+  <header class="portal-header">
+    <div class="header-inner">
+      <div>
+        <h1>SISTEMA INTEGRADO DE GESTIÓN Y ADMINISTRACIÓN DE CONTRATOS</h1>
+        <p>Tablero en vivo desde Google Sheets · Avance, gastos, relación de obra y presupuesto vs. ejecutado</p>
+      </div>
+      <div class="header-status">
+        <span>Última sincronización</span>
+        <strong id="last-sync">Pendiente</strong>
+      </div>
+    </div>
+  </header>
+
+  <div class="portal-layout">
+    <main class="main-container">
+
+      <div class="section-banner">
+        <div>
+          <strong>Resumen Ejecutivo de Contratación</strong>
+          <span>Indicadores calculados en tiempo real desde Google Sheets (sin respaldo local)</span>
+        </div>
+      </div>
+
+      <div id="errorBanner" class="error-banner is-hidden no-print">
+        <div>
+          <strong>Sin conexión con Google Sheets:</strong>
+          <span id="errorText">No se pudieron obtener datos desde Apps Script. Verifica <code>action=getDashboard</code> y la publicación del Web App.</span>
+        </div>
+        <button type="button" class="btn-danger" id="btnRetry">Reintentar</button>
+      </div>
+
+      <!-- KPIs -->
+      <section class="kpi-grid" aria-label="Indicadores principales">
+        <article class="kpi-card kpi-navy">
+          <span class="kpi-label">Presupuesto Total</span>
+          <strong class="kpi-value" id="kpiBudget">$0.00</strong>
+        </article>
+
+        <article class="kpi-card kpi-teal">
+          <span class="kpi-label">Ejecutado / Valuado</span>
+          <strong class="kpi-value" id="kpiExecuted">$0.00</strong>
+        </article>
+
+        <article class="kpi-card kpi-amber">
+          <span class="kpi-label">Gasto Real</span>
+          <strong class="kpi-value" id="kpiSpent">$0.00</strong>
+        </article>
+
+        <article class="kpi-card kpi-blue">
+          <span class="kpi-label">Variación (Ejec - Gasto)</span>
+          <strong class="kpi-value" id="kpiVariance">$0.00</strong>
+        </article>
+
+        <article class="kpi-card kpi-slate">
+          <span class="kpi-label">% Avance Global</span>
+          <strong class="kpi-value" id="kpiProgress">0.0%</strong>
+          <div class="kpi-progress-track">
+            <div class="kpi-progress-bar" id="kpiProgressBar"></div>
+          </div>
+        </article>
+      </section>
+
+      <!-- Filtros -->
+      <section class="panel-card no-print" aria-label="Filtros globales">
+        <div class="filters-bar">
+          <div class="filter-group">
+            <label for="filterContract">Contrato / Portafolio</label>
+            <select id="filterContract">
+              <option value="ALL">Todos los contratos</option>
+            </select>
+          </div>
+
+          <div class="filter-group">
+            <label for="filterMode">Filtro Temporal</label>
+            <select id="filterMode">
+              <option value="ALL">Todo el período</option>
+              <option value="RANGE">Por Rango de Fecha</option>
+              <option value="WEEK">Por Semana ISO</option>
+            </select>
+          </div>
+
+          <div class="filter-group is-hidden" id="rangeFromWrap">
+            <label for="filterFrom">Desde</label>
+            <input type="date" id="filterFrom">
+          </div>
+
+          <div class="filter-group is-hidden" id="rangeToWrap">
+            <label for="filterTo">Hasta</label>
+            <input type="date" id="filterTo">
+          </div>
+
+          <div class="filter-group is-hidden" id="weekWrap">
+            <label for="filterWeek">Semana ISO</label>
+            <input type="week" id="filterWeek">
+          </div>
+
+          <div class="filter-group">
+            <button type="button" class="btn-secondary" id="btnClearFilters">Limpiar filtros</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Curva S + Dona -->
+      <section class="charts-grid">
+        <article class="panel-card">
+          <div class="panel-header">
+            <div>
+              <h2>Curva S: Presupuesto vs. Ejecutado vs. Gasto Real</h2>
+              <p>Valores acumulados según el período filtrado</p>
+            </div>
+            <div class="toggle-group no-print">
+              <button type="button" class="toggle-btn is-active" id="btnGroupMonth">Mensual</button>
+              <button type="button" class="toggle-btn" id="btnGroupWeek">Semanal</button>
+            </div>
+          </div>
+          <div class="chart-box">
+            <canvas id="sCurveChart"></canvas>
+          </div>
+        </article>
+
+        <article class="panel-card">
+          <div class="panel-header">
+            <div>
+              <h2>Distribución de Gastos</h2>
+              <p>Egresos reales por categoría</p>
+            </div>
+          </div>
+          <div class="chart-box">
+            <canvas id="expenseChart"></canvas>
+          </div>
+        </article>
+      </section>
+
+      <!-- Barras Presupuesto vs Ejecutado -->
+      <section class="panel-card">
+        <div class="panel-header">
+          <div>
+            <h2>Presupuesto vs. Ejecutado por Contrato / Partida</h2>
+            <p>Comparación directa de montos asignados y ejecutados</p>
+          </div>
+        </div>
+        <div class="chart-box">
+          <canvas id="budgetBarChart"></canvas>
+        </div>
+      </section>
+
+      <!-- Tabla -->
+      <section class="panel-card" aria-label="Detalle de relación de obra y gastos">
+        <div class="table-toolbar">
+          <div class="toggle-group no-print">
+            <button type="button" class="toggle-btn is-active" id="tabPartidas">Partidas / Relación de Obra</button>
+            <button type="button" class="toggle-btn" id="tabGastos">Movimientos / Gastos</button>
+          </div>
+          <input type="search" class="search-input no-print" id="searchInput" placeholder="Buscar por contrato, partida, descripción o categoría...">
+        </div>
+
+        <div class="table-wrapper">
+          <table class="data-table">
+            <thead id="tableHead"></thead>
+            <tbody id="tableBody"></tbody>
+          </table>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <!-- Modal URL -->
+  <div class="modal-backdrop is-hidden no-print" id="configModal" role="dialog" aria-modal="true" aria-labelledby="configModalTitle">
+    <div class="modal-card">
+      <h3 id="configModalTitle">Configurar URL de Google Apps Script</h3>
+      <p>Ingresa la URL del Web App (<code>/exec</code>) publicada en Google Apps Script.</p>
+      <div class="filter-group">
+        <label for="inputApiUrl">URL del endpoint</label>
+        <input type="url" id="inputApiUrl">
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="btn-secondary" id="btnCancelConfig">Cancelar</button>
+        <button type="button" class="btn-primary" id="btnSaveConfig">Guardar y sincronizar</button>
+      </div>
+    </div>
+  </div>
+
+  <footer class="portal-footer">
+    Sorgio Systems • Todos los derechos reservados • 2027
+  </footer>
+
+  <script src="app.js" defer></script>
 </body>
 </html>
