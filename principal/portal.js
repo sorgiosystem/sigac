@@ -10,7 +10,7 @@ const ENLACES_MODULOS = Object.freeze({
   gastos: { url: "https://sorgiosystem.github.io/sigac/ejecucion/relacion_diaria/index.html" },
   ticket: { url: "https://sorgiosystem.github.io/sigac/ejecucion/operaciones/ticket/index.html" },
   siaho: { url: "https://sorgiosystem.github.io/sigac/ejecucion/operaciones/siaho/index.html" },
-  reportes: { url: "https://sorgiosystem.github.io/sigac/reporte/principal/index.html" },
+  reportes: { url: "https://sorgiosystem.github.io/sigac/reporte/general/index.html" },
   configuracion: { url: "https://sorgiosystem.github.io/sigac/presupuesto/index.html" }
 });
 
