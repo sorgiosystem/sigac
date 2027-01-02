@@ -57,8 +57,17 @@ function getIsoWeek(dateStr) {
   return `${d.getUTCFullYear()}-W${String(weekNo).padStart(2, '0')}`;
 }
 
+function escapeHtml(str) {
+  return String(str ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
 function normalizePayload(json) {
   if (!json || typeof json !== 'object') return null;
+
   const presupuestosRaw = json.presupuestos || json.contratos || (Array.isArray(json) ? json : []);
   const partidasRaw = json.partidas || [];
   const gastosRaw = json.gastos || json.gastosDetalle || [];
@@ -109,22 +118,31 @@ function setConnectionStatus(live, message = '') {
   const badge = document.getElementById('connBadge');
   const errBanner = document.getElementById('errorBanner');
   const errText = document.getElementById('errorText');
+  const lastSync = document.getElementById('last-sync');
 
   if (live) {
-    badge.className =
-      'inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-emerald-500/20 text-emerald-200 border border-emerald-400/40';
-    badge.innerHTML = '<span class="w-2 h-2 rounded-full bg-emerald-400"></span> Conectado a Google Sheets';
-    errBanner.classList.add('hidden');
+    badge.className = 'status-pill is-online';
+    badge.innerHTML = '<span class="status-dot"></span> Conectado a Google Sheets';
+    errBanner.classList.add('is-hidden');
+    if (lastSync) lastSync.textContent = new Date().toLocaleTimeString('es-VE');
   } else {
-    badge.className =
-      'inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-rose-500/20 text-rose-200 border border-rose-400/40';
-    badge.innerHTML = '<span class="w-2 h-2 rounded-full bg-rose-400"></span> Sin conexión';
-    if (message) errText.textContent = message;
-    errBanner.classList.remove('hidden');
+    badge.className = 'status-pill is-offline';
+    badge.innerHTML = '<span class="status-dot"></span> Sin conexión';
+    if (message && errText) errText.textContent = message;
+    errBanner.classList.remove('is-hidden');
+    if (lastSync) lastSync.textContent = 'Error';
   }
 }
 
 async function fetchLiveData() {
+  const badge = document.getElementById('connBadge');
+  const lastSync = document.getElementById('last-sync');
+  if (badge) {
+    badge.className = 'status-pill';
+    badge.innerHTML = '<span class="status-dot"></span> Sincronizando...';
+  }
+  if (lastSync) lastSync.textContent = 'Actualizando...';
+
   const urls = [
     apiUrl + (apiUrl.includes('?') ? '&' : '?') + 'action=getDashboard',
     apiUrl,
@@ -231,9 +249,11 @@ function renderKPIs(partidas, gastos) {
   document.getElementById('kpiBudget').textContent = fmtUSD(budget);
   document.getElementById('kpiExecuted').textContent = fmtUSD(executed);
   document.getElementById('kpiSpent').textContent = fmtUSD(spent);
+
   const varEl = document.getElementById('kpiVariance');
   varEl.textContent = fmtUSD(variance);
-  varEl.className = `kpi-value ${variance >= 0 ? 'text-emerald-700' : 'text-rose-600'}`;
+  varEl.className = `kpi-value ${variance >= 0 ? 'is-positive' : 'is-negative'}`;
+
   document.getElementById('kpiProgress').textContent = `${pct.toFixed(1)}%`;
   document.getElementById('kpiProgressBar').style.width = `${pct.toFixed(1)}%`;
 }
@@ -261,8 +281,12 @@ function renderSCurve(partidas, gastos) {
   const sPres = [], sEjec = [], sGasto = [];
   labels.forEach((k) => {
     const v = map.get(k);
-    cPres += v.pres; cEjec += v.ejec; cGasto += v.gasto;
-    sPres.push(cPres); sEjec.push(cEjec); sGasto.push(cGasto);
+    cPres += v.pres;
+    cEjec += v.ejec;
+    cGasto += v.gasto;
+    sPres.push(cPres);
+    sEjec.push(cEjec);
+    sGasto.push(cGasto);
   });
 
   const ctx = document.getElementById('sCurveChart');
@@ -272,9 +296,32 @@ function renderSCurve(partidas, gastos) {
     data: {
       labels,
       datasets: [
-        { label: 'Presupuestado Acum.', data: sPres, borderColor: '#082944', backgroundColor: 'rgba(8,41,68,0.08)', tension: 0.3, fill: true, borderWidth: 2.5 },
-        { label: 'Ejecutado Acum.', data: sEjec, borderColor: '#059669', backgroundColor: 'transparent', tension: 0.3, borderWidth: 2.5 },
-        { label: 'Gasto Real Acum.', data: sGasto, borderColor: '#d97706', backgroundColor: 'transparent', tension: 0.3, borderDash: [5, 5], borderWidth: 2 },
+        {
+          label: 'Presupuestado Acum.',
+          data: sPres,
+          borderColor: '#0b3b60',
+          backgroundColor: 'rgba(11,59,96,0.08)',
+          tension: 0.3,
+          fill: true,
+          borderWidth: 2.5,
+        },
+        {
+          label: 'Ejecutado Acum.',
+          data: sEjec,
+          borderColor: '#0f766e',
+          backgroundColor: 'transparent',
+          tension: 0.3,
+          borderWidth: 2.5,
+        },
+        {
+          label: 'Gasto Real Acum.',
+          data: sGasto,
+          borderColor: '#b45309',
+          backgroundColor: 'transparent',
+          tension: 0.3,
+          borderDash: [5, 5],
+          borderWidth: 2,
+        },
       ],
     },
     options: {
@@ -301,10 +348,12 @@ function renderExpenseChart(gastos) {
     type: 'doughnut',
     data: {
       labels: labels.length ? labels : ['Sin datos'],
-      datasets: [{
-        data: data.length ? data : [0],
-        backgroundColor: ['#082944', '#0284c7', '#059669', '#d97706', '#dc2626', '#64748b'],
-      }],
+      datasets: [
+        {
+          data: data.length ? data : [0],
+          backgroundColor: ['#0b3b60', '#155b94', '#0f766e', '#b45309', '#be123c', '#526071'],
+        },
+      ],
     },
     options: {
       responsive: true,
@@ -317,9 +366,10 @@ function renderExpenseChart(gastos) {
 function renderBudgetBars(partidas) {
   const grp = {};
   partidas.forEach((p) => {
-    const key = document.getElementById('filterContract').value === 'ALL'
-      ? p.contrato
-      : p.codigo || p.descripcion.slice(0, 22);
+    const key =
+      document.getElementById('filterContract').value === 'ALL'
+        ? p.contrato
+        : p.codigo || p.descripcion.slice(0, 22);
     if (!grp[key]) grp[key] = { pres: 0, ejec: 0 };
     grp[key].pres += p.presupuestado;
     grp[key].ejec += p.ejecutado;
@@ -333,8 +383,18 @@ function renderBudgetBars(partidas) {
     data: {
       labels,
       datasets: [
-        { label: 'Presupuestado', data: labels.map((k) => grp[k].pres), backgroundColor: '#082944', borderRadius: 6 },
-        { label: 'Ejecutado', data: labels.map((k) => grp[k].ejec), backgroundColor: '#059669', borderRadius: 6 },
+        {
+          label: 'Presupuestado',
+          data: labels.map((k) => grp[k].pres),
+          backgroundColor: '#0b3b60',
+          borderRadius: 4,
+        },
+        {
+          label: 'Ejecutado',
+          data: labels.map((k) => grp[k].ejec),
+          backgroundColor: '#0f766e',
+          borderRadius: 4,
+        },
       ],
     },
     options: {
@@ -352,47 +412,52 @@ function renderTable(partidas, gastos) {
 
   if (activeTab === 'PARTIDAS') {
     head.innerHTML = `<tr>
-      <th class="px-4 py-3 text-left">Contrato</th>
-      <th class="px-4 py-3 text-left">Código</th>
-      <th class="px-4 py-3 text-left">Descripción</th>
-      <th class="px-4 py-3 text-left">Fecha</th>
-      <th class="px-4 py-3 text-right">Presupuestado</th>
-      <th class="px-4 py-3 text-right">Ejecutado</th>
-      <th class="px-4 py-3 text-center">Estado</th>
+      <th>Contrato</th>
+      <th>Código</th>
+      <th>Descripción</th>
+      <th>Fecha</th>
+      <th class="text-right">Presupuestado</th>
+      <th class="text-right">Ejecutado</th>
+      <th class="text-center">Estado</th>
     </tr>`;
     body.innerHTML = partidas.length
-      ? partidas.map((p) => {
-          const badge = p.estado.toLowerCase().includes('cerr')
-            ? 'bg-slate-200 text-slate-700'
-            : 'bg-emerald-100 text-emerald-800';
-          return `<tr class="hover:bg-slate-50">
-            <td class="px-4 py-3 font-medium text-navy">${p.contrato}</td>
-            <td class="px-4 py-3 text-slate-600">${p.codigo || '—'}</td>
-            <td class="px-4 py-3">${p.descripcion}</td>
-            <td class="px-4 py-3 text-slate-500">${p.fecha || '—'}</td>
-            <td class="px-4 py-3 text-right font-medium">${fmtUSD(p.presupuestado)}</td>
-            <td class="px-4 py-3 text-right font-medium text-emerald-700">${fmtUSD(p.ejecutado)}</td>
-            <td class="px-4 py-3 text-center"><span class="px-2.5 py-0.5 rounded-full text-xs font-semibold ${badge}">${p.estado}</span></td>
-          </tr>`;
-        }).join('')
-      : `<tr><td colspan="7" class="px-4 py-8 text-center text-slate-400">No hay partidas cargadas desde Google Sheets para este filtro.</td></tr>`;
+      ? partidas
+          .map((p) => {
+            const isClosed = p.estado.toLowerCase().includes('cerr');
+            const badgeClass = isClosed ? 'badge-status badge-closed' : 'badge-status badge-active';
+            return `<tr>
+              <td><strong>${escapeHtml(p.contrato)}</strong></td>
+              <td>${escapeHtml(p.codigo || '—')}</td>
+              <td>${escapeHtml(p.descripcion)}</td>
+              <td>${escapeHtml(p.fecha || '—')}</td>
+              <td class="text-right">${fmtUSD(p.presupuestado)}</td>
+              <td class="text-right"><strong>${fmtUSD(p.ejecutado)}</strong></td>
+              <td class="text-center"><span class="${badgeClass}">${escapeHtml(p.estado)}</span></td>
+            </tr>`;
+          })
+          .join('')
+      : `<tr><td colspan="7" class="text-center">No hay partidas cargadas desde Google Sheets para este filtro.</td></tr>`;
   } else {
     head.innerHTML = `<tr>
-      <th class="px-4 py-3 text-left">Contrato</th>
-      <th class="px-4 py-3 text-left">Fecha</th>
-      <th class="px-4 py-3 text-left">Categoría</th>
-      <th class="px-4 py-3 text-left">Descripción</th>
-      <th class="px-4 py-3 text-right">Monto Real</th>
+      <th>Contrato</th>
+      <th>Fecha</th>
+      <th>Categoría</th>
+      <th>Descripción</th>
+      <th class="text-right">Monto Real</th>
     </tr>`;
     body.innerHTML = gastos.length
-      ? gastos.map((g) => `<tr class="hover:bg-slate-50">
-          <td class="px-4 py-3 font-medium text-navy">${g.contrato}</td>
-          <td class="px-4 py-3 text-slate-500">${g.fecha || '—'}</td>
-          <td class="px-4 py-3"><span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-100 text-amber-800">${g.categoria}</span></td>
-          <td class="px-4 py-3">${g.descripcion}</td>
-          <td class="px-4 py-3 text-right font-semibold text-amber-700">${fmtUSD(g.monto)}</td>
-        </tr>`).join('')
-      : `<tr><td colspan="5" class="px-4 py-8 text-center text-slate-400">No hay movimientos de gasto cargados desde Google Sheets para este filtro.</td></tr>`;
+      ? gastos
+          .map(
+            (g) => `<tr>
+              <td><strong>${escapeHtml(g.contrato)}</strong></td>
+              <td>${escapeHtml(g.fecha || '—')}</td>
+              <td><span class="badge-status badge-expense">${escapeHtml(g.categoria)}</span></td>
+              <td>${escapeHtml(g.descripcion)}</td>
+              <td class="text-right"><strong>${fmtUSD(g.monto)}</strong></td>
+            </tr>`
+          )
+          .join('')
+      : `<tr><td colspan="5" class="text-center">No hay movimientos de gasto cargados desde Google Sheets para este filtro.</td></tr>`;
   }
 }
 
@@ -430,9 +495,9 @@ function exportCsv() {
 // Eventos UI
 document.getElementById('filterMode').addEventListener('change', (e) => {
   const m = e.target.value;
-  document.getElementById('rangeFromWrap').classList.toggle('hidden', m !== 'RANGE');
-  document.getElementById('rangeToWrap').classList.toggle('hidden', m !== 'RANGE');
-  document.getElementById('weekWrap').classList.toggle('hidden', m !== 'WEEK');
+  document.getElementById('rangeFromWrap').classList.toggle('is-hidden', m !== 'RANGE');
+  document.getElementById('rangeToWrap').classList.toggle('is-hidden', m !== 'RANGE');
+  document.getElementById('weekWrap').classList.toggle('is-hidden', m !== 'WEEK');
   renderAll();
 });
 
@@ -448,37 +513,37 @@ document.getElementById('btnClearFilters').addEventListener('click', () => {
   document.getElementById('filterTo').value = '';
   document.getElementById('filterWeek').value = '';
   document.getElementById('searchInput').value = '';
-  document.getElementById('rangeFromWrap').classList.add('hidden');
-  document.getElementById('rangeToWrap').classList.add('hidden');
-  document.getElementById('weekWrap').classList.add('hidden');
+  document.getElementById('rangeFromWrap').classList.add('is-hidden');
+  document.getElementById('rangeToWrap').classList.add('is-hidden');
+  document.getElementById('weekWrap').classList.add('is-hidden');
   renderAll();
 });
 
 document.getElementById('btnGroupMonth').addEventListener('click', () => {
   groupMode = 'MONTH';
-  document.getElementById('btnGroupMonth').classList.add('toggle-active');
-  document.getElementById('btnGroupWeek').classList.remove('toggle-active');
+  document.getElementById('btnGroupMonth').classList.add('is-active');
+  document.getElementById('btnGroupWeek').classList.remove('is-active');
   renderAll();
 });
 
 document.getElementById('btnGroupWeek').addEventListener('click', () => {
   groupMode = 'WEEK';
-  document.getElementById('btnGroupWeek').classList.add('toggle-active');
-  document.getElementById('btnGroupMonth').classList.remove('toggle-active');
+  document.getElementById('btnGroupWeek').classList.add('is-active');
+  document.getElementById('btnGroupMonth').classList.remove('is-active');
   renderAll();
 });
 
 document.getElementById('tabPartidas').addEventListener('click', () => {
   activeTab = 'PARTIDAS';
-  document.getElementById('tabPartidas').classList.add('toggle-active');
-  document.getElementById('tabGastos').classList.remove('toggle-active');
+  document.getElementById('tabPartidas').classList.add('is-active');
+  document.getElementById('tabGastos').classList.remove('is-active');
   renderAll();
 });
 
 document.getElementById('tabGastos').addEventListener('click', () => {
   activeTab = 'GASTOS';
-  document.getElementById('tabGastos').classList.add('toggle-active');
-  document.getElementById('tabPartidas').classList.remove('toggle-active');
+  document.getElementById('tabGastos').classList.add('is-active');
+  document.getElementById('tabPartidas').classList.remove('is-active');
   renderAll();
 });
 
@@ -490,16 +555,16 @@ document.getElementById('btnExportCsv').addEventListener('click', exportCsv);
 const modal = document.getElementById('configModal');
 document.getElementById('btnConfigUrl').addEventListener('click', () => {
   document.getElementById('inputApiUrl').value = apiUrl;
-  modal.classList.remove('hidden');
+  modal.classList.remove('is-hidden');
 });
-document.getElementById('btnCancelConfig').addEventListener('click', () => modal.classList.add('hidden'));
+document.getElementById('btnCancelConfig').addEventListener('click', () => modal.classList.add('is-hidden'));
 document.getElementById('btnSaveConfig').addEventListener('click', () => {
   const v = document.getElementById('inputApiUrl').value.trim();
   if (v) {
     apiUrl = v;
     localStorage.setItem('sigac_api_url', apiUrl);
   }
-  modal.classList.add('hidden');
+  modal.classList.add('is-hidden');
   fetchLiveData();
 });
 
